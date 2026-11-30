@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.2  
-**최근작성일:** 2026.11.30 15:23:10  
+**버전:** Draft 0.3  
+**최근작성일:** 2026.11.30 15:51:30  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -279,6 +279,18 @@ wangbijib-rms-booking/
 ### 6.4 OpenAPI 계약 연동 워크플로우
 - `wangbijib-rms-api`가 생성하는 `openapi.json`을 기준으로 `pnpm gen:api`(`openapi-typescript`)를 실행해 `src/api/schema.d.ts`를 갱신한다.
 - 모든 공개 API 호출(`/public/branches`, `/public/branches/:slug/availability`, `/public/reservations`, `/public/reservations/:code/paypal/authorize`, `/public/manage/:token`, `/public/manage/:token/cancel`, `/public/manage/resend-link`)은 생성된 타입과 `reservation-api.md`의 표준 에러 코드(`SLOT_FULL`, `BRANCH_CLOSED`, `MAX_PAX_EXCEEDED`, `CUTOFF_EXCEEDED`, `DEPOSIT_REQUIRED`, `PAYMENT_TTL_EXPIRED`, `PAYMENT_AUTHORIZATION_FAILED`, `TURNSTILE_FAILED`, `INVALID_MANAGE_TOKEN`, `RATE_LIMITED`)를 1:1 매핑해 다국어 사용자 메시지로 변환한다.
+
+### 6.5 공개 API 통신 보안 및 웹 표준 방어 정책
+
+`wangbijib-rms-booking`은 브라우저에서 실행되는 비회원 공개 SPA이므로 클라이언트에 비밀 API 키나 OAuth 시크릿을 저장하지 않는다. 대신 엔드포인트 성격에 따라 아래 웹 표준 다계층 방어를 적용한다.
+
+| 대상 구간 | 방어 방식 | 목적 / 구현 원칙 |
+|---|---|---|
+| **전 구간 공통** | HTTPS (TLS 1.3) + CORS 화이트리스트 | `Access-Control-Allow-Origin`을 운영 `https://booking.wangbijib-restaurant.com`(개발 `dev-booking.`)만 명시 허용 |
+| **지점·슬롯 조회 (`GET /public/branches`, `availability`)** | IP 기반 Rate Limit | 과도한 크롤링·슬롯 조회 폭주 차단 |
+| **예약 생성 · 링크 재발송 (`POST /public/reservations`, `resend-link`)** | **Cloudflare Turnstile** + 강한 Rate Limit + **`Idempotency-Key` 헤더** | Turnstile 1회성 토큰을 백엔드가 Cloudflare 서버로 검증해 봇/매크로 차단, 프론트 UUID 기반 `Idempotency-Key`로 더블클릭·네트워크 재시도 중복 예약 방지 |
+| **비회원 예약 관리 (`/public/manage/:token`)** | **256-bit 랜덤 관리 토큰** (DB에는 `SHA-256` 해시만 보관) | 이메일 링크 보유자만 접근 가능, 예약번호 추측을 통한 타인 예약 조회·취소 원천 차단 |
+| **단체 보증금 결제 (`POST .../paypal/authorize`)** | **PayPal 서버측 직접 검증** | 클라이언트가 보낸 `orderId`를 백엔드가 PayPal REST API로 직접 조회해 금액·통화(`USD`)·가승인 상태를 검증 (클라이언트 금액 위변조 차단) |
 
 ---
 
