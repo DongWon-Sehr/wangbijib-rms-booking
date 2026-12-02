@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.3  
-**최근작성일:** 2026.11.30 15:51:30  
+**버전:** Draft 0.6  
+**최근작성일:** 2026.12.02 17:35:00  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -11,7 +11,7 @@
 ## 1. 서비스 개요 및 진입 구조
 
 ### 1.1 목적 및 범위
-`wangbijib-rms-booking`은 Wangbijib 및 Hansik Wangbijib 9개 지점의 해외·국내 고객을 위한 자체 온라인 예약 웹 애플리케이션이다. 기존 Squarespace 내 Elfsight 예약 위젯과 `CustomJs.js` 패치 스크립트를 완전히 대체하고, **신규 예약 접수 → 9인 이상 단체 보증금 카드 가승인 → 비회원 예약 조회·변경·취소**까지 일관된 웹 경험을 제공한다.
+`wangbijib-rms-booking`은 Wangbijib 및 Hansik Wangbijib 9개 지점의 **해외(외국인) 고객**을 위한 자체 온라인 예약 웹 애플리케이션이다. *(국내 고객은 캐치테이블·네이버예약 별도 운영)* 기존 Squarespace 내 Elfsight 예약 위젯과 `CustomJs.js` 패치 스크립트를 완전히 대체하고, **신규 예약 접수 → 9인 이상 단체 보증금 카드 가승인 → 비회원 예약 조회·변경·취소**까지 일관된 웹 경험을 제공한다.
 
 > **현황 조사 근거:** Playwright로 실제 운영 페이지(`https://www.wangbijib-restaurant.com/reservations`)의 렌더링된 Elfsight 위젯 DOM(Step 1 지점 목록·주소·배지·프로모션·비활성 본점, Step 2 종로점 캘린더·Morning/Afternoon/Evening 슬롯·Break Time, Step 3 입력 폼·라벨·10분 지각 취소 동의 체크박스)을 직접 실사(최종 제출 버튼 미클릭)하고, `wangbijib-rms-admin/widget/elfsight/CustomJs.js`(671줄), `wangbijib-rms-admin/README.md`, `wangbijib-rms-api` 설계 문서(`README.md`, `data-model.md`, `reservation-api.md`, `infrastructure.md`)를 교차 반영했다.
 
@@ -74,7 +74,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **배지 & 프로모션:** `isNew`(또는 지점 메타 배지)가 있으면 제목 상단에 `✨ Newly Opened` 필 배지, `promoText`가 있으면 지점명 바로 아래에 주황 강조 줄(`#c2410c`, `🧀 Free Grilling Cheese on BBQ meat orders`)을 노출한다.
 - **지점 정보:** 다국어 지점명, 주소, `View on Google Maps` 외부 링크(`target="_blank" rel="noopener noreferrer"`), 1팀 최대 예약 인원(`Up to {maxPax} guests`), 지점 설명(접힘 없이 기본 전체 표시, 줄바꿈·강조 네이티브 렌더링).
 - **비활성 지점 처리:** `enabled === false` 또는 `maxPax === 0`인 본점(`myeongdong-main`)은 실제 운영 문구(`Main Store currently accepts walk-in guests only and does not take reservations.`)를 표시하고 버튼을 `Not Available` 비활성 상태로 둔다.
-- **매장 공통 안내 블록 (기존 `Wangbijib 왕비집 王妃家` About 문구 계승):** 예약 가능 슬롯이 없더라도 워크인(Walk-in) 방문이 가능하며, 당일 예약은 지점별 마감 정책(`cutoffMinutes`, 기존 운영 기준 당일 6시간 전 등)에 따라 제한됨을 상단 또는 하단 안내 카드로 제공한다.
+- **매장 공통 안내 블록 (기존 `Wangbijib 왕비집 王妃家` About 문구 계승):** 예약은 방문일 기준 **최대 21일(3주) 전부터** 가능하며, 예약·변경·취소 마감은 기본 **방문 6시간 전(`cutoffHours = 6`)**이고, 예약 가능 슬롯이 없더라도 워크인(Walk-in) 방문이 가능함을 상단 또는 하단 안내 카드로 제공한다.
 
 ---
 
@@ -97,7 +97,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - 날짜 또는 인원이 변경될 때마다 `GET /api/v1/public/branches/:slug/availability?date=YYYY-MM-DD&pax=N`을 호출한다(TanStack Query 캐싱 + `keepPreviousData`로 깜빡임 방지).
 
 #### 3) 시간 슬롯(`slotTime`) 선택
-백엔드가 `slot_masters`, `slot_defaults`, `slot_overrides`, `public_holidays`, `branches.time_rules`, `cutoff_minutes`, 현재 점유 팀 수를 모두 평가한 `slots[]` 결과를 **Morning(`~11:59`) / Afternoon(`12:00~16:59`) / Evening(`17:00~`)** 3개 그룹으로 나누어 렌더링한다(빈 그룹은 숨김).
+백엔드가 `slot_masters`, `slot_defaults`, `slot_overrides`, `public_holidays`, `branches.time_rules`, `cutoff_hours`, 현재 점유 팀 수를 모두 평가한 `slots[]` 결과를 **Morning(`~11:59`) / Afternoon(`12:00~16:59`) / Evening(`17:00~`)** 3개 그룹으로 나누어 렌더링한다(빈 그룹은 숨김).
 
 - 기존 Elfsight는 서비스 길이(`30 minutes`) 제약으로 `11:30 AM - 12:00 PM`처럼 종료 시각을 표시해 혼동을 유발했으나, 신규 UI에서는 **방문 시작 시각(`11:30`, `18:30`)만 단독 표기**해 불필요한 종료 시각 해명 문구를 제거한다.
 
@@ -126,7 +126,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | 이메일 (`guestEmail`) | 필수 | RFC 기본 형식 검증 + **도메인 오타 경고**(예: `gmial.com`→`gmail.com`, `gamil.com`→`gmail.com`, `naver.con`→`naver.com`, `icloud.con`→`icloud.com`, `outlok.com`→`outlook.com`, `yaho.com`→`yahoo.com`). 오타 의심 시 "Did you mean `user@gmail.com`?" 원클릭 교정 버튼 노출(제출 자체는 차단하지 않음) |
 | 전화번호 (`guestPhone`) | 필수 | 국가코드 선택기(`+82`, `+1`, `+81`, `+86`, `+65` 등) + 숫자 입력, 안내문(`Your mobile phone number with country code.`), E.164 정규화 저장. 기존 Elfsight 마스크 번역 깨짐 문제 원천 차단 |
 | 요청사항 (`notes`) | 선택 | 최대 500자, 알레르기·유아의자·좌석 요청 안내 placeholder |
-| **10분 지각 취소 및 예약 정책 동의** | 필수 | 기존 운영 체크박스 계승: *"I understand that I have to arrive within 10 minutes of my reserved start time, and that arriving later may result in cancellation of my reservation."* + 변경·취소 마감(`cutoffMinutes`) 및 개인정보 최소 수집·보관(방문/취소 후 1년 마스킹) 동의. 9인 이상일 때 보증금 가승인·노쇼 매입 약관 항목 추가 체크 |
+| **10분 지각 취소 및 예약 정책 동의** | 필수 | 기존 운영 체크박스 계승: *"I understand that I have to arrive within 10 minutes of my reserved start time, and that arriving later may result in cancellation of my reservation."* + 변경·취소 마감(`cutoffHours`) 및 개인정보 최소 수집·보관(방문/취소 후 1년 마스킹) 동의. 9인 이상일 때 보증금 가승인·노쇼 매입 약관 항목 추가 체크 |
 | 봇 검증 (`turnstileToken`) | 필수 | Cloudflare Turnstile 위젯 (`@marsidev/react-turnstile`), 토큰 만료/오류 시 자동 리셋 |
 
 #### 제출 동작 (`POST /api/v1/public/reservations`)
@@ -154,12 +154,11 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
    - `Debit or Credit Card` 게스트 결제(PayPal 회원가입 불필요, Visa/Master 등 해외 발급 카드 지원)를 인라인으로 노출한다.
    - `createOrder`: Step 3에서 백엔드가 생성한 `paypal.orderId`를 그대로 반환한다(프론트엔드에서 금액 임의 생성 금지).
    - `onApprove`: `POST /api/v1/public/reservations/:code/paypal/authorize`에 `{ orderId }`를 전달 → `200 OK` (`status: "CONFIRMED"`, `depositStatus: "AUTHORIZED"`) 수신 시 `/confirmed/:code`로 이동한다.
-4. **예외·제약 안내 블록:**
-   - **29일 유효기간 / 30일 이상 장기예약 안내:** 선택 방문일이 오늘(KST)로부터 **30일 이상** 남은 경우 경고 배너를 노출한다 — "PayPal 카드 가승인은 최대 29일간 유지됩니다(최초 3일 자금 보증). 방문일이 30일 이상 남은 예약은 방문 전 재승인 안내 메일이 발송될 수 있습니다."
-   - **국내 고객 단체예약 분기 안내:** 한국 PayPal Business 계정의 국내-국내 거래 제한으로 한국 발급 카드는 승인이 거절될 수 있다. `ko` 로케일 또는 하단 접이식 안내(`Using a Korean-issued card?`)를 통해 국내 고객용 계좌이체·매장 문의(`wangbijib@gmail.com`) 분기 안내를 제공한다.
+4. **가승인 안내 블록:**
+   - "PayPal 카드 가승인은 최대 29일간 유지되며, 정상 방문 시 즉시 해제(수수료 $0)됩니다. 예약은 방문일 기준 최대 21일(3주) 이내만 접수하므로 별도 재승인이 필요 없습니다." *(외국인 전용 서비스로 국내 카드 분기 안내 미제공)*
 5. **에러 처리:**
    - `409 PAYMENT_TTL_EXPIRED`: 만료 모달 → Step 2 재예약 유도.
-   - `422 PAYMENT_AUTHORIZATION_FAILED`: 카드 승인 거절 안내 + 다른 카드 재시도(남은 TTL 내) 또는 국내 카드 대안 안내.
+   - `422 PAYMENT_AUTHORIZATION_FAILED`: 카드 승인 거절 안내 + 다른 해외 발급 Visa/Master 카드로 재시도(남은 TTL 내).
 
 ---
 
@@ -189,6 +188,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - 변경 모달/섹션에서 날짜·시간(해당 지점 `availability` 실시간 재조회)·인원(`1..maxPax`)·요청사항 수정 가능.
 - **보증금 변동 분기:**
   - **구간 상승 (예: 8인→10인, 10인→20인):** 프론트엔드에서 사전 경고("보증금이 증가하는 변경은 기존 예약 취소 후 새 예약이 필요합니다")를 표시하며, 서버가 `409 DEPOSIT_REQUIRED`를 반환할 때도 동일 안내와 취소/재예약 동선을 제공한다.
+  - **9인 이상 구간 내 축소 (예: 25인→12인):** 기존 카드 가승인 홀드는 유지되며 정상 방문 시 동일하게 수수료 없이 전액 해제(`Void`)됨을 안내한다.
   - **9인 이상 → 8인 이하 축소:** 저장 전 확인 모달에 "인원이 8인 이하로 변경되어 기존 `${depositAmountUsd} USD` 카드 가승인 홀드가 자동 해제(Void)됩니다."를 명시한다.
 - 성공 시 갱신된 예약 상세를 즉시 반영하고 변경 확인 메일 발송 토스트를 표시한다.
 
@@ -241,7 +241,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | API 계약 타입 | `openapi-typescript` + `openapi-fetch` | `wangbijib-rms-api` OpenAPI 3.1 스펙 단일 기준 동기화 |
 
 ### 6.2 환경변수 (Cloudflare Pages)
-- `VITE_API_BASE_URL`: `https://api.wangbijib-restaurant.com`
+- `VITE_API_BASE_URL`: 운영 `https://api.wangbijib-restaurant.com` / 개발 `https://dev-api.wangbijib-restaurant.com`
 - `VITE_PAYPAL_CLIENT_ID`: PayPal Business Client ID (Sandbox / Live 분리)
 - `VITE_TURNSTILE_SITE_KEY`: Cloudflare Turnstile Site Key
 - `VITE_OFFICIAL_SITE_URL`: `https://www.wangbijib-restaurant.com`
@@ -267,7 +267,7 @@ wangbijib-rms-booking/
 │   │   ├── index.ts
 │   │   └── locales/                # en/, ko/ (향후 ja/, zh/ 추가)
 │   ├── utils/
-│   │   ├── kst.ts                  # Asia/Seoul 포맷·오늘 날짜·30일 이상 장기예약 판별
+│   │   ├── kst.ts                  # Asia/Seoul 포맷·오늘 날짜·maxAdvanceDays(21일) 범위 판별
 │   │   ├── emailTypo.ts            # 대표 도메인 오타 감지·교정 제안
 │   │   └── ics.ts                  # 캘린더(.ics) 생성
 │   ├── App.tsx
@@ -277,7 +277,7 @@ wangbijib-rms-booking/
 ```
 
 ### 6.4 OpenAPI 계약 연동 워크플로우
-- `wangbijib-rms-api`가 생성하는 `openapi.json`을 기준으로 `pnpm gen:api`(`openapi-typescript`)를 실행해 `src/api/schema.d.ts`를 갱신한다.
+- `wangbijib-rms-api`가 생성하는 `openapi.json`을 기준으로 `pnpm generate:api`(`openapi-typescript`)를 실행해 `src/api/schema.d.ts`를 갱신한다.
 - 모든 공개 API 호출(`/public/branches`, `/public/branches/:slug/availability`, `/public/reservations`, `/public/reservations/:code/paypal/authorize`, `/public/manage/:token`, `/public/manage/:token/cancel`, `/public/manage/resend-link`)은 생성된 타입과 `reservation-api.md`의 표준 에러 코드(`SLOT_FULL`, `BRANCH_CLOSED`, `MAX_PAX_EXCEEDED`, `CUTOFF_EXCEEDED`, `DEPOSIT_REQUIRED`, `PAYMENT_TTL_EXPIRED`, `PAYMENT_AUTHORIZATION_FAILED`, `TURNSTILE_FAILED`, `INVALID_MANAGE_TOKEN`, `RATE_LIMITED`)를 1:1 매핑해 다국어 사용자 메시지로 변환한다.
 
 ### 6.5 공개 API 통신 보안 및 웹 표준 방어 정책
