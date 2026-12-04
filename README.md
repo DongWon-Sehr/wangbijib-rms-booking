@@ -1,7 +1,7 @@
 # Wangbijib RMS Booking
 
-**버전:** Draft 0.8  
-**최근작성일:** 2026.12.04 10:00:30  
+**버전:** Draft 0.9  
+**최근작성일:** 2026.12.04 10:07:57  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집(Wangbijib) 및 한식 왕비집(Hansik Wangbijib) **해외(외국인) 고객** 을 위한 온라인 예약 웹 애플리케이션입니다. *(국내 고객은 캐치테이블·네이버예약 별도 운영)* 기존 Elfsight 예약 위젯을 대체하며, Cloudflare Pages(`https://booking.wangbijib-restaurant.com`)에 배포됩니다.
@@ -23,5 +23,6 @@
 
 - [고객 예약 및 서비스 정책서 (booking-policy.md)](docs/policies/booking-policy.md)
 - [고객 예약 프론트엔드 설계서 (booking-spec.md)](docs/booking-spec.md)
+- [개발 진행 체크리스트 (dev-checklist.md)](docs/checklists/dev-checklist.md)
 - [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api)
 - [관리자 대시보드 (wangbijib-rms-console)](https://github.com/DongWon-Sehr/wangbijib-rms-console)
