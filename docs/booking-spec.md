@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.17  
-**최근작성일:** 2026.12.03 13:58:39  
+**버전:** Draft 0.18  
+**최근작성일:** 2026.12.04 10:02:33  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -248,10 +248,10 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
     - `TRANSFERRED`: 회색 (`Moved to new booking` — 지점 이동으로 보증금 홀드가 새 예약으로 그대로 옮겨짐, 청구·해제 없음)
   - **보증금 가승인액(`totalAuthorizedAmountUsd`) 및 만료일(`depositExpiresAt`) 표시:**
     - 예약당 활성 가승인은 항상 1건이며, 보증금 영역 상단에 그 가승인액(`${totalAuthorizedAmountUsd} USD`)을 대표 금액으로, 가승인 만료 예정일(`depositExpiresAt`, KST)을 보조 정보로 표시한다.
-    - 인원 증원으로 새 전체 금액의 재가승인(교체)이 이루어진 직후에는 *"이전 보증금 홀드는 해제 요청되었습니다. 카드사에 따라 해제 반영까지 영업일 3~7일이 걸릴 수 있어 잠시 두 건의 홀드가 보일 수 있습니다."* 안내를 함께 표시한다(이전 홀드는 해제 처리 대상이며 청구되지 않음).
+    - 재가승인(교체 — 인원 증원 또는 보증금 유효기간을 넘는 날짜 연기, `authorize-additional` 성공)이 이루어진 직후에는 *"이전 보증금 홀드는 해제 요청되었습니다. 카드사에 따라 해제 반영까지 영업일 3~7일이 걸릴 수 있어 잠시 두 건의 홀드가 보일 수 있습니다."* 안내를 함께 표시한다(이전 홀드는 해제 처리 대상이며 청구되지 않음).
     - 인원 축소(9인+ 구간 내 축소 또는 8인 이하 축소)로 기존 가승인액이 유지 중인 경우, *"기존 보증금 가승인 금액(`${totalAuthorizedAmountUsd} USD`)은 변동 없이 유지되며, 정상 방문 시 전액 해제(청구 없음)됩니다."* 안내 문구를 함께 표시한다.
   - **정상 방문 후 보증금 해제 안내:** `depositStatus === "AUTHORIZED"`인 `CONFIRMED` 예약의 보증금 영역에 *"정상 방문 후 매장에서 수동 즉시 해제(`Void`)하거나, 방문 예정일 후 3일 이내 노쇼 처리가 없으면 시스템이 자동으로 전액 해제(`Auto-Void`, 청구 `$0`)합니다. 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일이 소요될 수 있습니다."* 안내를 표시하며, `VOIDED` 상태 전환 후에도 카드 한도 복구 소요(영업일 3~7일) 안내를 함께 노출한다.
-  - **지점 확장 정보 (`branch`):** 응답의 `branch` 확장 필드(`slug`, `nameI18n`, `address`, `googleMapLink`, `maxPax`, `bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`)를 활용해 추가 API 호출 없이 지점 주소·Google Maps 링크·최대 인원·마감 기준을 렌더링한다.
+  - **지점 확장 정보 (`branch`):** 응답의 `branch` 확장 필드(`slug`, `nameI18n`, `address`, `googleMapLink`, `maxPax`, `bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`, `maxAdvanceDays`)를 활용해 추가 API 호출 없이 지점 주소·Google Maps 링크·최대 인원·마감 기준을 렌더링한다.
   - 예약번호, 방문 일시(KST), 인원, 예약자 정보, 요청사항.
   - **지점 이동된 원래 예약 (`transferredTo !== null`):** 매장이 다른 지점으로 이동 처리한 원래 예약(`status = "CANCELLED"`, `depositStatus = "TRANSFERRED"`)은 일반 취소 화면 대신 *"이 예약은 {transferredTo.branchNameI18n[locale]}으로 이동되었습니다 — 새 예약 확인 메일을 확인하세요."* (`This reservation has been moved to {branch}. Please check the new confirmation email.`) 안내 카드를 표시한다. 새 예약번호·새 관리 링크는 이 화면에 노출하지 않으며(`BOOKING_TRANSFERRED` 메일로만 전달), 변경·취소 버튼은 숨긴다. 메일을 찾지 못한 고객을 위해 `/manage/find`(예약 조회·링크 재발송) 이동 버튼만 둔다.
   - **지점 변경 안내 (조회 화면 상시 표시, `CONFIRMED` 예약):** 예약 상세 아래에 *"다른 지점으로 변경을 원하시면 기존 예약을 취소한 뒤 새로 예약해 주세요."* (`To change to a different branch, please cancel this reservation and make a new booking.`)를 표시한다(고객당 방문 예정 예약 1건 제한 때문에 취소가 먼저여야 새 예약이 가능하다). 단, 지금 취소하면 위약금이 발생하는 경우(`cancellationPreview.penaltyAmountUsd > 0`)에는 이 문구 대신 *"지금 취소하면 위약금이 발생합니다. 지점 변경은 취소하지 말고 예약번호와 함께 wangbijib@gmail.com으로 문의해 주세요."* (`Cancelling now incurs a penalty. To change branches, please don't cancel — email wangbijib@gmail.com with your reservation code.`)와 `mailto:` 링크(제목에 예약번호 자동 입력)를 표시한다. 희망하는 새 날짜가 현재 보증금 가승인 유효기간을 넘으면 매장이 바로 이동할 수 없으며(`409 REAUTHORIZATION_REQUIRED`), 고객에게 관리 링크에서 날짜 변경(카드 재승인)을 먼저 하도록 안내한다.
@@ -276,7 +276,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
      - 취소 후 재예약할 필요 없이, 변경 마감(30분 전)까지 지점 `maxPax`·`79인` 이하 범위에서 `/r/:token` 화면 내 셀프 증원을 지원한다.
      - 변경 폼에서 인원을 상위 보증금 구간으로 올리면 **새 전체 보증금(`newDepositAmountUsd`, 차액이 아님)** 을 즉시 사전 안내하고, "새 금액으로 카드 가승인을 새로 받은 뒤 기존 홀드는 해제됩니다(해제 반영까지 카드사에 따라 영업일 3~7일, 그동안 두 건의 홀드가 보일 수 있음)"를 함께 고지한다.
      - **인라인 재가승인 UX 흐름:**
-       1. 사용자가 변경 저장(`PATCH /public/manage/:token`)을 요청하면 서버가 `requiresAdditionalDeposit: true`, `reauthorizationReason`(`"PAX_INCREASE"` \| `"DATE_EXPIRY"` \| `"BOTH"`), `newDepositAmountUsd`, `paypal.orderId`(새 전체 금액 주문), `paymentExpiresAt`(15분 TTL)를 반환한다. 모달 문구는 사유에 맞춰 "인원 증가" / "날짜 변경(보증금 유효기간 초과)" / 둘 다를 표시한다.
+       1. 사용자가 변경 저장(`PATCH /public/manage/:token`)을 요청하면 서버가 `requiresAdditionalDeposit: true`, `reauthorizationReason`(`"PAX_INCREASE"` \| `"DATE_EXPIRY"` \| `"BOTH"`), `currentAuthorizedTotalUsd`(현재 활성 가승인액), `newDepositAmountUsd`(= `MAX(새 인원 기준 보증금, currentAuthorizedTotalUsd)`, 감액 없음), `paypal.orderId`(새 전체 금액 주문), `paymentExpiresAt`(15분 TTL)를 반환한다. 모달 문구는 사유에 맞춰 "인원 증가" / "날짜 변경(보증금 유효기간 초과)" / 둘 다를 표시한다.
        2. 프론트엔드는 **인라인 PayPal 재가승인 모달/스텝(`AdditionalDepositModal`)** 을 표시해 **새 전체 금액(`newDepositAmountUsd`)** 을 승인받는다.
           - Step 4와 동일한 결제 견고성 아키텍처 적용: `DepositPaymentAdapter` **Lazy Load**, `sessionStorage` 상태 영속화(3DS 리다이렉트·새로고침 복구), 서버 `Date` 헤더 기반 15분 타이머 오차 보정, 4단계 취소·노쇼 위약금 표 및 동의 체크박스(현재 `D-2`~당일인 경우 즉시 위약금 경고 배너 포함), SDK 로드 실패 / `onCancel` / `onError` 복구 UI.
           - **기존 확정 예약 안전 유지 안내 배너(필수):** *"새 보증금 승인을 취소하거나 창을 닫거나 15분 내에 완료하지 않더라도, 기존 확정 예약(원래 인원 및 원래 보증금 가승인)은 전혀 변경되지 않고 안전하게 유지됩니다."*를 모달 상단에 명확히 고지한다.
@@ -358,7 +358,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 ### 6.2 환경변수 (`.env.example` 및 Cloudflare Pages 빌드 타임 주입)
 - 정적 SPA(Vite)는 `VITE_*` 환경변수를 **빌드 타임(Build Time)** 에 클라이언트 번들로 주입한다(서버처럼 런타임 `.env` 파일을 배포하지 않음).
-- **로컬 개발:** 저장소 루트의 [`.env.example`](../.env.example)을 `.env.local`(Git 무시 대상)로 복사해 사용한다.
+- **로컬 개발:** 저장소 루트의 [`.env.example`](../.env.example)을 `.env`(Git 무시 대상)로 복사해 사용한다.
 - **`dev` / `prod` 배포:** **Cloudflare Pages → Settings → Environment variables** (`Preview` / `Production`)에 `VITE_*` 값을 설정한다(GitHub Actions로 빌드·배포하는 경우 GitHub Actions Environments 시크릿/변수 사용).
 - **보안 원칙 (시크릿 금지):** 모든 `VITE_*` 변수는 브라우저 번들에 공개되므로 **비밀 키(PayPal Secret, Turnstile Secret Key, API/SMTP 키 등)를 절대 `VITE_*`에 넣지 않는다.** 모든 시크릿은 `wangbijib-rms-api` 백엔드에만 보관한다.
 
@@ -374,7 +374,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 ```text
 wangbijib-rms-booking/
-├── .env.example                        # Vite 공개 환경변수 템플릿 (로컬 .env.local 복사, CF Pages 빌드 타임 주입)
+├── .env.example                        # Vite 공개 환경변수 템플릿 (로컬 .env 복사, CF Pages 빌드 타임 주입)
 ├── public/
 │   ├── _redirects                      # Cloudflare Pages SPA fallback (/* /index.html 200)
 │   └── _headers                        # 보안 헤더 (Referrer-Policy: no-referrer, CSP 등)
@@ -438,7 +438,7 @@ wangbijib-rms-booking/
 | `409` | `IDEMPOTENCY_IN_PROGRESS` | 동일 `Idempotency-Key` 최초 요청 처리 중 — 사용자 안내 없이 잠시 대기 후 **같은 키** 로 자동 재시도 (키 교체 금지) |
 | `409` | `MODIFY_RESTRICTED_PENALTY_WINDOW` | 보증금 예약 위약금 구간(`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`) **날짜 변경(연기)** 셀프 불가 안내(동일 날짜 시간·인원 증감·요청사항은 변경 마감 30분 전까지 수정 가능) + `wangbijib@gmail.com` 문의 링크 |
 | `409` | `PAYMENT_TTL_EXPIRED` | 15분 결제 대기 만료(지연 승인 시 자동 `Void`) 모달 — 신규 9인+ 예약은 Step 2 재예약 유도, 인원 증원 재가승인은 기존 확정 예약(원래 인원·원래 가승인) 무변경 안전 유지 안내 후 변경 폼 복귀 |
-| `409` | `CONFLICT` | 동시 요청 상태 충돌 안내 + 최신 상태 자동 재조회 |
+| `409` | `CONFLICT` | (예비 처리 — 고객 API는 반환하지 않음) 상태 충돌 안내 + 최신 상태 자동 재조회 |
 | `422` | `PAYMENT_AUTHORIZATION_FAILED` | 카드 승인 거절 안내 + 다른 카드 재시도(남은 TTL 내) |
 | `429` | `RATE_LIMITED` | 요청 횟수 초과 안내 + 잠시 후 재시도 유도 |
 | `500` | `INTERNAL_ERROR` | 일시적 서버 오류 안내 + 재시도 및 `wangbijib@gmail.com` 문의 안내 |
