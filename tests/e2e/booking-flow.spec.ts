@@ -103,7 +103,9 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
           operatingHours: BRANCHES[0]!.operatingHours[0],
           slots: [
             { slotTime: '12:00', remainingTeams: 1, status: 'AVAILABLE' },
+            { slotTime: '14:00', remainingTeams: 0, status: 'BREAK_TIME' },
             { slotTime: '15:00', remainingTeams: 0, status: 'BREAK_TIME' },
+            { slotTime: '16:00', remainingTeams: 0, status: 'BREAK_TIME' },
             { slotTime: '18:00', remainingTeams: 1, status: 'AVAILABLE' },
             { slotTime: '19:00', remainingTeams: 1, status: 'AVAILABLE' },
             { slotTime: '20:00', remainingTeams: 0, status: 'FULL' },
@@ -288,11 +290,13 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await expect(centralCard).toContainText('Free Grilling Cheese');
   await centralCard.getByRole('button', { name: 'Select Branch' }).click();
 
-  // Step 2: Lunch/Dinner segmented tabs, Break Time slot area in Lunch tab, hourly row slot selection
+  // Step 2: Lunch/Dinner segmented tabs, 14:00/15:00/16:00 break rows in Lunch tab, hourly slot selection
   await expect(page.getByRole('tab', { name: /Lunch/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: /Dinner/ })).toBeVisible();
   await page.getByRole('tab', { name: /Lunch/ }).click();
-  await expect(page.getByTestId('break-time-slot-area')).toContainText('14:00 – 17:00');
+  await expect(page.getByTestId('break-hour-14')).toBeVisible();
+  await expect(page.getByTestId('break-hour-15')).toBeVisible();
+  await expect(page.getByTestId('break-hour-16')).toBeVisible();
   await page.getByRole('tab', { name: /Dinner/ }).click();
   await page.getByTestId('slot-18:00').click();
   await page.getByRole('button', { name: 'Continue' }).click();

@@ -116,19 +116,13 @@ export function Step2DateTimePax({
     refreshSession,
   );
 
-  // Exclude CLOSED and BREAK_TIME from button grids (break time shown as a single clean banner).
-  const bookableOrFullSlots = useMemo(
-    () =>
-      (availabilityQuery.data?.slots ?? []).filter(
-        (s) => s.status === 'AVAILABLE' || s.status === 'FULL',
-      ),
+  // Keep AVAILABLE, FULL, and BREAK_TIME so break hours render in exact chronological order.
+  const visibleSlots = useMemo(
+    () => (availabilityQuery.data?.slots ?? []).filter((s) => s.status !== 'CLOSED'),
     [availabilityQuery.data],
   );
 
-  const { lunch, dinner } = useMemo(
-    () => groupSlotsLunchDinner(bookableOrFullSlots),
-    [bookableOrFullSlots],
-  );
+  const { lunch, dinner } = useMemo(() => groupSlotsLunchDinner(visibleSlots), [visibleSlots]);
 
   // Auto-select tab that has available slots when date loads.
   useEffect(() => {
@@ -152,21 +146,14 @@ export function Step2DateTimePax({
 
   const activeTabSlots = mealTab === 'lunch' ? lunch : dinner;
   const hourlyGroups = useMemo(() => groupByHour(activeTabSlots), [activeTabSlots]);
-  const hasAnyAvailable = bookableOrFullSlots.some((s) => s.status === 'AVAILABLE');
+  const hasAnyAvailable = visibleSlots.some((s) => s.status === 'AVAILABLE');
   const lunchAvailCount = lunch.filter((s) => s.status === 'AVAILABLE').length;
   const dinnerAvailCount = dinner.filter((s) => s.status === 'AVAILABLE').length;
 
   const opHours = availabilityQuery.data?.operatingHours;
   const hasBreakSlots = useMemo(
-    () => (availabilityQuery.data?.slots ?? []).some((s) => s.status === 'BREAK_TIME'),
-    [availabilityQuery.data],
-  );
-  const showBreakAreaInTab = Boolean(
-    hasBreakSlots &&
-      opHours?.breakStartTime &&
-      opHours?.breakEndTime &&
-      ((mealTab === 'lunch' && opHours.breakStartTime < '17:00') ||
-        (mealTab === 'dinner' && opHours.breakEndTime > '17:00')),
+    () => visibleSlots.some((s) => s.status === 'BREAK_TIME'),
+    [visibleSlots],
   );
 
   const branchName = isKo ? branch.nameI18n.ko : branch.nameI18n.en;
@@ -417,57 +404,60 @@ export function Step2DateTimePax({
 
             {/* Hourly structured rows */}
             <div className="divide-y divide-stone-100">
-              {hourlyGroups.map(({ hour, items }) => (
-                <div
-                  key={hour}
-                  className="flex flex-col gap-2 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:gap-4"
-                >
-                  <div className="w-16 shrink-0 font-mono text-xs font-bold text-stone-500">
-                    {hour}:00
+              {hourlyGroups.map(({ hour, items }) => {
+                const allBreak = items.every((s) => s.status === 'BREAK_TIME');
+                return (
+                  <div
+                    key={hour}
+                    className="flex flex-col gap-2 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:gap-4"
+                  >
+                    <div
+                      className={`w-16 shrink-0 font-mono text-xs font-bold ${
+                        allBreak ? 'text-stone-400' : 'text-stone-500'
+                      }`}
+                    >
+                      {hour}:00
+                    </div>
+                    {allBreak ? (
+                      <div
+                        data-testid={`break-hour-${hour}`}
+                        className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-500"
+                      >
+                        <Clock className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                        <span>{t('booking:breakTimeLabel')}</span>
+                      </div>
+                    ) : (
+                      <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-6">
+                        {items.map((slot) => {
+                          const selected = slotTime === slot.slotTime;
+                          const isAvailable = slot.status === 'AVAILABLE';
+                          const isBreak = slot.status === 'BREAK_TIME';
+                          return (
+                            <button
+                              key={slot.slotTime}
+                              type="button"
+                              disabled={!isAvailable}
+                              data-testid={`slot-${slot.slotTime}`}
+                              onClick={() => onSelectSlot(slot.slotTime)}
+                              className={`min-h-10 rounded-lg border px-2 py-1.5 text-xs font-semibold tabular-nums transition ${
+                                selected
+                                  ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
+                                  : isAvailable
+                                    ? 'border-stone-200 bg-white text-stone-800 hover:border-[#8B2635]/70 hover:bg-[#FAF8F5]'
+                                    : isBreak
+                                      ? 'cursor-not-allowed border-dashed border-stone-200 bg-stone-50 text-stone-400'
+                                      : 'cursor-not-allowed border-stone-100 bg-stone-50 text-stone-300 line-through'
+                              }`}
+                            >
+                              {isBreak ? t('booking:breakTimeLabel') : slot.slotTime}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-6">
-                    {items.map((slot) => {
-                      const selected = slotTime === slot.slotTime;
-                      const isAvailable = slot.status === 'AVAILABLE';
-                      return (
-                        <button
-                          key={slot.slotTime}
-                          type="button"
-                          disabled={!isAvailable}
-                          data-testid={`slot-${slot.slotTime}`}
-                          onClick={() => onSelectSlot(slot.slotTime)}
-                          className={`min-h-10 rounded-lg border px-2 py-1.5 text-xs font-semibold tabular-nums transition ${
-                            selected
-                              ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
-                              : isAvailable
-                                ? 'border-stone-200 bg-white text-stone-800 hover:border-[#8B2635]/70 hover:bg-[#FAF8F5]'
-                                : 'cursor-not-allowed border-stone-100 bg-stone-50 text-stone-300 line-through'
-                          }`}
-                        >
-                          {slot.slotTime}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-
-              {showBreakAreaInTab && opHours?.breakStartTime && opHours?.breakEndTime && (
-                <div
-                  data-testid="break-time-slot-area"
-                  className="flex flex-col gap-2 py-3 last:pb-0 sm:flex-row sm:items-center sm:gap-4"
-                >
-                  <div className="w-16 shrink-0 font-mono text-xs font-bold text-stone-400">
-                    {opHours.breakStartTime}
-                  </div>
-                  <div className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-2.5 text-xs font-semibold text-stone-500">
-                    <Clock className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                    <span>
-                      {t('booking:breakTimeLabel')} ({opHours.breakStartTime} – {opHours.breakEndTime})
-                    </span>
-                  </div>
-                </div>
-              )}
+                );
+              })}
             </div>
           </>
         )}
