@@ -113,6 +113,7 @@ export interface paths {
                                 };
                                 address: string;
                                 googleMapLink: string | null;
+                                googleMapEmbedUrl: string | null;
                                 maxPax: number;
                                 bookingCutoffHours: number;
                                 modifyCutoffMinutes: number;

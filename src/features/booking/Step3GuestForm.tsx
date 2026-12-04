@@ -1,0 +1,376 @@
+import { Mail } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/client';
+import {
+  createBookingSession,
+  createReservation,
+  type PublicBranch,
+} from '../../api/queries';
+import { EmailInput } from '../../components/ui/EmailInput';
+import { PhoneInput } from '../../components/ui/PhoneInput';
+import { TurnstileBox } from '../../components/ui/TurnstileBox';
+import { suggestEmailCorrection } from '../../utils/emailTypo';
+import { getKstWeekdayIndex } from '../../utils/kst';
+import { isValidE164, toE164 } from '../../utils/phone';
+import { POLICY_VERSION } from '../../utils/policy';
+
+const ENGLISH_NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
+
+interface Step3GuestFormProps {
+  branch: PublicBranch;
+  date: string;
+  slotTime: string;
+  pax: number;
+  onBack: () => void;
+  onSlotConflict: (message: string) => void;
+  onActiveReservationExists: () => void;
+  onConfirmed: (summary: {
+    reservationCode: string;
+    branchName: string;
+    address: string;
+    googleMapLink: string | null;
+    reservedDate: string;
+    slotTime: string;
+    pax: number;
+    guestName: string;
+    guestEmail: string;
+    guestPhone: string;
+    notes: string | null;
+  }) => void;
+}
+
+export function Step3GuestForm({
+  branch,
+  date,
+  slotTime,
+  pax,
+  onBack,
+  onSlotConflict,
+  onActiveReservationExists,
+  onConfirmed,
+}: Step3GuestFormProps) {
+  const { t, i18n } = useTranslation(['booking', 'common', 'errors']);
+  const [guestName, setGuestName] = useState('');
+  const [guestEmail, setGuestEmail] = useState('');
+  const [dialCode, setDialCode] = useState('+1');
+  const [localPhone, setLocalPhone] = useState('');
+  const [notes, setNotes] = useState('');
+  const [policyAgreed, setPolicyAgreed] = useState(false);
+  const [showPolicyModal, setShowPolicyModal] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [resetSignal, setResetSignal] = useState(0);
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const normalizedName = guestName.trim().replace(/\s+/g, ' ');
+  const nameInvalid =
+    guestName.length > 0 &&
+    (normalizedName.length < 2 || normalizedName.length > 50 || !ENGLISH_NAME_RE.test(normalizedName));
+
+  const emailSuggestion = useMemo(() => suggestEmailCorrection(guestEmail), [guestEmail]);
+  const normalizedEmailPreview = useMemo(() => {
+    const trimmed = guestEmail.trim().toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : null;
+  }, [guestEmail]);
+  const e164Phone = useMemo(() => toE164(dialCode, localPhone), [dialCode, localPhone]);
+  const phoneInvalid = localPhone.length > 0 && !isValidE164(e164Phone);
+
+  const isKo = i18n.language.startsWith('ko');
+  const days = t('common:days', { returnObjects: true }) as string[];
+  const weekday = days[getKstWeekdayIndex(date)] ?? '';
+  const branchName = isKo ? branch.nameI18n.ko : branch.nameI18n.en;
+
+  const refreshSession = useCallback(async () => {
+    return createBookingSession(`refresh-${Date.now()}`);
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null);
+
+    if (
+      normalizedName.length < 2 ||
+      normalizedName.length > 50 ||
+      !ENGLISH_NAME_RE.test(normalizedName)
+    ) {
+      setSubmitError(t('booking:guestNameError'));
+      return;
+    }
+    if (!isValidE164(e164Phone)) {
+      setSubmitError(t('errors:VALIDATION_ERROR'));
+      return;
+    }
+    if (!policyAgreed) {
+      setSubmitError(t('errors:VALIDATION_ERROR'));
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const locale = i18n.language.startsWith('ko') ? 'ko' : 'en';
+      const data = await createReservation(
+        {
+          branchSlug: branch.slug,
+          reservedDate: date,
+          slotTime,
+          pax,
+          guestName: normalizedName,
+          guestEmail: guestEmail.trim().toLowerCase(),
+          guestPhone: e164Phone,
+          notes: notes.trim() ? notes.trim() : null,
+          locale,
+          policyAgreed: true,
+          policyVersion: POLICY_VERSION,
+          turnstileToken: turnstileToken || 'local-turnstile-token',
+        },
+        idempotencyKey,
+        refreshSession,
+      );
+
+      onConfirmed({
+        reservationCode: data.reservationCode,
+        branchName,
+        address: branch.address,
+        googleMapLink: branch.googleMapLink,
+        reservedDate: date,
+        slotTime,
+        pax,
+        guestName: normalizedName,
+        guestEmail: guestEmail.trim().toLowerCase(),
+        guestPhone: e164Phone,
+        notes: notes.trim() ? notes.trim() : null,
+      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.code === 'ACTIVE_RESERVATION_EXISTS') {
+          onActiveReservationExists();
+          return;
+        }
+        if (err.code === 'SLOT_FULL' || err.code === 'BRANCH_CLOSED' || err.code === 'CUTOFF_EXCEEDED') {
+          onSlotConflict(t(`errors:${err.code}`, { defaultValue: err.message }));
+          return;
+        }
+        if (err.code === 'IDEMPOTENCY_MISMATCH') {
+          setIdempotencyKey(crypto.randomUUID());
+        }
+        if (err.code === 'TURNSTILE_FAILED') {
+          setResetSignal((n) => n + 1);
+        }
+        setSubmitError(t(`errors:${err.code}`, { defaultValue: err.message }));
+      } else {
+        setSubmitError(t('errors:INTERNAL_ERROR'));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section className="mx-auto max-w-2xl space-y-5">
+      <div className="rounded-2xl border border-[#E7E2DA] bg-white p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 className="text-base font-bold text-stone-900">{branchName}</h1>
+            <p className="mt-1 text-sm font-medium text-[#8B2635]" data-testid="step3-summary-datetime">
+              {date} ({weekday}) · {slotTime} KST · {isKo ? `${pax}명` : `${pax} ${pax === 1 ? 'guest' : 'guests'}`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onBack}
+            className="min-h-10 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+          >
+            {t('common:back')}
+          </button>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-5">
+        <h2 className="text-lg font-bold text-stone-900">{t('booking:step3Title')}</h2>
+
+        {submitError && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {submitError}
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="guest-name" className="block text-sm font-semibold text-stone-800">
+            {t('booking:guestNameLabel')} *
+          </label>
+          <input
+            id="guest-name"
+            type="text"
+            required
+            placeholder="John Smith"
+            value={guestName}
+            onChange={(e) => setGuestName(e.target.value)}
+            className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
+          />
+          <p className="mt-1 text-xs text-stone-500">{t('booking:guestNameHint')}</p>
+          {nameInvalid && (
+            <p role="alert" className="mt-1 text-xs font-medium text-red-700">
+              {t('booking:guestNameError')}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="guest-email" className="block text-sm font-semibold text-stone-800">
+            {t('booking:guestEmailLabel')} *
+          </label>
+          <div className="mt-1">
+            <EmailInput
+              id="guest-email"
+              required
+              value={guestEmail}
+              onChange={setGuestEmail}
+            />
+          </div>
+          {emailSuggestion && (
+            <button
+              type="button"
+              onClick={() => setGuestEmail(emailSuggestion)}
+              className="mt-1.5 inline-flex rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 underline underline-offset-2 hover:bg-amber-100"
+            >
+              {t('booking:emailTypoSuggestion', { suggestion: emailSuggestion })}
+            </button>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="guest-phone" className="block text-sm font-semibold text-stone-800">
+            {t('booking:guestPhoneLabel')} *
+          </label>
+          <div className="mt-1">
+            <PhoneInput
+              id="guest-phone"
+              required
+              dialCode={dialCode}
+              localPhone={localPhone}
+              onChangeDialCode={setDialCode}
+              onChangeLocalPhone={setLocalPhone}
+            />
+          </div>
+          <p className="mt-1 text-xs text-stone-500">{t('booking:guestPhoneHint')}</p>
+          {phoneInvalid && (
+            <p role="alert" className="mt-1 text-xs font-medium text-red-700">
+              {t('errors:VALIDATION_ERROR')}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="guest-notes" className="block text-sm font-semibold text-stone-800">
+            {t('booking:notesLabel')}
+          </label>
+          <textarea
+            id="guest-notes"
+            rows={3}
+            maxLength={500}
+            placeholder={t('booking:notesPlaceholder')}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-stone-200 p-3 text-sm outline-none focus:border-[#8B2635]"
+          />
+        </div>
+
+        <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={policyAgreed}
+              onChange={(e) => setPolicyAgreed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
+            />
+            <span className="space-y-1 text-xs leading-relaxed text-stone-800">
+              <span className="block font-medium">{t('booking:policyAgreeTitle')}</span>
+              <span className="block text-stone-500">
+                {t('booking:policyAgreeSub')}{' '}
+                <button
+                  type="button"
+                  data-testid="open-policy-modal"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setShowPolicyModal(true);
+                  }}
+                  className="font-semibold text-[#8B2635] underline underline-offset-2 hover:text-[#711E2A]"
+                >
+                  {t('booking:viewFullPolicy')}
+                </button>
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <TurnstileBox onToken={setTurnstileToken} resetSignal={resetSignal} />
+
+        {normalizedEmailPreview && (
+          <p
+            data-testid="email-submit-preview"
+            className="flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-stone-600"
+          >
+            <Mail className="h-3.5 w-3.5 shrink-0 text-[#8B2635]" aria-hidden="true" />
+            <span>{t('booking:emailPreviewPrefix')}</span>
+            <strong className="font-mono font-semibold text-stone-900">
+              {normalizedEmailPreview}
+            </strong>
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={submitting || !policyAgreed || nameInvalid || phoneInvalid}
+          className="min-h-12 w-full rounded-xl bg-[#8B2635] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#711E2A] disabled:cursor-not-allowed disabled:bg-stone-300"
+        >
+          {submitting ? t('booking:submitting') : t('booking:confirmReservation')}
+        </button>
+      </form>
+
+      {showPolicyModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="policy-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+        >
+          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <h2 className="text-base font-bold text-stone-900">
+                {t('booking:policyModalTitle')}
+              </h2>
+              <span className="font-mono text-[11px] text-stone-400">{POLICY_VERSION}</span>
+            </div>
+            <div className="mt-4 space-y-4">
+              {(
+                t('booking:policySections', { returnObjects: true }) as Array<{
+                  title: string;
+                  body: string;
+                }>
+              ).map((sec) => (
+                <div key={sec.title} className="space-y-1">
+                  <h3 className="text-xs font-bold text-stone-900">{sec.title}</h3>
+                  <p className="text-xs leading-relaxed text-stone-600">{sec.body}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-5 flex justify-end gap-2 border-t border-stone-100 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setPolicyAgreed(true);
+                  setShowPolicyModal(false);
+                }}
+                className="min-h-10 rounded-xl bg-[#8B2635] px-4 py-2 text-xs font-semibold text-white hover:bg-[#711E2A]"
+              >
+                {t('common:close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

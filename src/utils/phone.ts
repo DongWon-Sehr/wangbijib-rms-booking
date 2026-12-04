@@ -1,38 +1,51 @@
+import { getCountries, getCountryCallingCode, type CountryCode } from 'libphonenumber-js';
+
 export interface CountryDialCode {
-  iso: string;
-  name: string;
+  iso: CountryCode;
+  flag: string;
+  nameEn: string;
+  nameKo: string;
   dial: string;
 }
 
-export const COUNTRY_DIAL_CODES: CountryDialCode[] = [
-  { iso: 'US', name: 'United States', dial: '+1' },
-  { iso: 'CA', name: 'Canada', dial: '+1' },
-  { iso: 'JP', name: 'Japan', dial: '+81' },
-  { iso: 'TW', name: 'Taiwan', dial: '+886' },
-  { iso: 'HK', name: 'Hong Kong', dial: '+852' },
-  { iso: 'SG', name: 'Singapore', dial: '+65' },
-  { iso: 'CN', name: 'China', dial: '+86' },
-  { iso: 'KR', name: 'South Korea', dial: '+82' },
-  { iso: 'GB', name: 'United Kingdom', dial: '+44' },
-  { iso: 'AU', name: 'Australia', dial: '+61' },
-  { iso: 'MY', name: 'Malaysia', dial: '+60' },
-  { iso: 'TH', name: 'Thailand', dial: '+66' },
-  { iso: 'VN', name: 'Vietnam', dial: '+84' },
-  { iso: 'PH', name: 'Philippines', dial: '+63' },
-  { iso: 'ID', name: 'Indonesia', dial: '+62' },
-  { iso: 'FR', name: 'France', dial: '+33' },
-  { iso: 'DE', name: 'Germany', dial: '+49' },
-  { iso: 'IT', name: 'Italy', dial: '+39' },
-  { iso: 'ES', name: 'Spain', dial: '+34' },
-  { iso: 'NL', name: 'Netherlands', dial: '+31' },
-  { iso: 'CH', name: 'Switzerland', dial: '+41' },
-  { iso: 'SE', name: 'Sweden', dial: '+46' },
-  { iso: 'NZ', name: 'New Zealand', dial: '+64' },
-  { iso: 'IN', name: 'India', dial: '+91' },
-  { iso: 'MX', name: 'Mexico', dial: '+52' },
-  { iso: 'BR', name: 'Brazil', dial: '+55' },
-  { iso: 'AE', name: 'United Arab Emirates', dial: '+971' },
-];
+const PRIORITY_ISOS: CountryCode[] = ['US', 'JP', 'TW', 'HK', 'SG', 'CN', 'KR', 'CA', 'GB', 'AU'];
+
+function isoToFlag(iso: string): string {
+  return iso
+    .toUpperCase()
+    .replace(/./g, (ch) => String.fromCodePoint(127397 + ch.charCodeAt(0)));
+}
+
+function buildAllCountries(): CountryDialCode[] {
+  const enNames =
+    typeof Intl !== 'undefined' && typeof Intl.DisplayNames !== 'undefined'
+      ? new Intl.DisplayNames(['en'], { type: 'region' })
+      : null;
+  const koNames =
+    typeof Intl !== 'undefined' && typeof Intl.DisplayNames !== 'undefined'
+      ? new Intl.DisplayNames(['ko'], { type: 'region' })
+      : null;
+
+  const list = getCountries().map((iso) => ({
+    iso,
+    flag: isoToFlag(iso),
+    nameEn: enNames?.of(iso) ?? iso,
+    nameKo: koNames?.of(iso) ?? enNames?.of(iso) ?? iso,
+    dial: `+${getCountryCallingCode(iso)}`,
+  }));
+
+  const priorityRank = new Map(PRIORITY_ISOS.map((iso, idx) => [iso, idx]));
+  return list.sort((a, b) => {
+    const ra = priorityRank.get(a.iso);
+    const rb = priorityRank.get(b.iso);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return a.nameEn.localeCompare(b.nameEn);
+  });
+}
+
+export const COUNTRY_DIAL_CODES: CountryDialCode[] = buildAllCountries();
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
 

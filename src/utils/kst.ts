@@ -10,6 +10,10 @@ export function addDaysYmd(ymd: string, days: number): string {
   return new Date(base + days * DAY_MS).toISOString().slice(0, 10);
 }
 
+export function getKstWeekdayIndex(ymd: string): number {
+  return new Date(`${ymd}T12:00:00Z`).getUTCDay();
+}
+
 export function formatKstClock(now = new Date()): string {
   return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Seoul',
