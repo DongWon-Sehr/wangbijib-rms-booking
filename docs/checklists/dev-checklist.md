@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.2  
-**최근작성일:** 2026.12.04 11:48:41  
+**버전:** Draft 0.3  
+**최근작성일:** 2026.12.04 22:46:30  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -15,12 +15,12 @@
 
 ## 0. 뼈대
 
-- [ ] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([booking-spec.md](../booking-spec.md) 6.1·6.3절)
+- [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([booking-spec.md](../booking-spec.md) 6.1·6.3절)
 - [ ] `.env.example` 기준 로컬 `.env` 설정 (6.2절)
-- [ ] `openapi.json` 기반 API 타입 생성, CI 드리프트 검증 (6.4절)
-- [ ] 표준 에러 코드 → i18n 문구 매핑 골격 (6.4절)
-- [ ] 다국어(i18n)·KST 타임존 처리 (5절)
-- [ ] 보안 헤더 `public/_headers` (6.5절)
+- [x] `openapi.json` 기반 API 타입 생성, CI 드리프트 검증 (6.4절)
+- [x] 표준 에러 코드 → i18n 문구 매핑 골격 (6.4절)
+- [x] 다국어(i18n)·KST 타임존 처리 (5절)
+- [x] 보안 헤더 `public/_headers` (6.5절)
 - [ ] Cloudflare Pages 프로젝트 생성·GitHub 연결, `dev-booking.` CNAME (setup-checklist)
 
 ## 1. 고객 예약 (보증금 없는 8인 이하)
