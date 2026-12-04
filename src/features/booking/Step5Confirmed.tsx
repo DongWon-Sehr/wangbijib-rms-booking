@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { OFFICIAL_SITE_URL } from '../../config/env';
 import { downloadReservationIcs } from '../../utils/ics';
+import { getKstWeekdayIndex } from '../../utils/kst';
 
 export interface ConfirmedSummary {
   reservationCode: string;
@@ -44,6 +45,7 @@ function loadConfirmedSummary(code: string | undefined): ConfirmedSummary | null
 export function Step5Confirmed() {
   const { code } = useParams();
   const { t } = useTranslation(['booking', 'common']);
+  const days = t('common:days', { returnObjects: true }) as string[];
   const [copied, setCopied] = useState(false);
   const summary = loadConfirmedSummary(code);
 
@@ -127,7 +129,7 @@ export function Step5Confirmed() {
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:dateLabel')}</span>
           <span className="font-semibold text-stone-900">
-            {summary.reservedDate} · {summary.slotTime} KST
+            {summary.reservedDate} ({days[getKstWeekdayIndex(summary.reservedDate)]}) · {summary.slotTime} KST
           </span>
         </div>
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">

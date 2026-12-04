@@ -11,7 +11,7 @@ import {
   useManageDetail,
 } from '../../api/queries';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
-import { addDaysYmd, formatKstDateTime, getTodayKst } from '../../utils/kst';
+import { addDaysYmd, formatKstDateTime, getKstWeekdayIndex, getTodayKst } from '../../utils/kst';
 
 const STATUS_BADGE: Record<string, string> = {
   CONFIRMED: 'bg-emerald-100 text-emerald-900',
@@ -25,6 +25,7 @@ export function ManageDetailPage() {
   const { token } = useParams();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation(['manage', 'booking', 'errors', 'common']);
+  const days = t('common:days', { returnObjects: true }) as string[];
   const query = useManageDetail(token);
 
   const [showModify, setShowModify] = useState(false);
@@ -238,7 +239,7 @@ export function ManageDetailPage() {
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:dateLabel')}</span>
           <span className="font-semibold text-stone-900" data-testid="manage-datetime">
-            {detail.reservedDate} · {detail.slotTime} KST
+            {detail.reservedDate} ({days[getKstWeekdayIndex(detail.reservedDate)]}) · {detail.slotTime} KST
           </span>
         </div>
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">

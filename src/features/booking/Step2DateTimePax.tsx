@@ -1,5 +1,5 @@
-import { Calendar, Clock, Minus, Plus, Users } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Calendar, ChevronDown, ChevronUp, Clock, Minus, Plus, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, getStoredBookingSession } from '../../api/client';
 import { createBookingSession, useAvailability, type PublicBranch } from '../../api/queries';
@@ -55,6 +55,8 @@ export function Step2DateTimePax({
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [resetSignal, setResetSignal] = useState(0);
   const [mealTab, setMealTab] = useState<'lunch' | 'dinner'>('dinner');
+  const [showWeeklyHours, setShowWeeklyHours] = useState(false);
+  const sessionInFlightRef = useRef(false);
 
   const effectiveMaxPax = Math.min(MAX_PUBLIC_PAX, branch.maxPax);
   const todayKst = getTodayKst();
@@ -83,6 +85,8 @@ export function Step2DateTimePax({
         if (getStoredBookingSession()) setSessionReady(true);
         return;
       }
+      if (sessionInFlightRef.current) return;
+      sessionInFlightRef.current = true;
       try {
         setSessionError(null);
         await createBookingSession(token);
@@ -90,7 +94,8 @@ export function Step2DateTimePax({
       } catch (err) {
         const code = err instanceof ApiError ? err.code : 'TURNSTILE_FAILED';
         setSessionError(t(`errors:${code}`, { defaultValue: t('errors:TURNSTILE_FAILED') }));
-        setResetSignal((n) => n + 1);
+      } finally {
+        sessionInFlightRef.current = false;
       }
     },
     [t],
@@ -116,24 +121,22 @@ export function Step2DateTimePax({
     refreshSession,
   );
 
-  // Keep AVAILABLE, FULL, and BREAK_TIME so break hours render in exact chronological order.
-  const visibleSlots = useMemo(
-    () => (availabilityQuery.data?.slots ?? []).filter((s) => s.status !== 'CLOSED'),
-    [availabilityQuery.data],
-  );
+  // Keep ALL server slots (AVAILABLE, FULL, BREAK_TIME, CLOSED) so users see why each slot is unavailable.
+  const allSlots = useMemo(() => availabilityQuery.data?.slots ?? [], [availabilityQuery.data]);
+  const { lunch, dinner } = useMemo(() => groupSlotsLunchDinner(allSlots), [allSlots]);
 
-  const { lunch, dinner } = useMemo(() => groupSlotsLunchDinner(visibleSlots), [visibleSlots]);
-
-  // Auto-select tab that has available slots when date loads.
+  // Only pick the initial meal tab when date or branch changes (never fight user clicks).
   useEffect(() => {
+    if (!availabilityQuery.data) return;
     const lunchAvail = lunch.some((s) => s.status === 'AVAILABLE');
     const dinnerAvail = dinner.some((s) => s.status === 'AVAILABLE');
-    if (mealTab === 'lunch' && !lunchAvail && dinnerAvail) {
+    if (!lunchAvail && dinnerAvail) {
       setMealTab('dinner');
-    } else if (mealTab === 'dinner' && !dinnerAvail && lunchAvail) {
+    } else if (lunchAvail) {
       setMealTab('lunch');
     }
-  }, [lunch, dinner, mealTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, branch.slug, Boolean(availabilityQuery.data)]);
 
   // Clear selected slot if it is no longer available after date/pax change.
   useEffect(() => {
@@ -146,18 +149,42 @@ export function Step2DateTimePax({
 
   const activeTabSlots = mealTab === 'lunch' ? lunch : dinner;
   const hourlyGroups = useMemo(() => groupByHour(activeTabSlots), [activeTabSlots]);
-  const hasAnyAvailable = visibleSlots.some((s) => s.status === 'AVAILABLE');
+  const hasAnyAvailable = allSlots.some((s) => s.status === 'AVAILABLE');
   const lunchAvailCount = lunch.filter((s) => s.status === 'AVAILABLE').length;
   const dinnerAvailCount = dinner.filter((s) => s.status === 'AVAILABLE').length;
 
   const opHours = availabilityQuery.data?.operatingHours;
   const hasBreakSlots = useMemo(
-    () => visibleSlots.some((s) => s.status === 'BREAK_TIME'),
-    [visibleSlots],
+    () => allSlots.some((s) => s.status === 'BREAK_TIME'),
+    [allSlots],
   );
   const lunchOperates = Boolean(opHours && !opHours.isClosed && opHours.openTime < '17:00');
   const dinnerOperates = Boolean(opHours && !opHours.isClosed && opHours.closeTime >= '17:00');
   const activeTabOperates = mealTab === 'lunch' ? lunchOperates : dinnerOperates;
+
+  // Merge consecutive all-break hours into a single clean break block (e.g. 14:00–17:00).
+  const displayRows = useMemo(() => {
+    type Row =
+      | { kind: 'hour'; hour: string; items: typeof activeTabSlots }
+      | { kind: 'break'; start: string; end: string };
+    const rows: Row[] = [];
+    for (const g of hourlyGroups) {
+      const allBreak = g.items.every((s) => s.status === 'BREAK_TIME');
+      if (allBreak) {
+        const start = opHours?.breakStartTime ?? `${g.hour}:00`;
+        const end = opHours?.breakEndTime ?? `${String(Number(g.hour) + 1).padStart(2, '0')}:00`;
+        const prev = rows[rows.length - 1];
+        if (prev && prev.kind === 'break') {
+          prev.end = end;
+        } else {
+          rows.push({ kind: 'break', start, end });
+        }
+      } else {
+        rows.push({ kind: 'hour', hour: g.hour, items: g.items });
+      }
+    }
+    return rows;
+  }, [hourlyGroups, opHours]);
 
   const branchName = isKo ? branch.nameI18n.ko : branch.nameI18n.en;
 
@@ -180,23 +207,73 @@ export function Step2DateTimePax({
         </div>
 
         {opHours && (
-          <div
-            data-testid="selected-date-hours"
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-stone-100 pt-2 text-xs text-stone-600"
-          >
-            <Clock className="h-3.5 w-3.5 text-[#8B2635]" aria-hidden="true" />
-            <span className="font-semibold text-stone-700">
-              {t('booking:operatingHoursLabel', { date })}:
-            </span>
-            {opHours.isClosed ? (
-              <span className="font-semibold text-rose-700">{t('booking:closedDay')}</span>
-            ) : (
-              <span>
-                {opHours.openTime}–{opHours.closeTime}
-                {opHours.breakStartTime && opHours.breakEndTime
-                  ? ` · ${t('booking:breakTimeLabel')} ${opHours.breakStartTime}–${opHours.breakEndTime}`
-                  : ''}
+          <div className="border-t border-stone-100 pt-2 text-xs text-stone-600">
+            <button
+              type="button"
+              data-testid="selected-date-hours"
+              aria-expanded={showWeeklyHours}
+              onClick={() => setShowWeeklyHours((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 text-left hover:text-stone-900"
+            >
+              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[#8B2635]" aria-hidden="true" />
+                <span className="font-semibold text-stone-800">
+                  {days[opHours.dayOfWeek]} ·{' '}
+                  {opHours.isClosed ? (
+                    <span className="text-rose-700">{t('booking:closedDay')}</span>
+                  ) : (
+                    <>
+                      {opHours.openTime}–{opHours.closeTime}
+                      {opHours.breakStartTime && opHours.breakEndTime
+                        ? ` (${t('booking:breakTimeLabel')} ${opHours.breakStartTime}–${opHours.breakEndTime})`
+                        : ''}
+                    </>
+                  )}
+                </span>
               </span>
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-stone-500">
+                {t('booking:weeklyHoursToggle')}
+                {showWeeklyHours ? (
+                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </span>
+            </button>
+
+            {showWeeklyHours && (
+              <ul
+                data-testid="weekly-hours-list"
+                className="mt-2 space-y-1 border-t border-stone-100 pt-2 pl-5 text-xs"
+              >
+                {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
+                  const h = branch.operatingHours.find((item) => item.dayOfWeek === dow);
+                  if (!h) return null;
+                  const isCurrent = dow === opHours.dayOfWeek;
+                  return (
+                    <li
+                      key={dow}
+                      className={`flex items-baseline gap-3 ${
+                        isCurrent ? 'font-bold text-[#8B2635]' : 'text-stone-600'
+                      }`}
+                    >
+                      <span className="w-8 shrink-0">{days[dow]}</span>
+                      <span className="tabular-nums">
+                        {h.isClosed ? (
+                          t('booking:closedDay')
+                        ) : (
+                          <>
+                            {h.openTime}–{h.closeTime}
+                            {h.breakStartTime && h.breakEndTime
+                              ? ` · ${t('booking:breakTimeLabel')} ${h.breakStartTime}–${h.breakEndTime}`
+                              : ''}
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
         )}
@@ -209,9 +286,21 @@ export function Step2DateTimePax({
       {(errorBanner || sessionError) && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
         >
-          {errorBanner ?? sessionError}
+          <span>{errorBanner ?? sessionError}</span>
+          {sessionError && !sessionReady && (
+            <button
+              type="button"
+              onClick={() => {
+                setSessionError(null);
+                setResetSignal((n) => n + 1);
+              }}
+              className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-red-800 hover:bg-red-100"
+            >
+              {t('common:retry')}
+            </button>
+          )}
         </div>
       )}
 
@@ -430,85 +519,97 @@ export function Step2DateTimePax({
             {!activeTabOperates && opHours ? (
               <div
                 data-testid="outside-hours-notice"
-                className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-center text-xs leading-relaxed text-stone-600 sm:text-sm"
+                className="flex flex-col items-center justify-center gap-1.5 py-10 text-center text-stone-500"
               >
-                {t('booking:outsideHoursNotice', {
-                  open: opHours.openTime,
-                  close: opHours.closeTime,
-                })}
+                <Clock className="h-6 w-6 text-stone-400" aria-hidden="true" />
+                <p className="text-sm font-semibold text-stone-700">
+                  {t('booking:notOperatingTitle')}
+                </p>
+                <p className="text-xs text-stone-500">
+                  {t('booking:notOperatingDetail', {
+                    open: opHours.openTime,
+                    close: opHours.closeTime,
+                  })}
+                </p>
               </div>
-            ) : hourlyGroups.length === 0 ? (
+            ) : displayRows.length === 0 ? (
               <div
                 data-testid="period-closed-notice"
-                className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-center text-xs leading-relaxed text-stone-600 sm:text-sm"
+                className="flex flex-col items-center justify-center gap-1.5 py-8 text-center text-xs text-stone-500 sm:text-sm"
               >
-                {t('booking:periodAllClosedNotice', { hours: branch.bookingCutoffHours })}
+                <Clock className="h-5 w-5 text-stone-400" aria-hidden="true" />
+                <p>{t('booking:periodAllClosedNotice', { hours: branch.bookingCutoffHours })}</p>
               </div>
             ) : (
-              /* Hourly structured rows */
+              /* Hourly structured rows + single merged break-time region */
               <div className="divide-y divide-stone-100">
-                {hourlyGroups.map(({ hour, items }) => {
-                  const allBreak = items.every((s) => s.status === 'BREAK_TIME');
-                  return (
+                {displayRows.map((row) =>
+                  row.kind === 'break' ? (
                     <div
-                      key={hour}
+                      key={`break-${row.start}`}
+                      data-testid="break-time-region"
+                      className="flex items-center justify-center gap-2 py-5 text-stone-500"
+                    >
+                      <Clock className="h-4 w-4 text-stone-400" aria-hidden="true" />
+                      <span className="text-xs font-semibold text-stone-600">
+                        {t('booking:breakTimeLabel')}
+                      </span>
+                      <span className="font-mono text-xs text-stone-400">
+                        {row.start}–{row.end}
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      key={row.hour}
                       className="flex flex-col gap-2 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:gap-4"
                     >
-                      <div
-                        className={`w-16 shrink-0 font-mono text-xs font-bold ${
-                          allBreak ? 'text-stone-400' : 'text-stone-500'
-                        }`}
-                      >
-                        {hour}:00
+                      <div className="w-16 shrink-0 font-mono text-xs font-bold text-stone-500">
+                        {row.hour}:00
                       </div>
-                      {allBreak ? (
-                        <div
-                          data-testid={`break-hour-${hour}`}
-                          className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-500"
-                        >
-                          <Clock className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                          <span>{t('booking:breakTimeLabel')}</span>
-                        </div>
-                      ) : (
-                        <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-6">
-                          {items.map((slot) => {
-                            const selected = slotTime === slot.slotTime;
-                            const isAvailable = slot.status === 'AVAILABLE';
-                            const isBreak = slot.status === 'BREAK_TIME';
-                            const isFull = slot.status === 'FULL';
-                            return (
-                              <button
-                                key={slot.slotTime}
-                                type="button"
-                                disabled={!isAvailable}
-                                data-testid={`slot-${slot.slotTime}`}
-                                onClick={() => onSelectSlot(slot.slotTime)}
-                                className={`flex min-h-10 flex-col items-center justify-center rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums transition ${
-                                  selected
-                                    ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
-                                    : isAvailable
-                                      ? 'border-stone-200 bg-white text-stone-800 hover:border-[#8B2635]/70 hover:bg-[#FAF8F5]'
-                                      : isBreak
-                                        ? 'cursor-not-allowed border-dashed border-stone-200 bg-stone-50 text-stone-400'
-                                        : 'cursor-not-allowed border-stone-200 bg-stone-50 text-stone-400'
-                                }`}
-                              >
-                                <span className={isFull ? 'line-through' : ''}>
-                                  {isBreak ? t('booking:breakTimeLabel') : slot.slotTime}
+                      <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-6">
+                        {row.items.map((slot) => {
+                          const selected = slotTime === slot.slotTime;
+                          const isAvailable = slot.status === 'AVAILABLE';
+                          const isBreak = slot.status === 'BREAK_TIME';
+                          const isFull = slot.status === 'FULL';
+                          const isClosed = slot.status === 'CLOSED';
+                          return (
+                            <button
+                              key={slot.slotTime}
+                              type="button"
+                              disabled={!isAvailable}
+                              data-testid={`slot-${slot.slotTime}`}
+                              onClick={() => onSelectSlot(slot.slotTime)}
+                              className={`flex min-h-10 flex-col items-center justify-center rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums transition ${
+                                selected
+                                  ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
+                                  : isAvailable
+                                    ? 'border-stone-200 bg-white text-stone-800 hover:border-[#8B2635]/70 hover:bg-[#FAF8F5]'
+                                    : isBreak
+                                      ? 'cursor-not-allowed border-transparent bg-transparent text-stone-400'
+                                      : 'cursor-not-allowed border-stone-200 bg-stone-50 text-stone-400'
+                              }`}
+                            >
+                              <span className={isFull || isClosed ? 'line-through' : ''}>
+                                {isBreak ? t('booking:breakTimeLabel') : slot.slotTime}
+                              </span>
+                              {isFull && (
+                                <span className="text-[9px] font-medium text-rose-500">
+                                  {t('booking:soldOut')}
                                 </span>
-                                {isFull && (
-                                  <span className="text-[9px] font-medium text-stone-400">
-                                    {t('booking:soldOut')}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
+                              )}
+                              {isClosed && (
+                                <span className="text-[9px] font-medium text-stone-400">
+                                  {t('booking:bookingClosed')}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  );
-                })}
+                  ),
+                )}
               </div>
             )}
 

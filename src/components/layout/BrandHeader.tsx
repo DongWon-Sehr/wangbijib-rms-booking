@@ -1,17 +1,26 @@
 import { ExternalLink, Globe, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { OFFICIAL_SITE_URL } from '../../config/env';
 import { setAppLocale, type SupportedLocale } from '../../i18n';
 
 export function BrandHeader() {
   const { t, i18n } = useTranslation('common');
+  const navigate = useNavigate();
   const currentLang: SupportedLocale = i18n.language.startsWith('ko') ? 'ko' : 'en';
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E7E2DA] bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 text-stone-900 hover:opacity-85">
+        <Link
+          to="/"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate('/', { state: { resetWizard: Date.now() } });
+          }}
+          data-testid="brand-logo-link"
+          className="flex items-center gap-2 text-stone-900 hover:opacity-85"
+        >
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#8B2635] text-sm font-bold text-white">
             W
           </span>

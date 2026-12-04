@@ -1,3 +1,4 @@
+import { Mail } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
@@ -6,9 +7,12 @@ import {
   createReservation,
   type PublicBranch,
 } from '../../api/queries';
+import { EmailInput } from '../../components/ui/EmailInput';
+import { PhoneInput } from '../../components/ui/PhoneInput';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
-import { COUNTRY_DIAL_CODES, isValidE164, toE164 } from '../../utils/phone';
+import { getKstWeekdayIndex } from '../../utils/kst';
+import { isValidE164, toE164 } from '../../utils/phone';
 import { POLICY_VERSION } from '../../utils/policy';
 
 const ENGLISH_NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
@@ -53,6 +57,7 @@ export function Step3GuestForm({
   const [localPhone, setLocalPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [policyAgreed, setPolicyAgreed] = useState(false);
+  const [showPolicyModal, setShowPolicyModal] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [resetSignal, setResetSignal] = useState(0);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -65,12 +70,17 @@ export function Step3GuestForm({
     (normalizedName.length < 2 || normalizedName.length > 50 || !ENGLISH_NAME_RE.test(normalizedName));
 
   const emailSuggestion = useMemo(() => suggestEmailCorrection(guestEmail), [guestEmail]);
+  const normalizedEmailPreview = useMemo(() => {
+    const trimmed = guestEmail.trim().toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : null;
+  }, [guestEmail]);
   const e164Phone = useMemo(() => toE164(dialCode, localPhone), [dialCode, localPhone]);
   const phoneInvalid = localPhone.length > 0 && !isValidE164(e164Phone);
 
-  const branchName = i18n.language.startsWith('ko')
-    ? branch.nameI18n.ko
-    : branch.nameI18n.en;
+  const isKo = i18n.language.startsWith('ko');
+  const days = t('common:days', { returnObjects: true }) as string[];
+  const weekday = days[getKstWeekdayIndex(date)] ?? '';
+  const branchName = isKo ? branch.nameI18n.ko : branch.nameI18n.en;
 
   const refreshSession = useCallback(async () => {
     return createBookingSession(`refresh-${Date.now()}`);
@@ -163,8 +173,8 @@ export function Step3GuestForm({
         <div className="flex items-start justify-between gap-2">
           <div>
             <h1 className="text-base font-bold text-stone-900">{branchName}</h1>
-            <p className="mt-1 text-sm font-medium text-[#8B2635]">
-              {date} · {slotTime} KST · {pax} {pax === 1 ? 'guest' : 'guests'}
+            <p className="mt-1 text-sm font-medium text-[#8B2635]" data-testid="step3-summary-datetime">
+              {date} ({weekday}) · {slotTime} KST · {isKo ? `${pax}명` : `${pax} ${pax === 1 ? 'guest' : 'guests'}`}
             </p>
           </div>
           <button
@@ -211,15 +221,14 @@ export function Step3GuestForm({
           <label htmlFor="guest-email" className="block text-sm font-semibold text-stone-800">
             {t('booking:guestEmailLabel')} *
           </label>
-          <input
-            id="guest-email"
-            type="email"
-            required
-            placeholder="jane.doe@gmail.com"
-            value={guestEmail}
-            onChange={(e) => setGuestEmail(e.target.value)}
-            className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
-          />
+          <div className="mt-1">
+            <EmailInput
+              id="guest-email"
+              required
+              value={guestEmail}
+              onChange={setGuestEmail}
+            />
+          </div>
           {emailSuggestion && (
             <button
               type="button"
@@ -235,27 +244,14 @@ export function Step3GuestForm({
           <label htmlFor="guest-phone" className="block text-sm font-semibold text-stone-800">
             {t('booking:guestPhoneLabel')} *
           </label>
-          <div className="mt-1 flex gap-2">
-            <select
-              aria-label="Country dial code"
-              value={dialCode}
-              onChange={(e) => setDialCode(e.target.value)}
-              className="h-11 w-36 shrink-0 rounded-xl border border-stone-200 bg-white px-2 text-xs font-medium outline-none focus:border-[#8B2635]"
-            >
-              {COUNTRY_DIAL_CODES.map((c) => (
-                <option key={`${c.iso}-${c.dial}`} value={c.dial}>
-                  {c.iso} ({c.dial})
-                </option>
-              ))}
-            </select>
-            <input
+          <div className="mt-1">
+            <PhoneInput
               id="guest-phone"
-              type="tel"
               required
-              placeholder="4155550199"
-              value={localPhone}
-              onChange={(e) => setLocalPhone(e.target.value)}
-              className="h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
+              dialCode={dialCode}
+              localPhone={localPhone}
+              onChangeDialCode={setDialCode}
+              onChangeLocalPhone={setLocalPhone}
             />
           </div>
           <p className="mt-1 text-xs text-stone-500">{t('booking:guestPhoneHint')}</p>
@@ -281,17 +277,48 @@ export function Step3GuestForm({
           />
         </div>
 
-        <label className="flex items-start gap-2.5 rounded-xl bg-stone-50 p-3 text-xs leading-relaxed text-stone-700">
-          <input
-            type="checkbox"
-            checked={policyAgreed}
-            onChange={(e) => setPolicyAgreed(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-[#8B2635]"
-          />
-          <span>{t('booking:policyAgreeLabel')}</span>
-        </label>
+        <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={policyAgreed}
+              onChange={(e) => setPolicyAgreed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
+            />
+            <span className="space-y-1 text-xs leading-relaxed text-stone-800">
+              <span className="block font-medium">{t('booking:policyAgreeTitle')}</span>
+              <span className="block text-stone-500">
+                {t('booking:policyAgreeSub')}{' '}
+                <button
+                  type="button"
+                  data-testid="open-policy-modal"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setShowPolicyModal(true);
+                  }}
+                  className="font-semibold text-[#8B2635] underline underline-offset-2 hover:text-[#711E2A]"
+                >
+                  {t('booking:viewFullPolicy')}
+                </button>
+              </span>
+            </span>
+          </label>
+        </div>
 
         <TurnstileBox onToken={setTurnstileToken} resetSignal={resetSignal} />
+
+        {normalizedEmailPreview && (
+          <p
+            data-testid="email-submit-preview"
+            className="flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-stone-600"
+          >
+            <Mail className="h-3.5 w-3.5 shrink-0 text-[#8B2635]" aria-hidden="true" />
+            <span>{t('booking:emailPreviewPrefix')}</span>
+            <strong className="font-mono font-semibold text-stone-900">
+              {normalizedEmailPreview}
+            </strong>
+          </p>
+        )}
 
         <button
           type="submit"
@@ -301,6 +328,49 @@ export function Step3GuestForm({
           {submitting ? t('booking:submitting') : t('booking:confirmReservation')}
         </button>
       </form>
+
+      {showPolicyModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="policy-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+        >
+          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <h2 className="text-base font-bold text-stone-900">
+                {t('booking:policyModalTitle')}
+              </h2>
+              <span className="font-mono text-[11px] text-stone-400">{POLICY_VERSION}</span>
+            </div>
+            <div className="mt-4 space-y-4">
+              {(
+                t('booking:policySections', { returnObjects: true }) as Array<{
+                  title: string;
+                  body: string;
+                }>
+              ).map((sec) => (
+                <div key={sec.title} className="space-y-1">
+                  <h3 className="text-xs font-bold text-stone-900">{sec.title}</h3>
+                  <p className="text-xs leading-relaxed text-stone-600">{sec.body}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-5 flex justify-end gap-2 border-t border-stone-100 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setPolicyAgreed(true);
+                  setShowPolicyModal(false);
+                }}
+                className="min-h-10 rounded-xl bg-[#8B2635] px-4 py-2 text-xs font-semibold text-white hover:bg-[#711E2A]"
+              >
+                {t('common:close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

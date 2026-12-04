@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.18  
-**최근작성일:** 2026.12.04 10:02:33  
+**버전:** Draft 0.19  
+**최근작성일:** 2026.12.05 00:29:20  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -71,7 +71,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 #### 카드 UI 및 공통 안내 구성
 - **배지 & 프로모션:** `isNew`가 있으면 제목 상단에 `✨ Newly Opened` 필 배지, `promoTextI18n`이 있으면 현재 로케일(`promoTextI18n[locale] ?? promoTextI18n.en`) 기준으로 지점명 바로 아래에 주황 강조 줄(`#c2410c`, `🧀 Free Grilling Cheese on BBQ meat orders`)을 노출한다.
-- **지점 정보:** 통합 다국어 지점명(`nameI18n[locale] ?? nameI18n.en`), 주소, `View on Google Maps` 외부 링크(`target="_blank" rel="noopener noreferrer"`), 1팀 최대 예약 인원(`Up to {maxPax} guests`), 다국어 지점 설명(`descriptionI18n[locale] ?? descriptionI18n.en`, 접힘 없이 기본 전체 표시, 줄바꿈·강조 네이티브 렌더링).
+- **지점 정보:** 통합 다국어 지점명(`nameI18n[locale] ?? nameI18n.en`), 주소, 접고 펼 수 있는 **위치 보기** Google Maps 임베드(예약 퍼널 이탈 방지를 위해 외부 Google Maps 링크는 두지 않으며, `googleMapEmbedUrl` 우선 사용·미설정 시 `address` 기반 지도로 폴백), 1팀 최대 예약 인원(`Up to {maxPax} guests`), 다국어 지점 설명(`descriptionI18n[locale] ?? descriptionI18n.en`, 접힘 없이 기본 전체 표시, 줄바꿈·강조 네이티브 렌더링).
 - **운영시간 · 브레이크타임 표시:** 각 지점의 `operatingHours[]`(`dayOfWeek`, `isClosed`, `openTime`, `closeTime`, `breakStartTime`, `breakEndTime`)를 기반으로 실제 요일별 영업시간, 휴무일(`isClosed`), 브레이크타임 구간을 현재 로케일(`i18n`) 형식으로 지점 카드 및 정보 영역에 직접 표시한다.
 - **워크인 전용 지점 처리 (`bookingMode`):** `bookingMode === "WALK_IN_ONLY"`인 지점(예: 명동본점 `myeongdong-main`)은 워크인 전용 카드로 렌더링하여 실제 운영 문구(`Main Store currently accepts walk-in guests only and does not take reservations.`)를 표시하고 예약 버튼을 `Not Available` 비활성 상태로 둔다. `HIDDEN` 상태 지점은 `GET /public/branches` 응답에서 제외되므로 목록에 표시되지 않는다.
 - **매장 공통 안내 블록:**

@@ -1,5 +1,5 @@
-// booking-spec.md 3 Step 3: 15 global & Asian major domains for Damerau-Levenshtein (distance <= 2) typo suggestion.
-const COMMON_DOMAINS = [
+// Global & overseas major domains for the email domain dropdown (foreign guests only).
+export const EMAIL_DROPDOWN_DOMAINS = [
   'gmail.com',
   'icloud.com',
   'yahoo.com',
@@ -11,11 +11,18 @@ const COMMON_DOMAINS = [
   'yahoo.com.tw',
   'qq.com',
   '163.com',
+  'protonmail.com',
+] as const;
+
+// booking-spec.md 3 Step 3: 15 global & Asian major domains for typo suggestion.
+export const COMMON_EMAIL_DOMAINS = [
+  ...EMAIL_DROPDOWN_DOMAINS,
   'naver.com',
   'daum.net',
   'hanmail.net',
-  'protonmail.com',
 ] as const;
+
+const COMMON_DOMAINS = COMMON_EMAIL_DOMAINS;
 
 function damerauLevenshtein(a: string, b: string): number {
   const m = a.length;

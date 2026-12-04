@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { lookupReservation, resendManageLinks } from '../../api/queries';
+import { PhoneInput } from '../../components/ui/PhoneInput';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
-import { COUNTRY_DIAL_CODES, isValidE164, toE164 } from '../../utils/phone';
+import { isValidE164, toE164 } from '../../utils/phone';
 
 export function FindReservationPage() {
   const { t } = useTranslation(['manage', 'booking', 'errors', 'common']);
@@ -185,26 +186,14 @@ export function FindReservationPage() {
               <label htmlFor="lookup-phone" className="block text-sm font-semibold text-stone-800">
                 {t('booking:guestPhoneLabel')} *
               </label>
-              <div className="mt-1 flex gap-2">
-                <select
-                  aria-label="Country dial code"
-                  value={dialCode}
-                  onChange={(e) => setDialCode(e.target.value)}
-                  className="h-11 w-32 shrink-0 rounded-xl border border-stone-200 bg-white px-2 text-xs font-medium"
-                >
-                  {COUNTRY_DIAL_CODES.map((c) => (
-                    <option key={`${c.iso}-${c.dial}`} value={c.dial}>
-                      {c.iso} ({c.dial})
-                    </option>
-                  ))}
-                </select>
-                <input
+              <div className="mt-1">
+                <PhoneInput
                   id="lookup-phone"
-                  type="tel"
                   required
-                  value={localPhone}
-                  onChange={(e) => setLocalPhone(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
+                  dialCode={dialCode}
+                  localPhone={localPhone}
+                  onChangeDialCode={setDialCode}
+                  onChangeLocalPhone={setLocalPhone}
                 />
               </div>
             </div>

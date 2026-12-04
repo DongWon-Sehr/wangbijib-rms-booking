@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useBranches, type PublicBranch } from '../../api/queries';
 import { Stepper } from '../../components/layout/Stepper';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
@@ -12,6 +12,7 @@ import { saveConfirmedSummary } from './Step5Confirmed';
 export function BookingWizard() {
   const { t } = useTranslation(['booking', 'common', 'errors']);
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const branchesQuery = useBranches();
 
@@ -29,6 +30,19 @@ export function BookingWizard() {
     setStep(next);
     window.history.pushState({ wbjStep: next }, '');
   };
+
+  const resetToken = (location.state as { resetWizard?: number } | null)?.resetWizard;
+
+  // Reset wizard to Step 1 whenever GNB brand logo is clicked.
+  useEffect(() => {
+    if (!resetToken) return;
+    setStep(1);
+    setSelectedBranch(null);
+    setSlotTime(null);
+    setDeeplinkNotice(null);
+    setStep2Banner(null);
+    setShowActiveModal(false);
+  }, [resetToken]);
 
   // Sync browser Back button with wizard steps (booking-spec.md 6.6).
   useEffect(() => {

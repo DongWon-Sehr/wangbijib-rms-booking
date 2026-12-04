@@ -1,7 +1,8 @@
-import { ChevronRight, Clock, ExternalLink, MapPin, Sparkles, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Clock, MapPin, Sparkles, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicBranch } from '../../api/queries';
+import { getTodayKst } from '../../utils/kst';
 
 interface Step1BranchProps {
   branches: PublicBranch[];
@@ -18,72 +19,34 @@ function pickI18n(
   return map.en ?? map.ko ?? '';
 }
 
-function formatHourRange(
-  h: PublicBranch['operatingHours'][number],
-  closedLabel: string,
-  breakLabel: string,
-): string {
-  if (h.isClosed) return closedLabel;
-  const br =
-    h.breakStartTime && h.breakEndTime ? ` (${breakLabel} ${h.breakStartTime}–${h.breakEndTime})` : '';
-  return `${h.openTime}–${h.closeTime}${br}`;
+function getTodayDowKst(): number {
+  return new Date(`${getTodayKst()}T12:00:00Z`).getUTCDay();
 }
 
-// Group consecutive/identical weekday schedules into concise 1-line summaries.
-function summarizeOperatingHours(
-  branch: PublicBranch,
+function isSafeGoogleMapEmbedUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === 'https:' &&
+      ((parsed.hostname === 'www.google.com' && parsed.pathname.startsWith('/maps/embed')) ||
+        (parsed.hostname === 'maps.google.com' && parsed.pathname.startsWith('/maps')))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function resolveMapEmbedUrl(
+  embedUrl: string | null | undefined,
+  address: string,
   lang: string,
-  closedLabel: string,
-  breakLabel: string,
-  days: string[],
-): string {
-  const byDow = new Map(branch.operatingHours.map((h) => [h.dayOfWeek, h]));
-  const sig = (d: number) => {
-    const h = byDow.get(d);
-    return h ? formatHourRange(h, closedLabel, breakLabel) : closedLabel;
-  };
-
-  const allSame = [1, 2, 3, 4, 5, 6].every((d) => sig(d) === sig(0));
-  if (allSame) {
-    return `${lang.startsWith('ko') ? '매일' : 'Daily'} ${sig(0)}`;
-  }
-
-  const weekdaysSame = [2, 3, 4, 5].every((d) => sig(d) === sig(1));
-  const weekendSame = sig(0) === sig(6);
-  if (weekdaysSame && weekendSame) {
-    const wkLabel = lang.startsWith('ko') ? '평일' : 'Mon–Fri';
-    const weLabel = lang.startsWith('ko') ? '주말' : 'Sat–Sun';
-    return `${wkLabel} ${sig(1)} · ${weLabel} ${sig(6)}`;
-  }
-
-  // Fallback: merge consecutive days with identical hours (Mon..Sun order)
-  const order = [1, 2, 3, 4, 5, 6, 0];
-  const groups: Array<{ start: number; end: number; text: string }> = [];
-  for (const d of order) {
-    const text = sig(d);
-    const prev = groups[groups.length - 1];
-    if (prev && prev.text === text) {
-      prev.end = d;
-    } else {
-      groups.push({ start: d, end: d, text });
-    }
-  }
-  return groups
-    .map((g) => {
-      const label =
-        g.start === g.end ? (days[g.start] ?? '') : `${days[g.start] ?? ''}–${days[g.end] ?? ''}`;
-      return `${label} ${g.text}`;
-    })
-    .join(' · ');
-}
-
-type AreaFilter = 'all' | 'myeongdong' | 'other';
-
-function classifyArea(branch: PublicBranch): 'myeongdong' | 'other' {
-  const key = `${branch.slug} ${branch.address}`.toLowerCase();
-  return key.includes('myeongdong') || key.includes('central') || key.includes('yukho')
-    ? 'myeongdong'
-    : 'other';
+): string | null {
+  if (isSafeGoogleMapEmbedUrl(embedUrl)) return embedUrl;
+  const cleanAddress = address.replace(/^(?:B?\d+(?:st|nd|rd|th)?\s*Floor,\s*)/i, '').trim();
+  if (!cleanAddress) return null;
+  const hl = lang.startsWith('ko') ? 'ko' : 'en';
+  return `https://maps.google.com/maps?q=${encodeURIComponent(cleanAddress)}&hl=${hl}&z=16&output=embed`;
 }
 
 export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchProps) {
@@ -91,7 +54,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
   const lang = i18n.language;
   const isKo = lang.startsWith('ko');
   const days = t('common:days', { returnObjects: true }) as string[];
-  const [area, setArea] = useState<AreaFilter>('all');
+  const todayDow = getTodayDowKst();
+  const [expandedMapId, setExpandedMapId] = useState<string | null>(null);
+  const [expandedHoursId, setExpandedHoursId] = useState<string | null>(null);
 
   const onlineBranches = useMemo(
     () => branches.filter((b) => b.bookingMode === 'ONLINE'),
@@ -101,17 +66,6 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
     () => branches.filter((b) => b.bookingMode === 'WALK_IN_ONLY'),
     [branches],
   );
-
-  const filteredOnline = useMemo(() => {
-    if (area === 'all') return onlineBranches;
-    return onlineBranches.filter((b) => classifyArea(b) === area);
-  }, [onlineBranches, area]);
-
-  const myeongdongCount = useMemo(
-    () => onlineBranches.filter((b) => classifyArea(b) === 'myeongdong').length,
-    [onlineBranches],
-  );
-  const otherCount = onlineBranches.length - myeongdongCount;
 
   return (
     <section className="mx-auto max-w-3xl space-y-5">
@@ -133,53 +87,16 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
         </div>
       )}
 
-      {/* Area filter tabs */}
-      {otherCount > 0 && myeongdongCount > 0 && (
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Area filter">
-          {(
-            [
-              { id: 'all', label: isKo ? `전체 (${onlineBranches.length})` : `All (${onlineBranches.length})` },
-              {
-                id: 'myeongdong',
-                label: isKo ? `명동 (${myeongdongCount})` : `Myeongdong (${myeongdongCount})`,
-              },
-              {
-                id: 'other',
-                label: isKo ? `종로 · 시청 · 을지로 (${otherCount})` : `Jongno · City Hall · Euljiro (${otherCount})`,
-              },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={area === tab.id}
-              onClick={() => setArea(tab.id)}
-              className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                area === tab.id
-                  ? 'bg-stone-900 text-white'
-                  : 'border border-stone-200 bg-white text-stone-600 hover:border-stone-400'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* Online bookable branches — clean scannable list */}
       <div className="space-y-3">
-        {filteredOnline.map((branch) => {
+        {onlineBranches.map((branch) => {
           const name = pickI18n(branch.nameI18n, lang);
           const desc = pickI18n(branch.descriptionI18n, lang);
           const promo = pickI18n(branch.promoTextI18n, lang);
-          const hoursSummary = summarizeOperatingHours(
-            branch,
-            lang,
-            t('booking:closedDay'),
-            t('booking:breakTimeLabel'),
-            days,
-          );
+          const todayHours = branch.operatingHours.find((h) => h.dayOfWeek === todayDow);
+          const hoursOpen = expandedHoursId === branch.id;
+
+          const mapEmbedUrl = resolveMapEmbedUrl(branch.googleMapEmbedUrl, branch.address, lang);
 
           return (
             <article
@@ -203,34 +120,107 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                   {/* Promo highlight */}
                   {promo && <p className="text-xs font-semibold text-[#C2410C] sm:text-sm">{promo}</p>}
 
-                  {/* Key metadata row */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600">
-                    <span className="inline-flex items-center gap-1 font-medium text-stone-700">
-                      <Users className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                      {t('booking:upToGuests', { maxPax: branch.maxPax })}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                      {hoursSummary}
-                    </span>
+                  {/* Key metadata row: max guests + today's operating hours toggle */}
+                  <div className="space-y-1.5 text-xs text-stone-600">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span className="inline-flex items-center gap-1 font-medium text-stone-700">
+                        <Users className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                        {t('booking:upToGuests', { maxPax: branch.maxPax })}
+                      </span>
+                      {todayHours && (
+                        <button
+                          type="button"
+                          data-testid={`toggle-hours-${branch.slug}`}
+                          aria-expanded={hoursOpen}
+                          onClick={() =>
+                            setExpandedHoursId((prev) => (prev === branch.id ? null : branch.id))
+                          }
+                          className="inline-flex flex-wrap items-center gap-1 text-left text-stone-700 hover:text-stone-950"
+                        >
+                          <Clock className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                          <span className="font-medium">
+                            {isKo ? `오늘(${days[todayDow]})` : `Today (${days[todayDow]})`} ·{' '}
+                            {todayHours.isClosed ? (
+                              <span className="text-rose-700">{t('booking:closedDay')}</span>
+                            ) : (
+                              <>
+                                {todayHours.openTime}–{todayHours.closeTime}
+                                {todayHours.breakStartTime && todayHours.breakEndTime
+                                  ? ` (${t('booking:breakTimeLabel')} ${todayHours.breakStartTime}–${todayHours.breakEndTime})`
+                                  : ''}
+                              </>
+                            )}
+                          </span>
+                          {hoursOpen ? (
+                            <ChevronUp className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {hoursOpen && (
+                      <ul
+                        data-testid={`weekly-hours-${branch.slug}`}
+                        className="space-y-1 rounded-lg bg-stone-50 px-3 py-2 text-xs"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
+                          const h = branch.operatingHours.find((item) => item.dayOfWeek === dow);
+                          if (!h) return null;
+                          const isToday = dow === todayDow;
+                          return (
+                            <li
+                              key={dow}
+                              className={`flex items-baseline gap-3 ${
+                                isToday ? 'font-bold text-[#8B2635]' : 'text-stone-600'
+                              }`}
+                            >
+                              <span className="w-8 shrink-0">{days[dow]}</span>
+                              <span className="tabular-nums">
+                                {h.isClosed ? (
+                                  t('booking:closedDay')
+                                ) : (
+                                  <>
+                                    {h.openTime}–{h.closeTime}
+                                    {h.breakStartTime && h.breakEndTime
+                                      ? ` · ${t('booking:breakTimeLabel')} ${h.breakStartTime}–${h.breakEndTime}`
+                                      : ''}
+                                  </>
+                                )}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </div>
 
-                  {/* Address + map link */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
+                  {/* Address + collapsible embedded map */}
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-stone-500">
                     <span className="inline-flex items-start gap-1">
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
                       {branch.address}
                     </span>
-                    {branch.googleMapLink && (
-                      <a
-                        href={branch.googleMapLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 font-medium text-[#8B2635] underline underline-offset-2"
+                    {mapEmbedUrl && (
+                      <button
+                        type="button"
+                        data-testid={`toggle-map-${branch.slug}`}
+                        aria-expanded={expandedMapId === branch.id}
+                        onClick={() =>
+                          setExpandedMapId((prev) => (prev === branch.id ? null : branch.id))
+                        }
+                        className="inline-flex items-center gap-0.5 font-medium text-[#8B2635] hover:underline"
                       >
-                        {t('booking:viewOnMaps')}
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
+                        {expandedMapId === branch.id
+                          ? t('booking:hideLocation')
+                          : t('booking:viewLocation')}
+                        {expandedMapId === branch.id ? (
+                          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
                     )}
                   </div>
 
@@ -252,6 +242,21 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                   </button>
                 </div>
               </div>
+
+              {expandedMapId === branch.id && mapEmbedUrl && (
+                <div
+                  data-testid={`branch-map-${branch.slug}`}
+                  className="mt-4 overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
+                >
+                  <iframe
+                    title={`${name} map`}
+                    src={mapEmbedUrl}
+                    className="h-56 w-full border-0 sm:h-64"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
+              )}
             </article>
           );
         })}
@@ -265,7 +270,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
           </h3>
           {walkInBranches.map((branch) => {
             const name = pickI18n(branch.nameI18n, lang);
-            return (
+            const mapEmbedUrl = resolveMapEmbedUrl(branch.googleMapEmbedUrl, branch.address, lang);
+
+          return (
               <article
                 key={branch.id}
                 data-testid={`branch-card-${branch.slug}`}
