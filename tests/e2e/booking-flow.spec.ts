@@ -288,10 +288,10 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await expect(centralCard).toContainText('Free Grilling Cheese');
   await centralCard.getByRole('button', { name: 'Select Branch' }).click();
 
-  // Step 2: Lunch/Dinner sections, Break Time disabled, pick 18:00
-  await expect(page.getByText('Lunch (~16:50)')).toBeVisible();
-  await expect(page.getByText('Dinner (17:00~)')).toBeVisible();
-  await expect(page.getByTestId('slot-15:00')).toBeDisabled();
+  // Step 2: Lunch/Dinner segmented tabs, Break Time 1-line banner, hourly row slot selection
+  await expect(page.getByRole('tab', { name: /Lunch/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Dinner/ })).toBeVisible();
+  await expect(page.getByTestId('break-time-banner')).toContainText('14:00–17:00');
   await page.getByTestId('slot-18:00').click();
   await page.getByRole('button', { name: 'Continue' }).click();
 

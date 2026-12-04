@@ -1,4 +1,5 @@
-import { ExternalLink, MapPin, Sparkles, Users } from 'lucide-react';
+import { ChevronRight, Clock, ExternalLink, MapPin, Sparkles, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicBranch } from '../../api/queries';
 
@@ -17,49 +18,110 @@ function pickI18n(
   return map.en ?? map.ko ?? '';
 }
 
-function summarizeHours(branch: PublicBranch, closedLabel: string, breakLabel: string, days: string[]) {
-  const openDays = branch.operatingHours.filter((h) => !h.isClosed);
-  if (!openDays.length) return closedLabel;
-  const first = openDays[0]!;
-  const allSame =
-    openDays.length === 7 &&
-    openDays.every(
-      (h) =>
-        h.openTime === first.openTime &&
-        h.closeTime === first.closeTime &&
-        h.breakStartTime === first.breakStartTime &&
-        h.breakEndTime === first.breakEndTime,
-    );
+function formatHourRange(
+  h: PublicBranch['operatingHours'][number],
+  closedLabel: string,
+  breakLabel: string,
+): string {
+  if (h.isClosed) return closedLabel;
+  const br =
+    h.breakStartTime && h.breakEndTime ? ` (${breakLabel} ${h.breakStartTime}–${h.breakEndTime})` : '';
+  return `${h.openTime}–${h.closeTime}${br}`;
+}
 
+// Group consecutive/identical weekday schedules into concise 1-line summaries.
+function summarizeOperatingHours(
+  branch: PublicBranch,
+  lang: string,
+  closedLabel: string,
+  breakLabel: string,
+  days: string[],
+): string {
+  const byDow = new Map(branch.operatingHours.map((h) => [h.dayOfWeek, h]));
+  const sig = (d: number) => {
+    const h = byDow.get(d);
+    return h ? formatHourRange(h, closedLabel, breakLabel) : closedLabel;
+  };
+
+  const allSame = [1, 2, 3, 4, 5, 6].every((d) => sig(d) === sig(0));
   if (allSame) {
-    const br = first.breakStartTime && first.breakEndTime
-      ? ` · ${breakLabel} ${first.breakStartTime}-${first.breakEndTime}`
-      : '';
-    return `${first.openTime}–${first.closeTime}${br}`;
+    return `${lang.startsWith('ko') ? '매일' : 'Daily'} ${sig(0)}`;
   }
 
-  return branch.operatingHours
-    .map((h) => {
-      const d = days[h.dayOfWeek] ?? String(h.dayOfWeek);
-      if (h.isClosed) return `${d}: ${closedLabel}`;
-      const br = h.breakStartTime && h.breakEndTime ? ` (${breakLabel} ${h.breakStartTime}-${h.breakEndTime})` : '';
-      return `${d}: ${h.openTime}–${h.closeTime}${br}`;
+  const weekdaysSame = [2, 3, 4, 5].every((d) => sig(d) === sig(1));
+  const weekendSame = sig(0) === sig(6);
+  if (weekdaysSame && weekendSame) {
+    const wkLabel = lang.startsWith('ko') ? '평일' : 'Mon–Fri';
+    const weLabel = lang.startsWith('ko') ? '주말' : 'Sat–Sun';
+    return `${wkLabel} ${sig(1)} · ${weLabel} ${sig(6)}`;
+  }
+
+  // Fallback: merge consecutive days with identical hours (Mon..Sun order)
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const groups: Array<{ start: number; end: number; text: string }> = [];
+  for (const d of order) {
+    const text = sig(d);
+    const prev = groups[groups.length - 1];
+    if (prev && prev.text === text) {
+      prev.end = d;
+    } else {
+      groups.push({ start: d, end: d, text });
+    }
+  }
+  return groups
+    .map((g) => {
+      const label =
+        g.start === g.end ? (days[g.start] ?? '') : `${days[g.start] ?? ''}–${days[g.end] ?? ''}`;
+      return `${label} ${g.text}`;
     })
     .join(' · ');
+}
+
+type AreaFilter = 'all' | 'myeongdong' | 'other';
+
+function classifyArea(branch: PublicBranch): 'myeongdong' | 'other' {
+  const key = `${branch.slug} ${branch.address}`.toLowerCase();
+  return key.includes('myeongdong') || key.includes('central') || key.includes('yukho')
+    ? 'myeongdong'
+    : 'other';
 }
 
 export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchProps) {
   const { t, i18n } = useTranslation(['booking', 'common']);
   const lang = i18n.language;
+  const isKo = lang.startsWith('ko');
   const days = t('common:days', { returnObjects: true }) as string[];
+  const [area, setArea] = useState<AreaFilter>('all');
+
+  const onlineBranches = useMemo(
+    () => branches.filter((b) => b.bookingMode === 'ONLINE'),
+    [branches],
+  );
+  const walkInBranches = useMemo(
+    () => branches.filter((b) => b.bookingMode === 'WALK_IN_ONLY'),
+    [branches],
+  );
+
+  const filteredOnline = useMemo(() => {
+    if (area === 'all') return onlineBranches;
+    return onlineBranches.filter((b) => classifyArea(b) === area);
+  }, [onlineBranches, area]);
+
+  const myeongdongCount = useMemo(
+    () => onlineBranches.filter((b) => classifyArea(b) === 'myeongdong').length,
+    [onlineBranches],
+  );
+  const otherCount = onlineBranches.length - myeongdongCount;
 
   return (
-    <section className="space-y-5">
-      <div>
+    <section className="mx-auto max-w-3xl space-y-5">
+      <div className="space-y-1">
         <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">
           {t('booking:step1Title')}
         </h1>
-        <p className="mt-1 text-sm text-stone-600">{t('booking:policyFooterNotice')}</p>
+        <p className="text-xs leading-relaxed text-stone-500 sm:text-sm">
+          {t('booking:policyFooterNotice')}
+        </p>
       </div>
 
       {deeplinkNotice && (
@@ -71,14 +133,49 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {branches.map((branch) => {
-          const isWalkIn = branch.bookingMode === 'WALK_IN_ONLY';
+      {/* Area filter tabs */}
+      {otherCount > 0 && myeongdongCount > 0 && (
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Area filter">
+          {(
+            [
+              { id: 'all', label: isKo ? `전체 (${onlineBranches.length})` : `All (${onlineBranches.length})` },
+              {
+                id: 'myeongdong',
+                label: isKo ? `명동 (${myeongdongCount})` : `Myeongdong (${myeongdongCount})`,
+              },
+              {
+                id: 'other',
+                label: isKo ? `종로 · 시청 · 을지로 (${otherCount})` : `Jongno · City Hall · Euljiro (${otherCount})`,
+              },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={area === tab.id}
+              onClick={() => setArea(tab.id)}
+              className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                area === tab.id
+                  ? 'bg-stone-900 text-white'
+                  : 'border border-stone-200 bg-white text-stone-600 hover:border-stone-400'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Online bookable branches — clean scannable list */}
+      <div className="space-y-3">
+        {filteredOnline.map((branch) => {
           const name = pickI18n(branch.nameI18n, lang);
           const desc = pickI18n(branch.descriptionI18n, lang);
           const promo = pickI18n(branch.promoTextI18n, lang);
-          const hoursSummary = summarizeHours(
+          const hoursSummary = summarizeOperatingHours(
             branch,
+            lang,
             t('booking:closedDay'),
             t('booking:breakTimeLabel'),
             days,
@@ -88,87 +185,114 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
             <article
               key={branch.id}
               data-testid={`branch-card-${branch.slug}`}
-              className={`flex flex-col justify-between rounded-2xl border p-5 shadow-xs transition ${
-                isWalkIn
-                  ? 'border-stone-200 bg-stone-50/80'
-                  : 'border-[#E7E2DA] bg-white hover:border-[#8B2635]/50'
-              }`}
+              className="group rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-xs transition hover:border-[#8B2635]/60 sm:p-5"
             >
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  {branch.isNew && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                      <Sparkles className="h-3 w-3" aria-hidden="true" />
-                      {t('booking:newlyOpened')}
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1 space-y-2">
+                  {/* Title + badges */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-bold text-stone-900 sm:text-lg">{name}</h2>
+                    {branch.isNew && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                        {t('booking:newlyOpened')}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Promo highlight */}
+                  {promo && <p className="text-xs font-semibold text-[#C2410C] sm:text-sm">{promo}</p>}
+
+                  {/* Key metadata row */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600">
+                    <span className="inline-flex items-center gap-1 font-medium text-stone-700">
+                      <Users className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                      {t('booking:upToGuests', { maxPax: branch.maxPax })}
                     </span>
-                  )}
-                  {isWalkIn && (
-                    <span className="inline-flex items-center rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-700">
-                      {t('booking:walkInOnly')}
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                      {hoursSummary}
                     </span>
-                  )}
-                </div>
+                  </div>
 
-                <h2 className="text-base font-bold text-stone-900 sm:text-lg">{name}</h2>
-
-                {promo && <p className="text-sm font-semibold text-[#C2410C]">{promo}</p>}
-
-                <div className="flex items-start gap-1.5 text-xs text-stone-600">
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
-                  <div>
-                    <span>{branch.address}</span>
+                  {/* Address + map link */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
+                    <span className="inline-flex items-start gap-1">
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                      {branch.address}
+                    </span>
                     {branch.googleMapLink && (
                       <a
                         href={branch.googleMapLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-2 inline-flex items-center gap-0.5 font-medium text-[#8B2635] underline underline-offset-2"
+                        className="inline-flex items-center gap-0.5 font-medium text-[#8B2635] underline underline-offset-2"
                       >
                         {t('booking:viewOnMaps')}
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </a>
                     )}
                   </div>
+
+                  {desc && (
+                    <p className="whitespace-pre-line border-t border-stone-100 pt-2 text-xs leading-relaxed text-stone-600">
+                      {desc}
+                    </p>
+                  )}
                 </div>
 
-                {!isWalkIn && (
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-stone-700">
-                    <Users className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                    <span>{t('booking:upToGuests', { maxPax: branch.maxPax })}</span>
-                  </div>
-                )}
-
-                <p className="text-xs leading-relaxed text-stone-500">{hoursSummary}</p>
-
-                {desc && (
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-stone-600">{desc}</p>
-                )}
-
-                {isWalkIn && (
-                  <p className="rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-600">
-                    {t('booking:walkInNotice')}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-4 pt-2">
-                <button
-                  type="button"
-                  disabled={isWalkIn}
-                  onClick={() => onSelect(branch)}
-                  className={`min-h-11 w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                    isWalkIn
-                      ? 'cursor-not-allowed bg-stone-200 text-stone-500'
-                      : 'bg-[#8B2635] text-white hover:bg-[#711E2A]'
-                  }`}
-                >
-                  {isWalkIn ? t('booking:notAvailable') : t('booking:selectBranch')}
-                </button>
+                <div className="shrink-0 sm:pl-2">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(branch)}
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-xl bg-[#8B2635] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#711E2A] sm:w-auto"
+                  >
+                    {t('booking:selectBranch')}
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </article>
           );
         })}
       </div>
+
+      {/* Walk-in only branches separated clearly below */}
+      {walkInBranches.length > 0 && (
+        <div className="space-y-2.5 pt-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400">
+            {t('booking:walkInOnly')}
+          </h3>
+          {walkInBranches.map((branch) => {
+            const name = pickI18n(branch.nameI18n, lang);
+            return (
+              <article
+                key={branch.id}
+                data-testid={`branch-card-${branch.slug}`}
+                className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-stone-50/90 p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold text-stone-700">{name}</h2>
+                    <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
+                      {t('booking:walkInOnly')}
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-500">{branch.address}</p>
+                  <p className="text-xs text-stone-500">{t('booking:walkInNotice')}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled
+                  className="min-h-10 shrink-0 cursor-not-allowed rounded-xl bg-stone-200 px-4 py-2 text-xs font-semibold text-stone-500"
+                >
+                  {t('booking:notAvailable')}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       <div className="rounded-xl border border-[#E7E2DA] bg-white p-4 text-xs leading-relaxed text-stone-600">
         {t('booking:groupContactNotice')}{' '}
