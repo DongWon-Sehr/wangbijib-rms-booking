@@ -1,0 +1,52 @@
+import { useTranslation } from 'react-i18next';
+
+interface StepperProps {
+  currentStep: 1 | 2 | 3 | 5;
+}
+
+export function Stepper({ currentStep }: StepperProps) {
+  const { t } = useTranslation('booking');
+  const steps: Array<{ id: 1 | 2 | 3 | 5; num: number; label: string }> = [
+    { id: 1, num: 1, label: t('step1Title') },
+    { id: 2, num: 2, label: t('step2Title') },
+    { id: 3, num: 3, label: t('step3Title') },
+    { id: 5, num: 4, label: t('step5Title') },
+  ];
+
+  const activeIdx = steps.findIndex((s) => s.id === currentStep);
+
+  return (
+    <ol aria-label="Booking progress" className="grid grid-cols-4 gap-2">
+      {steps.map((step, idx) => {
+        const done = idx < activeIdx;
+        const active = idx === activeIdx;
+        return (
+          <li
+            key={step.id}
+            aria-current={active ? 'step' : undefined}
+            className="flex flex-col items-center text-center"
+          >
+            <span
+              className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition ${
+                active
+                  ? 'bg-[#8B2635] text-white ring-4 ring-[#8B2635]/15'
+                  : done
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-stone-200 text-stone-500'
+              }`}
+            >
+              {step.num}
+            </span>
+            <span
+              className={`mt-1.5 text-[11px] font-medium leading-tight sm:text-xs ${
+                active ? 'text-[#8B2635]' : done ? 'text-stone-700' : 'text-stone-400'
+              }`}
+            >
+              {step.label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

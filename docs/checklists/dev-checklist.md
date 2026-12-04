@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.3  
-**최근작성일:** 2026.12.04 22:46:30  
+**버전:** Draft 0.4  
+**최근작성일:** 2026.12.04 22:58:30  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.04):** 이 레포는 아직 0단계 시작 전. API는 0단계 완료 — dev 서버 `https://dev-api.wangbijib-restaurant.com`(`/health`, `/openapi.json`)가 떠 있다. API 타입 생성은 `main`에 아직 `openapi.json`이 없으므로(첫 릴리스 전) `https://dev-api.wangbijib-restaurant.com/openapi.json` 또는 api 레포 `dev` 브랜치의 `openapi.json`(`https://raw.githubusercontent.com/DongWon-Sehr/wangbijib-rms-api/dev/openapi.json`)을 쓴다. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.04):** 0단계 코드 뼈대(Cloudflare Pages·DNS 연결은 수동 대기) 및 **1단계 고객 예약(8인 이하) UI + Playwright E2E 검증 완료**. 다음은 API·Console 2단계(관리자 로그인 · 예약 관리) 진행 후 4단계(9인+ PayPal 보증금)로 이어간다. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -25,18 +25,18 @@
 
 ## 1. 고객 예약 (보증금 없는 8인 이하)
 
-- [ ] 라우팅·딥링크 (1.2절, 2절)
-- [ ] Step 1 지점 선택 (3절)
-- [ ] Step 2 날짜·시간·인원 — 빈 시간 조회, 마감·최대 인원·`maxAdvanceDays`
-- [ ] 예약 세션: Turnstile → `X-Booking-Session`
-- [ ] Step 3 고객 정보 입력·확인 — 영문 이름 규칙 안내·검증
-- [ ] Step 5 예약 확정 화면, "View My Reservation"
-- [ ] 관리 링크 조회 `/r/:token` (4.1절) — 지점 변경 안내 문구
-- [ ] 셀프 변경 (4.2절, 보증금 재승인 모달은 4단계)
-- [ ] 셀프 취소 — `Idempotency-Key` (4.3절)
-- [ ] 이메일 주소 셀프 수정
-- [ ] 예약 조회 `/manage/find` (4.4절)
-- [ ] UX 견고성·접근성·테스트 (6.6절)
+- [x] 라우팅·딥링크 (1.2절, 2절)
+- [x] Step 1 지점 선택 (3절)
+- [x] Step 2 날짜·시간·인원 — 빈 시간 조회, 마감·최대 인원·`maxAdvanceDays`
+- [x] 예약 세션: Turnstile → `X-Booking-Session`
+- [x] Step 3 고객 정보 입력·확인 — 영문 이름 규칙 안내·검증
+- [x] Step 5 예약 확정 화면, "View My Reservation"
+- [x] 관리 링크 조회 `/r/:token` (4.1절) — 지점 변경 안내 문구
+- [x] 셀프 변경 (4.2절, 보증금 재승인 모달은 4단계)
+- [x] 셀프 취소 — `Idempotency-Key` (4.3절)
+- [x] 이메일 주소 셀프 수정
+- [x] 예약 조회 `/manage/find` (4.4절)
+- [x] UX 견고성·접근성·테스트 (6.6절)
 
 ## 4. 9인 이상 보증금 (PayPal)
 

@@ -1,0 +1,504 @@
+import { ExternalLink, Mail, Pencil, XCircle } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ApiError, getStoredBookingSession } from '../../api/client';
+import {
+  cancelManageReservation,
+  createBookingSession,
+  patchManageReservation,
+  useAvailability,
+  useManageDetail,
+} from '../../api/queries';
+import { suggestEmailCorrection } from '../../utils/emailTypo';
+import { addDaysYmd, formatKstDateTime, getTodayKst } from '../../utils/kst';
+
+const STATUS_BADGE: Record<string, string> = {
+  CONFIRMED: 'bg-emerald-100 text-emerald-900',
+  PENDING_PAYMENT: 'bg-amber-100 text-amber-900',
+  CANCELLED: 'bg-stone-200 text-stone-700',
+  NO_SHOW: 'bg-red-100 text-red-900',
+  EXPIRED: 'bg-orange-100 text-orange-900',
+};
+
+export function ManageDetailPage() {
+  const { token } = useParams();
+  const navigate = useNavigate();
+  const { t, i18n } = useTranslation(['manage', 'booking', 'errors', 'common']);
+  const query = useManageDetail(token);
+
+  const [showModify, setShowModify] = useState(false);
+  const [modDate, setModDate] = useState('');
+  const [modSlot, setModSlot] = useState('');
+  const [modPax, setModPax] = useState(2);
+  const [modNotes, setModNotes] = useState('');
+  const [modSaving, setModSaving] = useState(false);
+  const [actionBanner, setActionBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailSaving, setEmailSaving] = useState(false);
+
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelSaving, setCancelSaving] = useState(false);
+  const [cancelIdemKey, setCancelIdemKey] = useState(() => crypto.randomUUID());
+
+  const refreshSession = useCallback(async () => {
+    if (getStoredBookingSession()) return getStoredBookingSession()!;
+    return createBookingSession(`manage-${Date.now()}`);
+  }, []);
+
+  const detail = query.data;
+  const todayKst = getTodayKst();
+  const maxDateKst = detail ? addDaysYmd(todayKst, detail.branch.maxAdvanceDays) : todayKst;
+
+  const availQuery = useAvailability(
+    detail?.branch.slug ?? null,
+    modDate,
+    modPax,
+    Boolean(showModify && detail && modDate),
+    refreshSession,
+  );
+
+  const openModify = () => {
+    if (!detail) return;
+    setModDate(detail.reservedDate);
+    setModSlot(detail.slotTime);
+    setModPax(detail.pax);
+    setModNotes(detail.notes ?? '');
+    setActionBanner(null);
+    setShowModify(true);
+  };
+
+  const handleSaveModify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !detail) return;
+    setModSaving(true);
+    setActionBanner(null);
+    try {
+      await patchManageReservation(token, {
+        version: detail.version,
+        reservedDate: modDate,
+        slotTime: modSlot,
+        pax: modPax,
+        notes: modNotes.trim() ? modNotes.trim() : null,
+      });
+      setShowModify(false);
+      await query.refetch();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.code === 'VERSION_CONFLICT') {
+          await query.refetch();
+        }
+        setActionBanner({
+          type: 'err',
+          text: t(`errors:${err.code}`, { defaultValue: err.message }),
+        });
+      } else {
+        setActionBanner({ type: 'err', text: t('errors:INTERNAL_ERROR') });
+      }
+    } finally {
+      setModSaving(false);
+    }
+  };
+
+  const handleSaveEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !detail) return;
+    setEmailSaving(true);
+    setActionBanner(null);
+    try {
+      const updated = await patchManageReservation(token, {
+        version: detail.version,
+        guestEmail: newEmail.trim().toLowerCase(),
+      });
+      setShowEmailModal(false);
+      if (updated.manageToken) {
+        navigate(`/r/${updated.manageToken}`, { replace: true });
+      } else {
+        await query.refetch();
+      }
+      setActionBanner({ type: 'ok', text: t('manage:emailEditSuccess') });
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? t(`errors:${err.code}`, { defaultValue: err.message })
+          : t('errors:INTERNAL_ERROR');
+      setActionBanner({ type: 'err', text: msg });
+    } finally {
+      setEmailSaving(false);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!token) return;
+    setCancelSaving(true);
+    setActionBanner(null);
+    try {
+      await cancelManageReservation(token, cancelIdemKey, cancelReason.trim() || undefined);
+      setShowCancelModal(false);
+      setCancelIdemKey(crypto.randomUUID());
+      await query.refetch();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? t(`errors:${err.code}`, { defaultValue: err.message })
+          : t('errors:INTERNAL_ERROR');
+      setActionBanner({ type: 'err', text: msg });
+    } finally {
+      setCancelSaving(false);
+    }
+  };
+
+  if (query.isLoading) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-12 text-center text-sm text-stone-500">
+        {t('common:loading')}
+      </main>
+    );
+  }
+
+  if (query.error || !detail) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-12">
+        <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-white p-6 text-center">
+          <h1 className="text-lg font-bold text-stone-900">{t('manage:detailTitle')}</h1>
+          <p className="text-sm text-red-800">{t('errors:INVALID_MANAGE_TOKEN')}</p>
+          <Link
+            to="/manage/find"
+            className="inline-flex min-h-11 items-center rounded-xl bg-[#8B2635] px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            {t('manage:findTitle')}
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const branchName = i18n.language.startsWith('ko')
+    ? detail.branch.nameI18n.ko
+    : detail.branch.nameI18n.en;
+  const emailSuggestion = suggestEmailCorrection(newEmail);
+  const availableSlots = (availQuery.data?.slots ?? []).filter(
+    (s) => s.status === 'AVAILABLE' || (modDate === detail.reservedDate && s.slotTime === detail.slotTime),
+  );
+
+  return (
+    <main className="mx-auto max-w-xl space-y-5 px-4 py-8">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold text-stone-900">{t('manage:detailTitle')}</h1>
+          <p className="font-mono text-sm font-bold text-[#8B2635]" data-testid="manage-code">
+            {detail.reservationCode}
+          </p>
+        </div>
+        <span
+          data-testid="manage-status"
+          className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_BADGE[detail.status] ?? 'bg-stone-200 text-stone-700'}`}
+        >
+          {t(`manage:statusLabels.${detail.status}`)}
+        </span>
+      </div>
+
+      {actionBanner && (
+        <div
+          role={actionBanner.type === 'err' ? 'alert' : 'status'}
+          className={`rounded-xl border px-4 py-3 text-sm ${
+            actionBanner.type === 'err'
+              ? 'border-red-200 bg-red-50 text-red-800'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          {actionBanner.text}
+        </div>
+      )}
+
+      {detail.transferredTo && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          {t('manage:movedNotice', {
+            branch: i18n.language.startsWith('ko')
+              ? detail.transferredTo.branchNameI18n.ko
+              : detail.transferredTo.branchNameI18n.en,
+          })}
+        </div>
+      )}
+
+      {detail.status === 'CANCELLED' && !detail.transferredTo && (
+        <div className="rounded-xl border border-stone-200 bg-stone-100 p-4 text-sm font-medium text-stone-700">
+          {t('manage:cancelledBanner')}
+        </div>
+      )}
+
+      <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-5 text-sm shadow-xs">
+        <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
+          <span className="text-stone-500">{t('booking:step1Title')}</span>
+          <span className="text-right font-semibold text-stone-900">{branchName}</span>
+        </div>
+        <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
+          <span className="text-stone-500">{t('booking:dateLabel')}</span>
+          <span className="font-semibold text-stone-900" data-testid="manage-datetime">
+            {detail.reservedDate} · {detail.slotTime} KST
+          </span>
+        </div>
+        <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
+          <span className="text-stone-500">{t('booking:guestsLabel')}</span>
+          <span className="font-semibold text-stone-900" data-testid="manage-pax">
+            {detail.pax}
+          </span>
+        </div>
+        <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
+          <span className="text-stone-500">{t('booking:guestNameLabel')}</span>
+          <span className="font-semibold text-stone-900">{detail.guestName}</span>
+        </div>
+        <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
+          <span className="text-stone-500">{t('booking:guestEmailLabel')}</span>
+          <span className="font-semibold text-stone-900" data-testid="manage-email">
+            {detail.guestEmail}
+          </span>
+        </div>
+        <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
+          <span className="text-stone-500">{t('booking:guestPhoneLabel')}</span>
+          <span className="font-semibold text-stone-900">{detail.guestPhone}</span>
+        </div>
+        {detail.notes && (
+          <div className="flex justify-between gap-4">
+            <span className="text-stone-500">{t('booking:notesLabel')}</span>
+            <span className="text-right text-stone-800">{detail.notes}</span>
+          </div>
+        )}
+        {detail.branch.googleMapLink && (
+          <div className="pt-2">
+            <a
+              href={detail.branch.googleMapLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#8B2635] underline"
+            >
+              {t('booking:viewOnMaps')}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        )}
+      </div>
+
+      {detail.status === 'CONFIRMED' && (
+        <>
+          <div className="space-y-1 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs text-stone-600">
+            <p>{t('manage:modifyCutoffNotice', { time: formatKstDateTime(detail.modifyCutoffAt, i18n.language) })}</p>
+            <p>{t('manage:cancelCutoffNotice', { time: formatKstDateTime(detail.cancelCutoffAt, i18n.language) })}</p>
+            <p className="pt-1 text-stone-500">{t('manage:changeBranchHint')}</p>
+          </div>
+
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            {detail.canModify && (
+              <button
+                type="button"
+                onClick={openModify}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#8B2635] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#711E2A]"
+              >
+                <Pencil className="h-4 w-4" />
+                {t('manage:modifyButton')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setNewEmail(detail.guestEmail);
+                setShowEmailModal(true);
+              }}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+            >
+              <Mail className="h-4 w-4" />
+              {t('manage:editEmailButton')}
+            </button>
+            {detail.canCancel && (
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(true)}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100"
+              >
+                <XCircle className="h-4 w-4" />
+                {t('manage:cancelButton')}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {showModify && (
+        <form
+          onSubmit={handleSaveModify}
+          className="space-y-4 rounded-2xl border border-[#8B2635]/30 bg-white p-5 shadow-sm"
+        >
+          <h2 className="text-base font-bold text-stone-900">{t('manage:modifyButton')}</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="mod-date" className="block text-xs font-semibold text-stone-700">
+                {t('booking:dateLabel')}
+              </label>
+              <input
+                id="mod-date"
+                type="date"
+                min={todayKst}
+                max={maxDateKst}
+                value={modDate}
+                onChange={(e) => setModDate(e.target.value)}
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="mod-pax" className="block text-xs font-semibold text-stone-700">
+                {t('booking:guestsLabel')} (1–8)
+              </label>
+              <input
+                id="mod-pax"
+                type="number"
+                min={1}
+                max={Math.min(8, detail.branch.maxPax)}
+                value={modPax}
+                onChange={(e) => setModPax(Number(e.target.value))}
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="mod-slot" className="block text-xs font-semibold text-stone-700">
+              {t('booking:timeLabel')}
+            </label>
+            <select
+              id="mod-slot"
+              value={modSlot}
+              onChange={(e) => setModSlot(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-sm"
+            >
+              {availableSlots.map((s) => (
+                <option key={s.slotTime} value={s.slotTime}>
+                  {s.slotTime} KST
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="mod-notes" className="block text-xs font-semibold text-stone-700">
+              {t('booking:notesLabel')}
+            </label>
+            <textarea
+              id="mod-notes"
+              rows={2}
+              value={modNotes}
+              onChange={(e) => setModNotes(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-stone-200 p-2.5 text-sm"
+            />
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={modSaving}
+              className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
+            >
+              {modSaving ? t('common:loading') : t('common:save')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowModify(false)}
+              className="min-h-11 rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700"
+            >
+              {t('common:cancel')}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {showEmailModal && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <form onSubmit={handleSaveEmail} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-bold text-stone-900">{t('manage:editEmailButton')}</h2>
+            <p className="text-xs leading-relaxed text-amber-900">{t('manage:emailEditWarning')}</p>
+            <div>
+              <label htmlFor="edit-email-input" className="block text-sm font-semibold text-stone-800">
+                {t('booking:guestEmailLabel')}
+              </label>
+              <input
+                id="edit-email-input"
+                type="email"
+                required
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+              />
+              {emailSuggestion && (
+                <button
+                  type="button"
+                  onClick={() => setNewEmail(emailSuggestion)}
+                  className="mt-1.5 text-xs font-semibold text-amber-900 underline"
+                >
+                  {t('booking:emailTypoSuggestion', { suggestion: emailSuggestion })}
+                </button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={emailSaving}
+                className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white"
+              >
+                {emailSaving ? t('common:loading') : t('common:save')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEmailModal(false)}
+                className="min-h-11 rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700"
+              >
+                {t('common:cancel')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showCancelModal && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-bold text-stone-900">{t('manage:cancelConfirmTitle')}</h2>
+            <p className="text-sm text-stone-600">
+              {t('manage:cancelConfirmBody', { code: detail.reservationCode })}
+            </p>
+            <div>
+              <label htmlFor="cancel-reason" className="block text-xs font-semibold text-stone-700">
+                {t('manage:cancelReasonLabel')}
+              </label>
+              <input
+                id="cancel-reason"
+                type="text"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={cancelSaving}
+                onClick={handleConfirmCancel}
+                className="min-h-11 flex-1 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+              >
+                {cancelSaving ? t('common:loading') : t('manage:confirmCancelButton')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(false)}
+                className="min-h-11 rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700"
+              >
+                {t('common:close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

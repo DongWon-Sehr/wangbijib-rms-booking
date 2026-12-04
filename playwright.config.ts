@@ -12,6 +12,9 @@ export default defineConfig({
   use: {
     baseURL: env.E2E_BASE_URL ?? 'http://127.0.0.1:4174',
     trace: 'on-first-retry',
+    ...(env.PLAYWRIGHT_CHROMIUM_PATH
+      ? { launchOptions: { executablePath: env.PLAYWRIGHT_CHROMIUM_PATH } }
+      : {}),
   },
   webServer: env.E2E_BASE_URL
     ? undefined

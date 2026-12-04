@@ -1,0 +1,196 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  apiClient,
+  clearStoredBookingSession,
+  getStoredBookingSession,
+  setStoredBookingSession,
+  toApiError,
+} from './client';
+import type { paths } from './schema';
+
+export type PublicBranch =
+  paths['/api/v1/public/branches']['get']['responses'][200]['content']['application/json']['data'][number];
+export type AvailabilityData =
+  paths['/api/v1/public/branches/{slug}/availability']['get']['responses'][200]['content']['application/json']['data'];
+export type CreateReservationBody =
+  paths['/api/v1/public/reservations']['post']['requestBody']['content']['application/json'];
+export type CreateReservationData =
+  paths['/api/v1/public/reservations']['post']['responses'][201]['content']['application/json']['data'];
+export type ManageDetail =
+  paths['/api/v1/public/manage/{token}']['get']['responses'][200]['content']['application/json']['data'];
+export type PatchManageBody =
+  paths['/api/v1/public/manage/{token}']['patch']['requestBody']['content']['application/json'];
+export type PatchManageData =
+  paths['/api/v1/public/manage/{token}']['patch']['responses'][200]['content']['application/json']['data'];
+export type CancelManageData =
+  paths['/api/v1/public/manage/{token}/cancel']['post']['responses'][200]['content']['application/json']['data'];
+
+function unwrap<T>(res: { data?: { data: T }; error?: unknown; response: Response }): T {
+  if (!res.data || res.error !== undefined) {
+    throw toApiError(res.response.status, res.error);
+  }
+  return res.data.data;
+}
+
+export async function fetchBranches(): Promise<PublicBranch[]> {
+  return unwrap(await apiClient.GET('/api/v1/public/branches'));
+}
+
+export async function createBookingSession(turnstileToken: string): Promise<string> {
+  const data = unwrap(
+    await apiClient.POST('/api/v1/public/booking-session', {
+      body: { turnstileToken },
+    }),
+  );
+  setStoredBookingSession(data.bookingSessionToken, data.expiresAt);
+  return data.bookingSessionToken;
+}
+
+export async function fetchAvailability(
+  slug: string,
+  date: string,
+  pax: number,
+  refreshSession?: () => Promise<string>,
+): Promise<AvailabilityData> {
+  let token = getStoredBookingSession();
+  if (!token && refreshSession) {
+    token = await refreshSession();
+  }
+
+  const call = (sessionToken: string | null) =>
+    apiClient.GET('/api/v1/public/branches/{slug}/availability', {
+      params: {
+        path: { slug },
+        query: { date, pax },
+        header: sessionToken ? { 'x-booking-session': sessionToken } : {},
+      },
+    });
+
+  let res = await call(token);
+  if (res.response.status === 401 && refreshSession) {
+    clearStoredBookingSession();
+    const renewed = await refreshSession();
+    res = await call(renewed);
+  }
+  return unwrap(res);
+}
+
+export async function createReservation(
+  body: CreateReservationBody,
+  idempotencyKey: string,
+  refreshSession?: () => Promise<string>,
+): Promise<CreateReservationData> {
+  let token = getStoredBookingSession();
+  if (!token && refreshSession) {
+    token = await refreshSession();
+  }
+
+  const call = (sessionToken: string | null) =>
+    apiClient.POST('/api/v1/public/reservations', {
+      params: {
+        header: {
+          'idempotency-key': idempotencyKey,
+          ...(sessionToken ? { 'x-booking-session': sessionToken } : {}),
+        },
+      },
+      body,
+    });
+
+  let res = await call(token);
+  if (res.response.status === 401 && refreshSession) {
+    clearStoredBookingSession();
+    const renewed = await refreshSession();
+    res = await call(renewed);
+  }
+  return unwrap(res);
+}
+
+export async function fetchManageDetail(token: string): Promise<ManageDetail> {
+  return unwrap(
+    await apiClient.GET('/api/v1/public/manage/{token}', {
+      params: { path: { token } },
+    }),
+  );
+}
+
+export async function patchManageReservation(
+  token: string,
+  body: PatchManageBody,
+): Promise<PatchManageData> {
+  return unwrap(
+    await apiClient.PATCH('/api/v1/public/manage/{token}', {
+      params: { path: { token } },
+      body,
+    }),
+  );
+}
+
+export async function cancelManageReservation(
+  token: string,
+  idempotencyKey: string,
+  reason?: string,
+): Promise<CancelManageData> {
+  return unwrap(
+    await apiClient.POST('/api/v1/public/manage/{token}/cancel', {
+      params: {
+        path: { token },
+        header: { 'idempotency-key': idempotencyKey },
+      },
+      body: reason ? { reason } : {},
+    }),
+  );
+}
+
+export async function lookupReservation(body: {
+  reservationCode: string;
+  guestEmail?: string;
+  guestPhone?: string;
+  turnstileToken: string;
+}) {
+  return unwrap(
+    await apiClient.POST('/api/v1/public/manage/lookup', {
+      body,
+    }),
+  );
+}
+
+export async function resendManageLinks(body: { guestEmail: string; turnstileToken: string }) {
+  return unwrap(
+    await apiClient.POST('/api/v1/public/manage/resend-link', {
+      body,
+    }),
+  );
+}
+
+export function useBranches() {
+  return useQuery({
+    queryKey: ['public-branches'],
+    queryFn: fetchBranches,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useAvailability(
+  slug: string | null,
+  date: string,
+  pax: number,
+  enabled: boolean,
+  refreshSession?: () => Promise<string>,
+) {
+  return useQuery({
+    queryKey: ['public-availability', slug, date, pax],
+    queryFn: () => fetchAvailability(slug!, date, pax, refreshSession),
+    enabled: Boolean(slug && date && pax >= 1 && enabled),
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
+}
+
+export function useManageDetail(token: string | undefined) {
+  return useQuery({
+    queryKey: ['public-manage', token],
+    queryFn: () => fetchManageDetail(token!),
+    enabled: Boolean(token),
+    retry: false,
+  });
+}
