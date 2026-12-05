@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useBranches, type PublicBranch } from '../../api/queries';
@@ -9,7 +9,7 @@ import { addDaysYmd, getTodayKst } from '../../utils/kst';
 import { DEPOSIT_MIN_PAX } from '../../utils/policy';
 import { Step1Branch } from './Step1Branch';
 import { Step2DateTimePax } from './Step2DateTimePax';
-import { Step3GuestForm } from './Step3GuestForm';
+import { Step3GuestForm, type GuestDraft } from './Step3GuestForm';
 import {
   clearPendingPayment,
   LeaveDepositModal,
@@ -43,12 +43,26 @@ export function BookingWizard() {
   const [step2Banner, setStep2Banner] = useState<string | null>(null);
   const [showActiveModal, setShowActiveModal] = useState(false);
   const deeplinkApplied = useRef(false);
+  // Step 3 entries kept across its unmount (payment expiry sends the guest back to Step 2).
+  const guestDraftRef = useRef<GuestDraft | null>(null);
+  // Set on payment expiry: the next fresh slot list decides whether the old slot is still free.
+  const recheckSlotRef = useRef(false);
+  const setGuestDraft = useCallback((draft: GuestDraft) => {
+    guestDraftRef.current = draft;
+  }, []);
   const activeTitleId = useId();
 
   const goStep = (next: 1 | 2 | 3) => {
     setStep(next);
     window.history.pushState({ wbjStep: next }, '');
   };
+
+  // Every step change (Step 4 is the pending-deposit state) starts at the top, not at the old button position.
+  // Runs after child effects, so Step 3's Full Name focus (no scroll) is kept.
+  const onDepositStep = pendingDeposit !== null;
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [step, onDepositStep]);
 
   const resetToken = (location.state as { resetWizard?: number } | null)?.resetWizard;
 
@@ -60,6 +74,7 @@ export function BookingWizard() {
     setPendingDeposit(null);
     setSelectedBranch(null);
     setSlotTime(null);
+    guestDraftRef.current = null;
     setDeeplinkNotice(null);
     setStep2Banner(null);
     setShowActiveModal(false);
@@ -101,6 +116,17 @@ export function BookingWizard() {
     setIdempotencyEpoch((n) => n + 1);
     setStep(3);
     window.history.replaceState({ wbjStep: 3 }, '');
+  };
+
+  // Payment window ran out: back to Step 2 with fresh slots; the old slot stays selected only if still free.
+  const expireDeposit = () => {
+    clearPendingPayment();
+    setPendingDeposit(null);
+    setIdempotencyEpoch((n) => n + 1);
+    recheckSlotRef.current = true;
+    void queryClient.invalidateQueries({ queryKey: ['public-availability'] });
+    setStep(2);
+    window.history.replaceState({ wbjStep: 2 }, '');
   };
 
   // Apply ?store=<slug> deep link once branches load.
@@ -161,17 +187,29 @@ export function BookingWizard() {
           slotTime={slotTime}
           errorBanner={step2Banner}
           onChangePax={(next) => {
+            recheckSlotRef.current = false;
             setPax(next);
             setStep2Banner(null);
           }}
           onChangeDate={(next) => {
+            recheckSlotRef.current = false;
             setDate(next);
             setSlotTime(null);
             setStep2Banner(null);
           }}
-          onSelectSlot={(s) => setSlotTime(s || null)}
+          onSelectSlot={(s) => {
+            if (s) recheckSlotRef.current = false;
+            setSlotTime(s || null);
+          }}
+          onSlotLost={() => {
+            if (recheckSlotRef.current) setStep2Banner(t('errors:SLOT_FULL'));
+            recheckSlotRef.current = false;
+          }}
           onBack={() => goStep(1)}
-          onContinue={() => goStep(3)}
+          onContinue={() => {
+            recheckSlotRef.current = false;
+            goStep(3);
+          }}
         />
       ) : null}
 
@@ -185,8 +223,8 @@ export function BookingWizard() {
             saveConfirmedSummary({ ...summary, depositAmountUsd: pendingDeposit.depositAmountUsd });
             navigate(`/confirmed/${summary.reservationCode}`);
           }}
-          // "Start again" after the payment time ran out: back to Step 3 with the entered details kept.
-          onExpired={leaveDeposit}
+          // After the payment time ran out: back to Step 2 (slot re-checked), entered details kept.
+          onExpired={expireDeposit}
         />
       )}
 
@@ -199,6 +237,8 @@ export function BookingWizard() {
             slotTime={slotTime}
             pax={pax}
             idempotencyEpoch={idempotencyEpoch}
+            initialDraft={guestDraftRef.current}
+            onDraftChange={setGuestDraft}
             onBack={() => goStep(2)}
             onSlotConflict={(msg) => {
               setStep2Banner(msg);

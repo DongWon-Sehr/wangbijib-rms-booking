@@ -98,6 +98,8 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     authorizeOrders: [] as string[],
     reauthOrders: [] as string[],
     reauthKeys: [] as string[],
+    /** Slots the availability mock reports FULL from now on (tests push to it mid-flow). */
+    fullSlots: [] as string[],
   };
   const patchErrors = [...(opts.patchErrors ?? [])];
   const reauthErrors = [...(opts.reauthErrors ?? [])];
@@ -191,7 +193,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
             { slotTime: '18:00', remainingTeams: 1, status: 'AVAILABLE' },
             { slotTime: '19:00', remainingTeams: 1, status: 'AVAILABLE' },
             { slotTime: '20:00', remainingTeams: 0, status: 'FULL' },
-          ],
+          ].map((slot) => (rec.fullSlots.includes(slot.slotTime) ? { ...slot, remainingTeams: 0, status: 'FULL' } : slot)),
         },
       },
     });
@@ -869,7 +871,12 @@ test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold ->
   await page.getByRole('checkbox').first().check();
   await expect(submit).toBeDisabled();
   await page.getByTestId('group-deposit-consent').check();
+  await page.evaluate(() => window.scrollTo(0, 100_000));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
   await submit.click();
+  // Step 4 opens at the top even though Step 3 was scrolled down to its bottom bar.
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
 
   // Step 4: expiry is server time + 10 min with the server 10 min ahead; with the Date-header
   // correction the timer shows ~10:00 (device clock alone would show ~20:00).
@@ -930,9 +937,9 @@ test('9+ group: browser Back on Step 4 confirms, and resubmitting uses a new Ide
   expect(rec.reservationKeys[1]).not.toBe(rec.reservationKeys[0]);
 });
 
-test('9+ group: Step 4 countdown; at 00:00 the PayPal step is replaced by start again (details kept)', async ({ page }) => {
+test('9+ group: Step 4 countdown; at 00:00 back to Step 2 with the still-free slot kept and details prefilled', async ({ page }) => {
   await page.clock.install({ time: new Date() });
-  await mockBookingApi(page);
+  const rec = await mockBookingApi(page);
   await reachGroupStep3(page, '10');
   await page.getByRole('checkbox').first().check();
   await page.getByTestId('group-deposit-consent').check();
@@ -973,10 +980,44 @@ test('9+ group: Step 4 countdown; at 00:00 the PayPal step is replaced by start 
   await expect(page.getByTestId('sandbox-paypal-authorize-btn')).toHaveCount(0);
   await expect(page.getByTestId('deposit-consent')).toHaveCount(0);
 
+  const before = rec.availabilitySessions.length;
   await page.getByTestId('deposit-restart-btn').click();
-  await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
-  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  // Step 2 re-fetches slots; 18:00 is still free, so it stays selected with no banner.
+  await expect(page.locator('#pax-input')).toBeVisible();
+  await expect.poll(() => rec.availabilitySessions.length).toBeGreaterThan(before);
+  await expect(page.getByTestId('selection-bar').filter({ visible: true })).toContainText('18:00 KST');
+  await expect(page.getByText('That time slot is no longer available')).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  await expect(page.getByLabel(/Mobile Phone/i)).toHaveValue('4155550199');
+});
+
+test('9+ group: payment expiry with the slot taken meanwhile clears it on Step 2 with a banner; details kept', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date() });
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+  await expect(page.getByTestId('deposit-timer')).toBeVisible();
+
+  rec.fullSlots.push('18:00');
+  await page.clock.fastForward('10:05');
+  await page.getByTestId('deposit-restart-btn').click();
+  await expect(page.getByText('That time slot is no longer available. Please select another time.')).toBeVisible();
+  const bar = page.getByTestId('selection-bar').filter({ visible: true });
+  await expect(bar).toContainText('Select a time');
+  await expect(bar.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await expect(page.getByTestId('slot-18:00')).toBeDisabled();
+
+  await page.getByTestId('slot-19:00').click();
+  await bar.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  await expect(page.getByLabel(/Mobile Phone/i)).toHaveValue('4155550199');
 });
 
 test('9+ group: D-1 visit shows the penalty-window warning on Step 4', async ({ page }) => {
@@ -1141,7 +1182,7 @@ for (const [code, expected, formOpen] of [
     const modal = page.getByTestId('additional-deposit-modal');
     await modal.getByTestId('deposit-consent').check();
     await modal.getByTestId('sandbox-paypal-authorize-btn').click();
-    // Time ran out: the modal shows the expired message first, then "Start again" closes it.
+    // Time ran out: the modal shows the expired message first, then its Continue button closes it.
     if (code === 'PAYMENT_TTL_EXPIRED') await modal.getByTestId('deposit-restart-btn').click();
     await expect(modal).toHaveCount(0);
     await expect(page.getByTestId('action-banner')).toContainText(expected);
