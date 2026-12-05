@@ -83,6 +83,8 @@ interface MockOptions {
   patchErrors?: string[];
   /** Error codes returned (in order) by authorize-additional before it succeeds. */
   reauthErrors?: string[];
+  /** Cancel answers depositProcessing: RETRYING (PayPal call failed, outbox retries). */
+  cancelRetrying?: boolean;
 }
 
 const apiError = (code: string, message = code) => ({ error: { code, message } });
@@ -426,16 +428,24 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     }
     state.status = 'CANCELLED';
     state.version += 1;
+    const preview = deposit.cancellationPreview as
+      | { penaltyRate: number; penaltyAmountUsd: number; releaseAmountUsd: number }
+      | null;
+    let depositStatus = String(deposit.depositStatus);
+    if (depositStatus === 'AUTHORIZED' && preview && !opts.cancelRetrying) {
+      depositStatus = preview.penaltyRate > 0 ? 'CAPTURED' : 'VOIDED';
+      Object.assign(deposit, { depositStatus, cancellationPreview: null });
+    }
     await route.fulfill({
       json: {
         data: {
           reservationCode: state.code,
           status: 'CANCELLED',
-          depositStatus: 'NA',
-          penaltyRate: 0,
-          capturedAmountUsd: 0,
-          releasedAmountUsd: 0,
-          depositProcessing: 'COMPLETED',
+          depositStatus,
+          penaltyRate: preview?.penaltyRate ?? 0,
+          capturedAmountUsd: preview?.penaltyAmountUsd ?? 0,
+          releasedAmountUsd: preview?.releaseAmountUsd ?? 0,
+          depositProcessing: opts.cancelRetrying ? 'RETRYING' : 'COMPLETED',
           cancelledAt: new Date().toISOString(),
         },
       },
@@ -765,6 +775,8 @@ test('manage: cancel retries IN_PROGRESS with the same key and rotates the key a
   await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
   expect(rec.cancelKeys).toHaveLength(3);
   expect(rec.cancelKeys[2]).not.toBe(rec.cancelKeys[1]);
+  // 1–8 bookings (depositStatus NA): no deposit summary, no acknowledgement.
+  await expect(page.getByTestId('cancel-deposit-summary')).toHaveCount(0);
 });
 
 test('manage: VERSION_CONFLICT reloads and refills the modify form', async ({ page }) => {
@@ -1093,4 +1105,87 @@ test('modify: a 1–8 booking increased to 9+ is told about the first deposit ho
   await expect(page.getByTestId('pax-reauth-notice')).toHaveCount(0);
   await page.locator('#mod-pax').fill('12');
   await expect(page.getByTestId('pax-reauth-notice')).toContainText('$100 USD');
+});
+
+const withPreview = (days: number, amount: number, rate: 0 | 50 | 100, tier: string) => {
+  const base = groupHold(days, amount);
+  const penalty = (amount * rate) / 100;
+  return {
+    ...base,
+    deposit: {
+      ...base.deposit,
+      cancellationPreview: { tier, penaltyRate: rate, penaltyAmountUsd: penalty, releaseAmountUsd: amount - penalty },
+    },
+  };
+};
+
+test('cancel deposit D-2: red alert, branch-move mailto, required acknowledgement, charge/release summary', async ({
+  page,
+}) => {
+  await mockBookingApi(page, withPreview(2, 200, 50, 'D2'));
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Reservation?' });
+  const alert = dialog.getByTestId('cancel-penalty-alert');
+  await expect(alert).toHaveAttribute('role', 'alert');
+  await expect(alert).toContainText('2 days before (D-2) · 50%');
+  await expect(dialog.getByTestId('cancel-penalty-amount')).toHaveText('$100 USD');
+  await expect(dialog.getByTestId('cancel-release-amount')).toHaveText('$100 USD');
+  await expect(dialog.getByTestId('cancel-branch-hint').getByRole('link')).toHaveAttribute(
+    'href',
+    /^mailto:wangbijib@gmail\.com\?subject=.*WBJ-E2E123/,
+  );
+  const confirm = dialog.getByRole('button', { name: 'Confirm Cancellation' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByTestId('cancel-penalty-ack').check();
+  await page.screenshot({ path: `test-results/cancel-penalty-${test.info().project.name}.png` });
+  await confirm.click();
+
+  const summary = page.getByTestId('cancel-deposit-summary');
+  await expect(summary).toContainText('Charged (50% penalty)');
+  await expect(summary.getByTestId('cancel-charged')).toHaveText('$100 USD');
+  await expect(summary.getByTestId('cancel-released')).toHaveText('$100 USD');
+  await expect(page.getByTestId('cancel-retrying')).toHaveCount(0);
+  await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
+  await expect(page.getByTestId('deposit-status')).toHaveText('Charged');
+  await page.screenshot({ path: `test-results/cancel-summary-${test.info().project.name}.png`, fullPage: true });
+});
+
+test('cancel deposit D-1: 100% charge needs acknowledgement; reopening resets it', async ({ page }) => {
+  await mockBookingApi(page, withPreview(1, 100, 100, 'D1'));
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Reservation?' });
+  await expect(dialog.getByTestId('cancel-penalty-amount')).toHaveText('$100 USD');
+  await expect(dialog.getByTestId('cancel-release-amount')).toHaveText('$0 USD');
+  await dialog.getByTestId('cancel-penalty-ack').check();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  await expect(dialog.getByTestId('cancel-penalty-ack')).not.toBeChecked();
+  await expect(dialog.getByRole('button', { name: 'Confirm Cancellation' })).toBeDisabled();
+});
+
+test('cancel deposit D-3+: free release notice without acknowledgement', async ({ page }) => {
+  await mockBookingApi(page, withPreview(6, 200, 0, 'D3_OR_EARLIER'));
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Reservation?' });
+  await expect(dialog.getByTestId('cancel-free-notice')).toContainText('$200 USD');
+  await expect(dialog.getByTestId('cancel-penalty-alert')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  const summary = page.getByTestId('cancel-deposit-summary');
+  await expect(summary.getByTestId('cancel-charged')).toHaveText('$0 USD');
+  await expect(summary.getByTestId('cancel-released')).toHaveText('$200 USD');
+  await expect(summary).toContainText('hold has been released');
+});
+
+test('cancel deposit: depositProcessing RETRYING shows the automatic-retry notice', async ({ page }) => {
+  await mockBookingApi(page, { ...withPreview(2, 200, 50, 'D2'), cancelRetrying: true });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Reservation?' });
+  await dialog.getByTestId('cancel-penalty-ack').check();
+  await dialog.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  await expect(page.getByTestId('cancel-retrying')).toContainText('retried automatically');
+  await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
 });

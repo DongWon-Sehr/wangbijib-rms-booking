@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.11  
-**최근작성일:** 2026.12.05 16:19:27  
+**버전:** Draft 0.12  
+**최근작성일:** 2026.12.05 16:26:26  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 보증금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 보증금 카드, `/r/:token` 보증금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. **블로커:** api CORS가 `Date` 헤더를 노출하지 않아(`Access-Control-Expose-Headers: Date` 필요) 실제 환경에서는 시계 보정값이 0으로 동작한다. 9인+ 단체 셀프 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 남은 작업: 가승인 보증금 셀프 취소 모달(`cancellationPreview`) 및 6단계 운영(`prod`) 배포·컷오버. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 보증금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 보증금 카드, `/r/:token` 보증금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. **블로커:** api CORS가 `Date` 헤더를 노출하지 않아(`Access-Control-Expose-Headers: Date` 필요) 실제 환경에서는 시계 보정값이 0으로 동작한다. 9인+ 단체 셀프 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 가승인 보증금 셀프 취소 모달(`cancellationPreview` 위약금 경고·확인 체크·청구/해제 요약, api #40)도 반영했다. 남은 작업: 6단계 운영(`prod`) 배포·컷오버. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -58,7 +58,7 @@
 - [ ] Step 4 서버 `Date` 헤더 시계 보정 — 프론트 구현 완료, **블로커:** api CORS `Access-Control-Expose-Headers: Date` 미설정(그 전까지 보정값 0)
 - [x] Step 5 보증금 카드, `/r/:token` 보증금 영역(상태 배지·가승인액·만료일·청구액·해제/유지 안내)
 - [x] `/r/:token` 위약금 발생 시 지점 변경 안내(`mailto:` 제목에 예약번호), `D-2` 날짜 선택 잠금 배너, 인원 축소 안내 배너·확인 모달 (api #34로 실제 동작)
-- [ ] 취소 모달 `cancellationPreview` 위약금 표시·확인 체크박스 (api 가승인 셀프 취소 `501` 해소 후)
+- [x] 취소 모달 `cancellationPreview` 위약금 표시(빨간 `role="alert"`)·지점 이동 `mailto:`·필수 확인 체크박스, 취소 후 청구/해제 요약·`depositProcessing = RETRYING` 안내 (api #40)
 - [x] 재승인 모달(`AdditionalDepositModal`) — 증원·날짜 연기, `currentAuthorizedTotalUsd`·`newDepositAmountUsd` 표시, Step 4 결제 UI·시계 보정 재사용, `wbj_pending_reauth` 새로고침 복구, 오류 코드별 처리 (4.2절)
 - [x] 재승인 후 "홀드 2건" 안내(`VOID_PENDING` 동안 유지), 위약금 구간 안내, 날짜 연기 재승인(`DATE_EXPIRY`) 사전 안내, `MODIFY_RESTRICTED_PENALTY_WINDOW` 문의 링크
 - [x] 수정 폼 인원 `(1–8)` 제한 해제 → `1..min(branch.maxPax, 79)` (api #34)

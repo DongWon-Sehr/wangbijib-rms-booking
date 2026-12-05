@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.23  
-**최근작성일:** 2026.12.05 16:21:26  
+**버전:** Draft 0.24  
+**최근작성일:** 2026.12.05 16:26:26  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -310,6 +310,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
     - **지점 변경 안내 (위약금 구간 전용):** 경고 배너 바로 아래에 *"Want to move to a different branch instead of cancelling? Please don't cancel — email us at wangbijib@gmail.com with your reservation code. Our staff can move your booking without a cancellation penalty."* 안내와 `mailto:` 링크(제목에 예약번호 자동 입력)를 표시한다. (고객은 지점을 직접 변경할 수 없으며, 위약금 구간에서 취소 후 재예약하면 위약금이 발생하므로 매장 처리로 유도한다.)
     - **필수 확인 체크박스** (예: *"I acknowledge that `${penaltyAmountUsd} USD` will be charged as a cancellation penalty and `${releaseAmountUsd} USD` will be released."*)를 체크해야만 최종 취소 실행 버튼이 활성화된다.
 - 성공 시 예약 상태를 `CANCELLED`로 갱신하고, 보증금 상태를 위약금 구간에 따라 `VOIDED`(0% 무료 해제) 또는 `CAPTURED`(50% 부분 매입 / 100% 전액 매입)로 반영하며 청구/해제 금액 요약을 표시한다. 취소는 응답 시점에 이미 확정되며, 응답의 `depositProcessing === "RETRYING"`이면 "취소가 완료되었습니다. 카드 보증금 처리(해제/청구)는 결제사 응답 지연으로 자동 재시도 중이며 완료되면 이메일로 안내합니다." 안내를 함께 표시한다(고객 재시도 불필요).
+- 구체화: 취소 모달은 열 때마다 예약을 재조회하고 확인 체크를 해제한다. 보증금 영역·위약금 표시는 `depositStatus === "AUTHORIZED"`이고 `cancellationPreview`가 있을 때만 나타나며(1~8인·`null`이면 기존 단순 확인 모달), `penaltyRate === 0`이면 무료 해제 안내(`releaseAmountUsd`), `penaltyRate > 0`이면 빨간 `role="alert"` 배너(구간·비율, 가승인액, 청구 위약금, 해제 금액) + 지점 이동 `mailto:`(제목에 예약번호) + 필수 확인 체크박스(체크 전 `Confirm Cancellation` 비활성)를 표시한다. 취소 응답의 `depositStatus !== "NA"`이면 화면 상단에 보증금 처리 결과(청구 `capturedAmountUsd`·위약금 비율, 해제 `releasedAmountUsd`)를 표시하고, `depositProcessing === "RETRYING"`이면 자동 재시도 안내만(이때 응답 `depositStatus`는 아직 `AUTHORIZED`), `CAPTURE_DECLINED`이면 미청구 안내, 해제 금액이 있으면 카드 한도 복구 안내를 덧붙인다.
 - 마감 경과(`canModify === false` / `canCancel === false` 또는 `409 CUTOFF_EXCEEDED`): 해당 버튼을 개별 비활성화하고, 변경 마감(방문 30분 전) 경과 시 "셀프 변경 마감 시간(방문 30분 전)이 지났습니다(취소는 방문 1분 전까지 가능).", 취소 마감(방문 1분 전) 경과 시 "셀프 변경·취소 마감 시간이 지났습니다. 매장으로 직접 문의해 주세요 (`wangbijib@gmail.com`)." 문구를 표시한다.
 
 ### 4.4 예약 조회 (`/manage/find`)
