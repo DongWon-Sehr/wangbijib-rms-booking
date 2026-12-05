@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.36  
-**최근작성일:** 2026.12.06 02:56:49  
+**버전:** Draft 0.37  
+**최근작성일:** 2026.12.06 08:28:24  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -419,7 +419,7 @@ wangbijib-rms-booking/
 ├── .env.example                        # Vite 공개 환경변수 템플릿 (로컬 .env 복사, CF Pages 빌드 타임 주입)
 ├── public/
 │   ├── _redirects                      # Cloudflare Pages SPA fallback (/* /index.html 200)
-│   ├── brand/wangbijib-logo.png        # 공식 사이트 로고(소유주 브랜드 자산)
+│   ├── brand/wangbijib-logo.png        # 공식 사이트 로고(소유주 브랜드 자산). api 고객 메일 헤더가 이 주소를 참조하므로 경로 변경 시 api brandLogoUrl()도 수정
 │   ├── favicon.png, apple-touch-icon.png # 공식 사이트 파비콘에서 생성
 │   └── _headers                        # 보안 헤더 (Referrer-Policy: no-referrer, CSP 등)
 ├── src/
