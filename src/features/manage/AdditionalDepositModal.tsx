@@ -1,4 +1,4 @@
-import { ShieldCheck } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { authorizeAdditionalDeposit, type ManageDetail, type ReauthorizationData } from '../../api/queries';
@@ -108,33 +108,36 @@ export function AdditionalDepositModal({
         onExpired={onExpired}
         onBack={onClose}
       >
-        <p
-          role="note"
-          data-testid="reauth-safety-banner"
-          className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium leading-relaxed text-emerald-900"
-        >
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t('manage:reauthSafetyBanner')}</span>
+        <p className="-mt-2 text-sm text-stone-600" translate="no">
+          {changes.reservedDate} · {changes.slotTime} KST · {t('common:guestCount', { count: changes.pax })}
         </p>
-        <div data-testid="reauth-summary" className="space-y-1.5 rounded-xl border border-stone-200 p-4 text-sm">
-          <p className="font-semibold text-stone-900">{t(`manage:reauthReason.${reauth.reauthorizationReason}`)}</p>
-          <p className="text-xs text-stone-600" translate="no">
-            {changes.reservedDate} · {changes.slotTime} KST · {t('common:guestCount', { count: changes.pax })}
+        <div data-testid="reauth-summary" className="space-y-3 rounded-xl border-2 border-[#8B2635]/30 bg-[#FAF8F5] p-4">
+          <div className="flex items-center justify-center gap-4 text-center">
+            <div>
+              <div className="text-xs text-stone-500">{t('manage:reauthCurrentHold')}</div>
+              <div data-testid="reauth-current" className="font-mono text-lg font-semibold text-stone-500">
+                ${reauth.currentAuthorizedTotalUsd}
+              </div>
+            </div>
+            <ArrowRight className="h-5 w-5 shrink-0 text-stone-400" aria-hidden="true" />
+            <div>
+              <div className="text-xs font-semibold text-[#8B2635]">{t('manage:reauthNewHold')}</div>
+              <div data-testid="reauth-new" className="font-mono text-2xl font-bold text-[#8B2635]">
+                ${reauth.newDepositAmountUsd}
+              </div>
+            </div>
+          </div>
+          <p className="text-sm leading-relaxed text-stone-800">
+            {t('manage:reauthReleaseNotice', {
+              current: reauth.currentAuthorizedTotalUsd,
+              amount: reauth.newDepositAmountUsd,
+            })}
           </p>
-          <div className="flex justify-between gap-4 pt-1">
-            <span className="text-stone-600">{t('manage:reauthCurrentHold')}</span>
-            <span data-testid="reauth-current" className="font-mono font-semibold text-stone-800">
-              ${reauth.currentAuthorizedTotalUsd} USD
-            </span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-stone-600">{t('manage:reauthNewHold')}</span>
-            <span data-testid="reauth-new" className="font-mono font-bold text-[#8B2635]">
-              ${reauth.newDepositAmountUsd} USD
-            </span>
-          </div>
-          <p className="pt-1 text-xs leading-relaxed text-stone-600">{t('manage:reauthReplaceNotice')}</p>
         </div>
+        <ul className="-mt-2 space-y-0.5 text-xs text-stone-500">
+          <li>{t('manage:reauthBankNote')}</li>
+          <li>{t('manage:reauthTimeNote')}</li>
+        </ul>
       </Step4DepositPayPal>
     </Modal>
   );

@@ -89,11 +89,11 @@ describe('Step4DepositPayPal', () => {
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
     render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
     const pay = screen.getByTestId('sandbox-paypal-authorize-btn');
-    expect(pay).toBeDisabled();
+    expect(pay).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('penalty-table')).toBeInTheDocument();
     expect(screen.queryByTestId('penalty-window-warning')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('deposit-consent'));
-    expect(pay).toBeEnabled();
+    expect(pay).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('warns when the visit date is already inside the D-2 penalty window', () => {

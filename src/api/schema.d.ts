@@ -302,6 +302,7 @@ export interface paths {
                         policyAgreed: boolean;
                         policyVersion: string;
                         turnstileToken: string;
+                        resumePendingToken?: string | null;
                     };
                 };
             };
@@ -327,9 +328,52 @@ export interface paths {
                                     currency: "USD";
                                     amount: string;
                                 } | null;
+                                pendingToken: string | null;
                             };
                         };
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/reservations/{code}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a PENDING_PAYMENT hold early (idempotent) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        pendingToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -1062,6 +1106,7 @@ export interface paths {
                     unreadOnly?: "true" | "false";
                     duplicatesOnly?: "true" | "false";
                     emailBounceStatus?: "BOUNCED" | "CORRECTED" | "NONE";
+                    telegramStatus?: string;
                     sortBy?: "reservedAt" | "createdAt" | "pax";
                     sortOrder?: "asc" | "desc";
                     page?: number;
@@ -1096,10 +1141,12 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1186,10 +1233,12 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1224,11 +1273,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                             };
                         };
@@ -1284,10 +1366,12 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1322,11 +1406,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                             };
                         };
@@ -1392,10 +1509,12 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1430,11 +1549,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                             };
                         };
@@ -1549,10 +1701,12 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1587,11 +1741,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 /** @enum {string} */
                                 depositProcessing?: "COMPLETED" | "RETRYING";
@@ -1661,10 +1848,12 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1699,11 +1888,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                             };
                         };
@@ -2576,7 +2798,38 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        nameI18n?: {
+                            en: string;
+                            ko: string;
+                            ja?: string;
+                            zh?: string;
+                        };
+                        address?: string;
+                        googleMapLink?: string | null;
+                        googleMapEmbedUrl?: string | null;
+                        descriptionI18n?: {
+                            en?: string;
+                            ko?: string;
+                            ja?: string;
+                            zh?: string;
+                        };
+                        promoTextI18n?: {
+                            en?: string;
+                            ko?: string;
+                            ja?: string;
+                            zh?: string;
+                        } | null;
+                        isNew?: boolean;
+                        displayOrder?: number;
+                        maxPax?: number;
+                        bookingCutoffHours?: number;
+                        modifyCutoffMinutes?: number;
+                        cancelCutoffMinutes?: number;
+                        maxAdvanceDays?: number;
+                        /** @enum {string} */
+                        bookingMode?: "ONLINE" | "WALK_IN_ONLY" | "HIDDEN";
+                        holidayUsesSundayHours?: boolean;
+                        telegramChatId?: string | null;
                     };
                 };
             };
@@ -3455,10 +3708,8 @@ export interface paths {
                         /** @enum {string} */
                         role?: "ADMIN" | "MANAGER" | "VIEWER";
                         /** @enum {string} */
-                        approvalStatus?: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                        approvalStatus?: "APPROVED" | "DISABLED";
                         reason?: string | null;
-                        /** @description Deprecated: use reason */
-                        rejectedReason?: string | null;
                         branchIds?: string[];
                         allBranches?: boolean;
                     };
@@ -3530,49 +3781,6 @@ export interface paths {
             cookie?: never;
         };
         /** Reservation analytics overview: booking/no-show/cancel rates, trend (max 366 days) */
-        get: {
-            parameters: {
-                query: {
-                    branchIds?: string;
-                    branchId?: string;
-                    dateFrom: string;
-                    dateTo: string;
-                    groupBy?: "day" | "week" | "month";
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/analytics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Deprecated alias of /admin/analytics/overview
-         * @deprecated
-         */
         get: {
             parameters: {
                 query: {

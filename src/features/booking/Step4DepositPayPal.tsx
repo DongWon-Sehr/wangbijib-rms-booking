@@ -1,4 +1,4 @@
-import { AlertTriangle, CreditCard, ShieldCheck, Timer } from 'lucide-react';
+import { AlertTriangle, CreditCard, Loader2, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
@@ -19,6 +19,8 @@ export interface PendingDepositData {
   /** Server clock minus device clock (ms), from the reservation response Date header. */
   clockOffsetMs: number;
   summary: ConfirmedSummary;
+  /** Reuses (resubmit) or releases (leave) this hold; null from an API without the hold lifecycle. */
+  pendingToken?: string | null;
 }
 
 const PENDING_KEY = 'wbj_pending_payment';
@@ -80,6 +82,8 @@ interface Step4DepositPayPalProps {
   onAuthorized: (summary: ConfirmedSummary) => void;
   /** Called from the "start again" action shown after the payment time runs out. */
   onExpired: () => void;
+  /** PayPal approval reached us: the hold must no longer be released on pagehide. */
+  onAuthorizeStart?: () => void;
   onBack: () => void;
   /** Overrides the authorize call (manage re-authorization uses `authorize-additional`). */
   authorize?: (orderId: string, idempotencyKey: string) => Promise<unknown>;
@@ -91,6 +95,11 @@ interface Step4DepositPayPalProps {
   children?: ReactNode;
 }
 
+interface PayPalToggleActions {
+  enable: () => Promise<void> | void;
+  disable: () => Promise<void> | void;
+}
+
 declare global {
   interface Window {
     paypal?: {
@@ -98,6 +107,8 @@ declare global {
         style?: Record<string, unknown>;
         createOrder: () => Promise<string>;
         onApprove: (data: { orderID: string }) => Promise<void>;
+        onInit?: (data: unknown, actions: PayPalToggleActions) => void;
+        onClick?: () => void;
         onCancel?: () => void;
         onError?: (err: unknown) => void;
       }) => { render: (el: HTMLElement) => Promise<void> };
@@ -111,6 +122,7 @@ export function Step4DepositPayPal({
   pending,
   onAuthorized,
   onExpired,
+  onAuthorizeStart,
   onBack,
   authorize,
   onAuthorizeError,
@@ -125,6 +137,24 @@ export function Step4DepositPayPal({
   const [notice, setNotice] = useState<string | null>(null);
   const [authorizing, setAuthorizing] = useState(false);
   const [consented, setConsented] = useState(false);
+  // Shown when the pay button is clicked before the penalty consent is checked.
+  const [consentError, setConsentError] = useState(false);
+  const consentRef = useRef<HTMLInputElement>(null);
+  const consentedRef = useRef(false);
+  const paypalActionsRef = useRef<PayPalToggleActions | null>(null);
+  useEffect(() => {
+    consentedRef.current = consented;
+    if (consented) setConsentError(false);
+    void paypalActionsRef.current?.[consented ? 'enable' : 'disable']();
+  }, [consented]);
+  const requireConsent = () => {
+    if (consentedRef.current) return true;
+    setConsentError(true);
+    consentRef.current?.focus();
+    return false;
+  };
+  const requireConsentRef = useRef(requireConsent);
+  requireConsentRef.current = requireConsent;
   const [sdkFailed, setSdkFailed] = useState(false);
   const [sdkAttempt, setSdkAttempt] = useState(0);
   const [idemKey] = useState(() => crypto.randomUUID());
@@ -145,6 +175,7 @@ export function Step4DepositPayPal({
   }, [pending]);
 
   async function finalizeAuthorize(orderId: string) {
+    onAuthorizeStart?.();
     setError(null);
     setNotice(null);
     setAuthorizing(true);
@@ -152,8 +183,10 @@ export function Step4DepositPayPal({
       await retryWhileInProgress(() =>
         authorize ? authorize(orderId, idemKey) : authorizePayPalDeposit(pending.reservationCode, orderId, idemKey),
       );
+      // Stay in the loading state until the caller has moved on (no flash of the pay controls).
       onAuthorized(pending.summary);
     } catch (err) {
+      setAuthorizing(false);
       if (err instanceof ApiError && err.code === 'PAYMENT_TTL_EXPIRED') {
         setSecondsLeft(0);
         return;
@@ -164,8 +197,6 @@ export function Step4DepositPayPal({
           ? t(`errors:${err.code}`, { defaultValue: t('errors:INTERNAL_ERROR') })
           : t('errors:INTERNAL_ERROR'),
       );
-    } finally {
-      setAuthorizing(false);
     }
   }
   const finalizeRef = useRef(finalizeAuthorize);
@@ -183,6 +214,14 @@ export function Step4DepositPayPal({
         .Buttons({
           style: { layout: 'vertical', shape: 'rect', label: 'paypal' },
           createOrder: async () => pending.orderId,
+          // Disabled (no popup) until the penalty consent is checked; a click then explains why.
+          onInit: (_data, actions) => {
+            paypalActionsRef.current = actions;
+            void actions[consentedRef.current ? 'enable' : 'disable']();
+          },
+          onClick: () => {
+            requireConsentRef.current();
+          },
           onApprove: async (data) => {
             await finalizeRef.current(data.orderID || pending.orderId);
           },
@@ -225,6 +264,52 @@ export function Step4DepositPayPal({
     release: string;
   }>;
 
+  const cancelSummary = t('booking:cancelSummaryRows', { returnObjects: true }) as Array<{ when: string; charge: string }>;
+
+  const policyBlocks = () => (
+    <>
+      <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs leading-relaxed text-emerald-900">
+        <p className="flex items-start gap-2">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+          <span>{t('booking:holdReleaseNotice')}</span>
+        </p>
+        {/* The 21-day wording only fits new bookings. */}
+        {!modalTitleId && <p className="pl-6">{t('booking:hold29DayNotice')}</p>}
+      </div>
+
+      <div className="overflow-x-auto">
+        <table
+          data-testid="penalty-table"
+          aria-label={t('booking:policyDisclosure')}
+          className="w-full border-collapse text-left text-xs"
+        >
+          <thead>
+            <tr className="border-b border-stone-200 text-stone-500">
+              <th scope="col" className="py-1.5 pr-2 font-semibold">
+                {t('booking:penaltyColTier')}
+              </th>
+              <th scope="col" className="px-2 py-1.5 text-right font-semibold">
+                {t('booking:penaltyColCharge')}
+              </th>
+              <th scope="col" className="py-1.5 pl-2 text-right font-semibold">
+                {t('booking:penaltyColRelease')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {penaltyRows.map((row) => (
+              <tr key={row.tier} className="border-b border-stone-100 text-stone-700">
+                <td className="py-1.5 pr-2">{row.tier}</td>
+                <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{row.penalty}</td>
+                <td className="py-1.5 pl-2 text-right tabular-nums">{row.release}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+
   return (
     <section
       className={
@@ -240,7 +325,7 @@ export function Step4DepositPayPal({
             data-autofocus={modalTitleId ? true : undefined}
             className="text-lg font-bold text-stone-900 outline-none"
           >
-            {t('booking:depositTitle')}
+            {modalTitleId ? t('manage:reauthTitle') : t('booking:depositTitle')}
           </h2>
         </div>
         {modalTitleId ? (
@@ -267,73 +352,40 @@ export function Step4DepositPayPal({
 
       {children}
 
-      <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
-        <div className="flex justify-between py-1">
-          <span className="text-stone-500">{t('booking:reservationCodeLabel')}</span>
-          <span className="font-mono font-bold text-stone-900" translate="no">
-            {pending.reservationCode}
-          </span>
-        </div>
-        <div className="flex justify-between py-1">
-          <span className="text-stone-500">{t('booking:depositHoldAmount')}</span>
-          <span className="text-right">
-            <span className="block font-mono text-base font-bold text-[#8B2635]" data-testid="deposit-amount">
-              ${amount}.00 USD
-            </span>
-            <span className="block text-[11px] text-stone-500">{t('booking:holdNotCharged')}</span>
-          </span>
-        </div>
-      </div>
-
-      <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs leading-relaxed text-emerald-900">
-        <p className="flex items-start gap-2">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-          <span>{t('booking:holdReleaseNotice')}</span>
-        </p>
-        {/* The 21-day wording only fits new bookings; re-authorization explains the new 29 days itself. */}
-        {!modalTitleId && <p className="pl-6">{t('booking:hold29DayNotice')}</p>}
-      </div>
-
-      <div className="overflow-x-auto">
-        <table data-testid="penalty-table" className="w-full border-collapse text-left text-xs">
-          <caption className="pb-2 text-left text-sm font-bold text-stone-900">
-            {t('booking:penaltyTableTitle')}
-          </caption>
-          <thead>
-            <tr className="border-b border-stone-200 text-stone-500">
-              <th scope="col" className="py-1.5 pr-2 font-semibold">
-                {t('booking:penaltyColTier')}
-              </th>
-              <th scope="col" className="px-2 py-1.5 text-right font-semibold">
-                {t('booking:penaltyColCharge')}
-              </th>
-              <th scope="col" className="py-1.5 pl-2 text-right font-semibold">
-                {t('booking:penaltyColRelease')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {penaltyRows.map((row) => (
-              <tr key={row.tier} className="border-b border-stone-100 text-stone-700">
-                <td className="py-1.5 pr-2">{row.tier}</td>
-                <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{row.penalty}</td>
-                <td className="py-1.5 pl-2 text-right tabular-nums">{row.release}</td>
-              </tr>
+      {/* New booking: one primary card; re-authorization passes its own current -> new card as children. */}
+      {!modalTitleId && (
+        <div className="space-y-3 rounded-xl border-2 border-[#8B2635]/30 bg-[#FAF8F5] p-4">
+          <p data-testid="deposit-amount" className="text-2xl font-bold text-[#8B2635]">
+            <span className="font-mono">${amount}</span> {t('booking:holdAmountLabel')}
+          </p>
+          <p className="text-sm leading-relaxed text-stone-800">{t('booking:holdNotChargeSentence')}</p>
+          <ul data-testid="cancel-summary" className="space-y-1.5 border-t border-stone-200 pt-3 text-sm">
+            {cancelSummary.map((row) => (
+              <li key={row.when} className="flex justify-between gap-3">
+                <span className="text-stone-600">{row.when}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-stone-900">{row.charge}</span>
+              </li>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </div>
+      )}
 
       {inPenaltyWindow && (
-        <div
+        <p
           role="alert"
           data-testid="penalty-window-warning"
-          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium leading-relaxed text-red-800"
+          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t('booking:penaltyWindowWarning')}</span>
-        </div>
+        </p>
       )}
+
+      {/* Full policy one tap away (closed by default) on both screens so they stay short. */}
+      <details data-testid="policy-disclosure" className="rounded-xl border border-stone-200 p-3.5">
+        <summary className="cursor-pointer text-sm font-semibold text-stone-800">{t('booking:policyDisclosure')}</summary>
+        <div className="mt-3 space-y-4">{policyBlocks()}</div>
+      </details>
 
       {expired ? (
         <div
@@ -357,11 +409,19 @@ export function Step4DepositPayPal({
         </div>
       ) : (
         <>
-          <label htmlFor={consentId} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5">
+          <label
+            htmlFor={consentId}
+            className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-[#FAF8F5] p-3.5 transition ${
+              consentError ? 'border-[#ef4444] shadow-[0_0_0_3px_rgb(239_68_68/0.3)]' : 'border-[#E7E2DA]'
+            }`}
+          >
             <input
+              ref={consentRef}
               id={consentId}
               type="checkbox"
               data-testid="deposit-consent"
+              aria-invalid={consentError}
+              aria-describedby={consentError ? `${consentId}-hint` : undefined}
               checked={consented}
               onChange={(e) => setConsented(e.target.checked)}
               className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
@@ -370,6 +430,21 @@ export function Step4DepositPayPal({
               {t('booking:depositConsentLabel', { amount })}
             </span>
           </label>
+          {consentError && (
+            <p id={`${consentId}-hint`} role="alert" className="-mt-3 text-xs font-medium text-red-700">
+              {t('booking:depositConsentRequired')}
+            </p>
+          )}
+          {authorizing && (
+            <div
+              role="status"
+              data-testid="deposit-authorizing"
+              className="flex items-center justify-center gap-2 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-3 text-sm font-semibold text-stone-800"
+            >
+              <Loader2 className="h-4 w-4 animate-spin text-[#8B2635]" aria-hidden="true" />
+              {t('booking:authorizingHold')}
+            </div>
+          )}
 
           {notice && (
             <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
@@ -398,24 +473,29 @@ export function Step4DepositPayPal({
                 </button>
               </div>
             ) : (
-              // `inert` keeps the PayPal buttons unclickable until the penalty consent is checked.
+              // Dimmed while consent is unchecked (the SDK buttons are disabled via onInit actions).
+              // `isolate` traps the SDK iframe's z-index (100) here so the bottom selection bar stays on top.
               <div
                 ref={containerRef}
-                inert={!consented}
                 aria-disabled={!consented}
-                className={`min-h-[48px] transition ${consented ? '' : 'opacity-40'}`}
+                hidden={authorizing}
+                className={`relative isolate min-h-[48px] transition ${consented ? '' : 'opacity-40 grayscale'}`}
               />
             )
           ) : (
-            <button
-              type="button"
-              disabled={authorizing || !consented}
-              onClick={() => void finalizeAuthorize(pending.orderId)}
-              data-testid="sandbox-paypal-authorize-btn"
-              className="min-h-12 w-full rounded-xl bg-[#0070BA] px-4 py-3 text-sm font-bold text-white hover:bg-[#005EA6] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {authorizing ? t('booking:authorizingHold') : t('booking:authorizeHoldButton', { amount })}
-            </button>
+            !authorizing && (
+              <button
+                type="button"
+                aria-disabled={!consented}
+                onClick={() => {
+                  if (requireConsent()) void finalizeAuthorize(pending.orderId);
+                }}
+                data-testid="sandbox-paypal-authorize-btn"
+                className="min-h-12 w-full rounded-xl bg-[#0070BA] px-4 py-3 text-sm font-bold text-white hover:bg-[#005EA6] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              >
+                {t('booking:authorizeHoldButton', { amount })}
+              </button>
+            )
           )}
         </>
       )}

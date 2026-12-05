@@ -12,7 +12,7 @@ import { addDaysYmd, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst'
 import { CONTACT_EMAIL, DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
 
 const STEP_BTN =
-  'flex h-11 w-11 items-center justify-center rounded-full border border-stone-300 text-stone-800 transition hover:border-[#8B2635] hover:text-[#8B2635] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B2635] disabled:cursor-not-allowed disabled:border-stone-200 disabled:text-stone-300 disabled:hover:border-stone-200';
+  'flex h-12 w-12 items-center justify-center rounded-full border border-stone-300 text-stone-800 transition hover:border-[#8B2635] hover:text-[#8B2635] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B2635] disabled:cursor-not-allowed disabled:border-stone-200 disabled:text-stone-300 disabled:hover:border-stone-200';
 
 interface Step2DateTimePaxProps {
   branch: PublicBranch;
@@ -142,8 +142,13 @@ export function Step2DateTimePax({
   const activeTabSlots = mealTab === 'lunch' ? lunch : dinner;
   const hourlyGroups = useMemo(() => groupByHour(activeTabSlots), [activeTabSlots]);
   const hasAnyAvailable = allSlots.some((s) => s.status === 'AVAILABLE');
-  const lunchAvailCount = lunch.filter((s) => s.status === 'AVAILABLE').length;
-  const dinnerAvailCount = dinner.filter((s) => s.status === 'AVAILABLE').length;
+  // Tabs show only a state (Closed / Full), never how many slots are left.
+  const tabState = (operates: boolean, slots: typeof lunch) =>
+    !operates
+      ? t('booking:tabNotOperating')
+      : slots.some((s) => s.status === 'AVAILABLE')
+        ? null
+        : t('booking:tabSoldOut');
 
   const opHours = availabilityQuery.data?.operatingHours;
   const hasBreakSlots = useMemo(
@@ -152,6 +157,8 @@ export function Step2DateTimePax({
   );
   const lunchOperates = Boolean(opHours && !opHours.isClosed && opHours.openTime < '17:00');
   const dinnerOperates = Boolean(opHours && !opHours.isClosed && opHours.closeTime >= '17:00');
+  const lunchState = tabState(lunchOperates, lunch);
+  const dinnerState = tabState(dinnerOperates, dinner);
   const activeTabOperates = mealTab === 'lunch' ? lunchOperates : dinnerOperates;
 
   // Merge consecutive all-break hours into a single clean break block (e.g. 14:00–17:00).
@@ -186,8 +193,8 @@ export function Step2DateTimePax({
       <div className="space-y-2 rounded-2xl border border-[#E7E2DA] bg-white px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] font-medium text-stone-500">{t('booking:step1Title')}</p>
-            <h1 className="text-base font-bold text-stone-900" translate="no">
+            <p className="text-sm font-medium text-stone-600">{t('booking:step1Title')}</p>
+            <h1 className="text-lg font-bold sm:text-xl text-stone-900" translate="no">
               {branchName}
             </h1>
           </div>
@@ -195,7 +202,7 @@ export function Step2DateTimePax({
         </div>
 
         {opHours && (
-          <div className="border-t border-stone-100 pt-2 text-xs text-stone-600">
+          <div className="border-t border-stone-100 pt-2 text-base text-stone-700">
             <button
               type="button"
               data-testid="selected-date-hours"
@@ -203,8 +210,8 @@ export function Step2DateTimePax({
               onClick={() => setShowWeeklyHours((v) => !v)}
               className="flex w-full items-center justify-between gap-2 text-left hover:text-stone-900"
             >
-              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-[#8B2635]" aria-hidden="true" />
+              <span className="flex items-start gap-1.5">
+                <Clock className="mt-1 h-4 w-4 shrink-0 text-[#8B2635]" aria-hidden="true" />
                 <span className="font-semibold text-stone-800">
                   {days[opHours.dayOfWeek]} ·{' '}
                   {opHours.isClosed ? (
@@ -219,7 +226,7 @@ export function Step2DateTimePax({
                   )}
                 </span>
               </span>
-              <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-stone-500">
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-stone-700">
                 {t('booking:weeklyHoursToggle')}
                 {showWeeklyHours ? (
                   <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -232,7 +239,7 @@ export function Step2DateTimePax({
             {showWeeklyHours && (
               <ul
                 data-testid="weekly-hours-list"
-                className="mt-2 space-y-1 border-t border-stone-100 pt-2 pl-5 text-xs"
+                className="mt-2 space-y-1 border-t border-stone-100 pt-2 pl-5 text-[15px]"
               >
                 {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
                   const h = branch.operatingHours.find((item) => item.dayOfWeek === dow);
@@ -242,7 +249,7 @@ export function Step2DateTimePax({
                     <li
                       key={dow}
                       className={`flex items-baseline gap-3 ${
-                        isCurrent ? 'font-bold text-[#8B2635]' : 'text-stone-600'
+                        isCurrent ? 'font-bold text-[#8B2635]' : 'text-stone-700'
                       }`}
                     >
                       <span className="w-8 shrink-0">{days[dow]}</span>
@@ -293,14 +300,14 @@ export function Step2DateTimePax({
       <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <label htmlFor="pax-input" className="flex items-center gap-2 text-sm font-bold text-stone-900">
-              <Users className="h-4 w-4 shrink-0 text-[#8B2635]" aria-hidden="true" />
+            <label htmlFor="pax-input" className="flex items-center gap-2 text-lg font-bold text-stone-900 sm:text-xl">
+              <Users className="h-5 w-5 shrink-0 text-[#8B2635]" aria-hidden="true" />
               {t('booking:guestsLabel')}
             </label>
             <p
               id="pax-hint"
               data-testid="pax-max-hint"
-              className={`mt-0.5 pl-6 text-xs ${atMax ? 'font-semibold text-[#8B2635]' : 'text-stone-500'}`}
+              className={`mt-0.5 pl-7 text-[15px] ${atMax ? 'font-semibold text-[#8B2635]' : 'text-stone-700'}`}
             >
               {t('booking:upToGuests', { maxPax: effectiveMaxPax })}
             </p>
@@ -315,7 +322,7 @@ export function Step2DateTimePax({
               onClick={() => onChangePax(Math.max(1, pax - 1))}
               className={STEP_BTN}
             >
-              <Minus className="h-4 w-4" aria-hidden="true" />
+              <Minus className="h-5 w-5" aria-hidden="true" />
             </button>
             <input
               id="pax-input"
@@ -337,7 +344,7 @@ export function Step2DateTimePax({
                   onChangePax(Math.min(effectiveMaxPax, Math.max(1, pax + (e.key === 'ArrowUp' ? 1 : -1))));
                 }
               }}
-              className="h-11 w-14 rounded-xl border border-stone-200 text-center text-lg font-bold text-stone-900 tabular-nums outline-none focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
+              className="h-12 w-14 rounded-xl border border-stone-300 text-center text-xl font-bold text-stone-900 tabular-nums outline-none focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
             />
             <button
               type="button"
@@ -347,13 +354,13 @@ export function Step2DateTimePax({
               onClick={() => onChangePax(Math.min(effectiveMaxPax, pax + 1))}
               className={STEP_BTN}
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {atMax && (
-          <p data-testid="pax-group-contact" className="text-xs leading-relaxed text-stone-500">
+          <p data-testid="pax-group-contact" className="text-[15px] leading-relaxed text-stone-700">
             <Trans
               i18nKey="booking:groupContactNotice"
               components={{
@@ -366,7 +373,7 @@ export function Step2DateTimePax({
         {paxValid && isGroup9Plus && availabilityQuery.data && (
           <div
             role="status"
-            className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"
+            className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[15px] text-amber-950"
           >
             <p className="font-semibold">
               {t('booking:depositBanner', { amount: availabilityQuery.data.depositAmountUsd })}
@@ -378,13 +385,13 @@ export function Step2DateTimePax({
       {/* 2. Date — horizontal scrollable KST date strip */}
       <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-stone-900">
-            <Calendar className="h-4 w-4 text-[#8B2635]" aria-hidden="true" />
+          <h2 className="flex flex-wrap items-center gap-x-2 text-lg font-bold text-stone-900 sm:text-xl">
+            <Calendar className="h-5 w-5 text-[#8B2635]" aria-hidden="true" />
             <span>{t('booking:dateLabel')}</span>
-            <span className="font-mono text-xs font-medium text-stone-500">{date}</span>
-          </div>
+            <span className="font-mono text-sm font-medium text-stone-700">{date}</span>
+          </h2>
           {availabilityQuery.data?.isPublicHoliday && (
-            <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
+            <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-sm font-semibold text-rose-800">
               {t('booking:publicHoliday')}
               {availabilityQuery.data.holidayName ? ` · ${availabilityQuery.data.holidayName}` : ''}
             </span>
@@ -408,28 +415,28 @@ export function Step2DateTimePax({
                 aria-selected={active}
                 data-testid={`date-opt-${d.ymd}`}
                 onClick={() => onChangeDate(d.ymd)}
-                className={`flex min-w-[58px] shrink-0 flex-col items-center rounded-xl border px-2 py-2 transition ${
+                className={`flex min-w-[72px] shrink-0 flex-col items-center rounded-xl border px-2 py-2.5 transition ${
                   active
                     ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
                     : 'border-stone-200 bg-white text-stone-800 hover:border-[#8B2635]/60'
                 }`}
               >
                 <span
-                  className={`text-[10px] font-medium ${
+                  className={`text-sm font-semibold ${
                     active
-                      ? 'text-white/85'
+                      ? 'text-white'
                       : isSun
                         ? 'text-rose-600'
                         : isSat
-                          ? 'text-blue-600'
-                          : 'text-stone-500'
+                          ? 'text-blue-700'
+                          : 'text-stone-700'
                   }`}
                 >
                   {days[d.dow]}
                 </span>
-                <span className="mt-0.5 text-sm font-bold tabular-nums">{d.dayNum}</span>
+                <span className="mt-0.5 text-xl font-bold tabular-nums">{d.dayNum}</span>
                 <span
-                  className={`text-[10px] ${active ? 'text-white/80' : 'text-stone-400'}`}
+                  className={`text-sm ${active ? 'text-white' : 'text-stone-600'}`}
                 >
                   {d.isToday ? t('common:today') : d.monthLabel}
                 </span>
@@ -442,15 +449,15 @@ export function Step2DateTimePax({
       {/* 3. Time slots — Lunch/Dinner tabs + hourly rows (no wall of 60 tiles) */}
       <div className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-4 sm:p-5" aria-live="polite">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-stone-900">
-            <Clock className="h-4 w-4 text-[#8B2635]" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 text-lg font-bold text-stone-900 sm:text-xl">
+            <Clock className="h-5 w-5 text-[#8B2635]" aria-hidden="true" />
             {t('booking:timeLabel')}
           </h2>
 
           {hasBreakSlots && opHours?.breakStartTime && opHours?.breakEndTime && (
             <span
               data-testid="break-time-banner"
-              className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-medium text-stone-600"
+              className="rounded-full bg-stone-100 px-3 py-1 text-sm font-medium text-stone-700"
             >
               {t('booking:breakTimeLabel')} · {opHours.breakStartTime}–{opHours.breakEndTime}
             </span>
@@ -458,9 +465,9 @@ export function Step2DateTimePax({
         </div>
 
         {availabilityQuery.isLoading || !sessionReady ? (
-          <p className="py-6 text-center text-sm text-stone-500">{t('common:loading')}</p>
+          <p className="py-6 text-center text-base text-stone-700">{t('common:loading')}</p>
         ) : availabilityQuery.error ? (
-          <div role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-800">
+          <div role="alert" className="rounded-xl bg-red-50 p-3 text-[15px] text-red-800">
             {availabilityQuery.error instanceof ApiError
               ? t(`errors:${availabilityQuery.error.code}`, {
                   defaultValue: availabilityQuery.error.message,
@@ -468,7 +475,7 @@ export function Step2DateTimePax({
               : t('errors:INTERNAL_ERROR')}
           </div>
         ) : opHours?.isClosed ? (
-          <p className="rounded-xl bg-stone-50 p-4 text-sm text-stone-600">
+          <p className="rounded-xl bg-stone-50 p-4 text-base text-stone-700">
             {t('booking:closedDateNotice')}
           </p>
         ) : (
@@ -480,45 +487,41 @@ export function Step2DateTimePax({
                 role="tab"
                 aria-selected={mealTab === 'lunch'}
                 onClick={() => setMealTab('lunch')}
-                className={`min-h-10 rounded-lg px-3 text-xs font-semibold transition sm:text-sm ${
+                className={`min-h-12 rounded-lg px-3 text-base font-semibold transition ${
                   mealTab === 'lunch'
                     ? 'bg-white text-[#8B2635] shadow-xs'
-                    : 'text-stone-600 hover:text-stone-900'
+                    : 'text-stone-700 hover:text-stone-900'
                 }`}
               >
-                {t('booking:lunchSection')}{' '}
-                <span className="ml-1 text-[11px] font-normal opacity-75">
-                  ({!lunchOperates ? t('booking:tabNotOperating') : lunchAvailCount === 0 ? t('booking:tabSoldOut') : lunchAvailCount})
-                </span>
+                {t('booking:lunchSection')}
+                {lunchState && <span className="ml-1 text-sm font-normal">({lunchState})</span>}
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={mealTab === 'dinner'}
                 onClick={() => setMealTab('dinner')}
-                className={`min-h-10 rounded-lg px-3 text-xs font-semibold transition sm:text-sm ${
+                className={`min-h-12 rounded-lg px-3 text-base font-semibold transition ${
                   mealTab === 'dinner'
                     ? 'bg-white text-[#8B2635] shadow-xs'
-                    : 'text-stone-600 hover:text-stone-900'
+                    : 'text-stone-700 hover:text-stone-900'
                 }`}
               >
-                {t('booking:dinnerSection')}{' '}
-                <span className="ml-1 text-[11px] font-normal opacity-75">
-                  ({!dinnerOperates ? t('booking:tabNotOperating') : dinnerAvailCount === 0 ? t('booking:tabSoldOut') : dinnerAvailCount})
-                </span>
+                {t('booking:dinnerSection')}
+                {dinnerState && <span className="ml-1 text-sm font-normal">({dinnerState})</span>}
               </button>
             </div>
 
             {!activeTabOperates && opHours ? (
               <div
                 data-testid="outside-hours-notice"
-                className="flex flex-col items-center justify-center gap-1.5 py-10 text-center text-stone-500"
+                className="flex flex-col items-center justify-center gap-1.5 py-10 text-center text-stone-700"
               >
                 <Clock className="h-6 w-6 text-stone-400" aria-hidden="true" />
-                <p className="text-sm font-semibold text-stone-700">
+                <p className="text-base font-semibold text-stone-800">
                   {t('booking:notOperatingTitle')}
                 </p>
-                <p className="text-xs text-stone-500">
+                <p className="text-[15px] text-stone-700">
                   {t('booking:notOperatingDetail', {
                     open: opHours.openTime,
                     close: opHours.closeTime,
@@ -528,7 +531,7 @@ export function Step2DateTimePax({
             ) : displayRows.length === 0 ? (
               <div
                 data-testid="period-closed-notice"
-                className="flex flex-col items-center justify-center gap-1.5 py-8 text-center text-xs text-stone-500 sm:text-sm"
+                className="flex flex-col items-center justify-center gap-1.5 py-8 text-center text-[15px] text-stone-700"
               >
                 <Clock className="h-5 w-5 text-stone-400" aria-hidden="true" />
                 <p>{t('booking:periodAllClosedNotice', { hours: branch.bookingCutoffHours })}</p>
@@ -541,13 +544,13 @@ export function Step2DateTimePax({
                     <div
                       key={`break-${row.start}`}
                       data-testid="break-time-region"
-                      className="flex items-center justify-center gap-2 py-5 text-stone-500"
+                      className="flex items-center justify-center gap-2 py-5 text-stone-700"
                     >
                       <Clock className="h-4 w-4 text-stone-400" aria-hidden="true" />
-                      <span className="text-xs font-semibold text-stone-600">
+                      <span className="text-[15px] font-semibold text-stone-700">
                         {t('booking:breakTimeLabel')}
                       </span>
-                      <span className="font-mono text-xs text-stone-400">
+                      <span className="font-mono text-[15px] text-stone-600">
                         {row.start}–{row.end}
                       </span>
                     </div>
@@ -556,7 +559,7 @@ export function Step2DateTimePax({
                       key={row.hour}
                       className="flex flex-col gap-2 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:gap-4"
                     >
-                      <div className="w-16 shrink-0 font-mono text-xs font-bold text-stone-500">
+                      <div className="w-16 shrink-0 font-mono text-[15px] font-bold text-stone-700">
                         {row.hour}:00
                       </div>
                       <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-6">
@@ -574,26 +577,26 @@ export function Step2DateTimePax({
                               data-testid={`slot-${slot.slotTime}`}
                               translate="no"
                               onClick={() => onSelectSlot(slot.slotTime)}
-                              className={`flex min-h-10 flex-col items-center justify-center rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums transition ${
+                              className={`flex min-h-12 flex-col items-center justify-center rounded-lg border px-2 py-1 text-base font-semibold tabular-nums leading-tight transition ${
                                 selected
                                   ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
                                   : isAvailable
-                                    ? 'border-stone-200 bg-white text-stone-800 hover:border-[#8B2635]/70 hover:bg-[#FAF8F5]'
+                                    ? 'border-stone-300 bg-white text-stone-900 hover:border-[#8B2635]/70 hover:bg-[#FAF8F5]'
                                     : isBreak
-                                      ? 'cursor-not-allowed border-transparent bg-transparent text-stone-400'
-                                      : 'cursor-not-allowed border-stone-200 bg-stone-50 text-stone-400'
+                                      ? 'cursor-not-allowed border-transparent bg-transparent text-stone-500'
+                                      : 'cursor-not-allowed border-stone-200 bg-stone-50 text-stone-500'
                               }`}
                             >
                               <span className={isFull || isClosed ? 'line-through' : ''}>
                                 {isBreak ? t('booking:breakTimeLabel') : slot.slotTime}
                               </span>
                               {isFull && (
-                                <span className="text-[9px] font-medium text-rose-500">
+                                <span className="text-xs font-medium text-rose-700">
                                   {t('booking:soldOut')}
                                 </span>
                               )}
                               {isClosed && (
-                                <span className="text-[9px] font-medium text-stone-400">
+                                <span className="text-xs font-medium text-stone-600">
                                   {t('booking:bookingClosed')}
                                 </span>
                               )}
@@ -608,7 +611,7 @@ export function Step2DateTimePax({
             )}
 
             {!hasAnyAvailable && (
-              <p className="rounded-xl bg-amber-50/70 p-3 text-xs text-amber-950">
+              <p className="rounded-xl bg-amber-50/70 p-3 text-[15px] text-amber-950">
                 {t('booking:noSlotsAvailable')}
               </p>
             )}

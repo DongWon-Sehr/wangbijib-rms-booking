@@ -37,6 +37,8 @@ interface Step3GuestFormProps {
   idempotencyEpoch?: number;
   initialDraft?: GuestDraft | null;
   onDraftChange?: (draft: GuestDraft) => void;
+  /** The live Step 4 hold's token: a resubmit after Back continues that hold instead of making a new one. */
+  getResumePendingToken?: () => string | null;
   onBack: () => void;
   onSlotConflict: (message: string) => void;
   onActiveReservationExists: () => void;
@@ -64,6 +66,7 @@ export function Step3GuestForm({
   idempotencyEpoch = 0,
   initialDraft,
   onDraftChange,
+  getResumePendingToken,
   onBack,
   onSlotConflict,
   onActiveReservationExists,
@@ -174,7 +177,12 @@ export function Step3GuestForm({
       const idempotencyKey = idempotencyRef.current.key;
       const data = await retryWhileInProgress(() =>
         createReservation(
-          { ...body, turnstileToken: turnstileToken || 'local-turnstile-token' },
+          {
+            ...body,
+            turnstileToken: turnstileToken || 'local-turnstile-token',
+            // An unknown or released token is harmless: the API then creates a fresh hold.
+            resumePendingToken: getResumePendingToken?.() ?? null,
+          },
           idempotencyKey,
           session.ensure,
         ),
@@ -203,6 +211,7 @@ export function Step3GuestForm({
           orderId: data.paypal.orderId,
           clockOffsetMs: data.clockOffsetMs,
           summary,
+          pendingToken: data.pendingToken ?? null,
         });
         return;
       }
@@ -237,7 +246,7 @@ export function Step3GuestForm({
     <section className="mx-auto max-w-2xl space-y-5">
       <form id={formId} onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-stone-900">{t('booking:step3Title')}</h2>
+          <h2 className="text-xl font-bold text-stone-900">{t('booking:step3Title')}</h2>
           <BackButton onClick={onBack} />
         </div>
 
@@ -248,7 +257,7 @@ export function Step3GuestForm({
         )}
 
         <div>
-          <label htmlFor="guest-name" className="block text-sm font-semibold text-stone-800">
+          <label htmlFor="guest-name" className="block text-base font-semibold text-stone-900">
             {t('booking:guestNameLabel')} *
           </label>
           <input
@@ -262,18 +271,18 @@ export function Step3GuestForm({
             aria-describedby="guest-name-hint guest-name-error"
             onChange={(e) => setGuestName(e.target.value)}
             onBlur={touchOnLeave('name')}
-            className="wbj-field mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+            className="wbj-field mt-1 h-12 w-full rounded-xl border border-stone-300 px-3 text-base"
           />
-          <p id="guest-name-hint" className="mt-1 text-xs text-stone-500">{t('booking:guestNameHint')}</p>
+          <p id="guest-name-hint" className="mt-1 text-sm text-stone-700">{t('booking:guestNameHint')}</p>
           {nameInvalid && (
-            <p id="guest-name-error" role="alert" className="mt-1 text-xs font-medium text-red-700">
+            <p id="guest-name-error" role="alert" className="mt-1 text-sm font-medium text-red-700">
               {t('booking:guestNameError')}
             </p>
           )}
         </div>
 
         <div>
-          <label htmlFor="guest-email" className="block text-sm font-semibold text-stone-800">
+          <label htmlFor="guest-email" className="block text-base font-semibold text-stone-900">
             {t('booking:guestEmailLabel')} *
           </label>
           <div className="mt-1" onBlur={touchOnLeave('email')}>
@@ -287,7 +296,7 @@ export function Step3GuestForm({
             />
           </div>
           {emailInvalid && (
-            <p id="guest-email-error" role="alert" className="mt-1 text-xs font-medium text-red-700">
+            <p id="guest-email-error" role="alert" className="mt-1 text-sm font-medium text-red-700">
               {t('booking:guestEmailError')}
             </p>
           )}
@@ -295,7 +304,7 @@ export function Step3GuestForm({
             <button
               type="button"
               onClick={() => setGuestEmail(emailSuggestion)}
-              className="mt-1.5 inline-flex rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 underline underline-offset-2 hover:bg-amber-100"
+              className="mt-1.5 inline-flex rounded-lg bg-amber-50 px-2.5 py-1 text-sm font-semibold text-amber-900 underline underline-offset-2 hover:bg-amber-100"
             >
               {t('booking:emailTypoSuggestion', { suggestion: emailSuggestion })}
             </button>
@@ -303,7 +312,7 @@ export function Step3GuestForm({
         </div>
 
         <div>
-          <label htmlFor="guest-phone" className="block text-sm font-semibold text-stone-800">
+          <label htmlFor="guest-phone" className="block text-base font-semibold text-stone-900">
             {t('booking:guestPhoneLabel')} *
           </label>
           <div className="mt-1" onBlur={touchOnLeave('phone')}>
@@ -318,16 +327,16 @@ export function Step3GuestForm({
               onChangeLocalPhone={setLocalPhone}
             />
           </div>
-          <p id="guest-phone-hint" className="mt-1 text-xs text-stone-500">{t('booking:guestPhoneHint')}</p>
+          <p id="guest-phone-hint" className="mt-1 text-sm text-stone-700">{t('booking:guestPhoneHint')}</p>
           {phoneInvalid && (
-            <p id="guest-phone-error" role="alert" className="mt-1 text-xs font-medium text-red-700">
+            <p id="guest-phone-error" role="alert" className="mt-1 text-sm font-medium text-red-700">
               {t('errors:VALIDATION_ERROR')}
             </p>
           )}
         </div>
 
         <div>
-          <label htmlFor="guest-notes" className="block text-sm font-semibold text-stone-800">
+          <label htmlFor="guest-notes" className="block text-base font-semibold text-stone-900">
             {t('booking:notesLabel')}
           </label>
           <textarea
@@ -337,7 +346,7 @@ export function Step3GuestForm({
             placeholder={t('booking:notesPlaceholder')}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="wbj-field mt-1 w-full rounded-xl border border-stone-200 p-3 text-sm"
+            className="wbj-field mt-1 w-full rounded-xl border border-stone-300 p-3 text-base"
           />
         </div>
 
@@ -347,11 +356,11 @@ export function Step3GuestForm({
               type="checkbox"
               checked={policyAgreed}
               onChange={(e) => setPolicyAgreed(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-[#8B2635]"
             />
-            <span className="space-y-1 text-xs leading-relaxed text-stone-800">
+            <span className="space-y-1 text-[15px] leading-relaxed text-stone-900">
               <span className="block font-medium">{t('booking:policyAgreeTitle')}</span>
-              <span className="block text-stone-500">
+              <span className="block text-stone-700">
                 {t('booking:policyAgreeSub')}{' '}
                 <button
                   type="button"
@@ -377,9 +386,9 @@ export function Step3GuestForm({
                 data-testid="group-deposit-consent"
                 checked={groupAgreed}
                 onChange={(e) => setGroupAgreed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[#8B2635]"
               />
-              <span className="space-y-1.5 text-xs leading-relaxed text-amber-950">
+              <span className="space-y-1.5 text-[15px] leading-relaxed text-amber-950">
                 <span className="block font-semibold">{t('booking:groupConsentTitle', { amount: depositEstimate })}</span>
                 <span className="block">{t('booking:groupConsentRelease')}</span>
                 <span className="block">{t('booking:groupConsentPenalty')}</span>
@@ -395,7 +404,7 @@ export function Step3GuestForm({
         {normalizedEmailPreview && (
           <p
             data-testid="email-submit-preview"
-            className="flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-stone-600"
+            className="flex flex-wrap items-center justify-center gap-1.5 text-center text-sm text-stone-700"
           >
             <Mail className="h-3.5 w-3.5 shrink-0 text-[#8B2635]" aria-hidden="true" />
             <span>{t('booking:emailPreviewPrefix')}</span>
@@ -444,8 +453,8 @@ export function Step3GuestForm({
                 }>
               ).map((sec) => (
                 <div key={sec.title} className="space-y-1">
-                  <h3 className="text-xs font-bold text-stone-900">{sec.title}</h3>
-                  <p className="text-xs leading-relaxed text-stone-600">{sec.body}</p>
+                  <h3 className="text-sm font-bold text-stone-900">{sec.title}</h3>
+                  <p className="text-sm leading-relaxed text-stone-700">{sec.body}</p>
                 </div>
               ))}
             </div>
@@ -456,7 +465,7 @@ export function Step3GuestForm({
                   setPolicyAgreed(true);
                   setShowPolicyModal(false);
                 }}
-                className="min-h-10 rounded-xl bg-[#8B2635] px-4 py-2 text-xs font-semibold text-white hover:bg-[#711E2A]"
+                className="min-h-12 rounded-xl bg-[#8B2635] px-5 py-2 text-base font-semibold text-white hover:bg-[#711E2A]"
               >
                 {t('common:close')}
               </button>

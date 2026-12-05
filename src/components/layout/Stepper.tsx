@@ -39,19 +39,19 @@ export function Stepper({ currentStep, requiresDeposit = false }: StepperProps) 
             className="flex flex-col items-center text-center"
           >
             <span
-              className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition ${
+              className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition ${
                 active
                   ? 'bg-[#8B2635] text-white ring-4 ring-[#8B2635]/15'
                   : done
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-stone-200 text-stone-500'
+                    : 'bg-stone-200 text-stone-600'
               }`}
             >
               {step.num}
             </span>
             <span
-              className={`mt-1.5 text-[11px] font-medium leading-tight sm:text-xs ${
-                active ? 'text-[#8B2635]' : done ? 'text-stone-700' : 'text-stone-400'
+              className={`mt-1.5 text-xs leading-tight sm:text-sm ${
+                active ? 'font-bold text-[#8B2635]' : done ? 'font-semibold text-stone-900' : 'font-medium text-stone-600'
               }`}
             >
               {step.label}

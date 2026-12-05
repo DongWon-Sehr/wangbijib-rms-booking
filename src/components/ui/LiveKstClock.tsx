@@ -13,12 +13,12 @@ export function LiveKstClock() {
   }, []);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-base text-amber-950">
+      <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span>{t('kstNotice')}</span>
-      <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
-        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-        {t('currentSeoulTime')}: {time} KST
+      <span className="font-semibold tabular-nums">
+        · {t('currentSeoulTime')} {time}
       </span>
-    </div>
+    </p>
   );
 }

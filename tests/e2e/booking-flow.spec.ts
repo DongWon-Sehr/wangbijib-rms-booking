@@ -85,6 +85,10 @@ interface MockOptions {
   reauthErrors?: string[];
   /** Cancel answers depositProcessing: RETRYING (PayPal call failed, outbox retries). */
   cancelRetrying?: boolean;
+  /** Delay (ms) before POST /reservations/:code/paypal/authorize answers. */
+  authorizeDelayMs?: number;
+  /** Error codes returned (in order, 409) by POST /reservations/:code/paypal/authorize before it succeeds. */
+  authorizeErrors?: string[];
 }
 
 const apiError = (code: string, message = code) => ({ error: { code, message } });
@@ -100,7 +104,14 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     reauthKeys: [] as string[],
     /** Slots the availability mock reports FULL from now on (tests push to it mid-flow). */
     fullSlots: [] as string[],
+    /** resumePendingToken of each POST /reservations body (null when absent). */
+    resumeTokens: [] as (string | null)[],
+    releases: [] as { code: string; pendingToken: string }[],
   };
+  const authorizeErrors = [...(opts.authorizeErrors ?? [])];
+  // The single PENDING_PAYMENT hold the API keeps for this guest (reservation-api.md 4.3.1 reuse rules).
+  let hold: { code: string; token: string; expiresAt: string; orderId: string; amount: number; live: boolean } | null =
+    null;
   const patchErrors = [...(opts.patchErrors ?? [])];
   const reauthErrors = [...(opts.reauthErrors ?? [])];
   let pendingChanges: Record<string, unknown> | null = null;
@@ -201,6 +212,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
 
   await page.route('**/api/v1/public/reservations', async (route) => {
     rec.reservationKeys.push(route.request().headers()['idempotency-key'] ?? '');
+    rec.resumeTokens.push((route.request().postDataJSON() as { resumePendingToken?: string | null }).resumePendingToken ?? null);
     if (reservation401) {
       reservation401 = false;
       await route.fulfill({ status: 401, json: apiError('BOOKING_SESSION_REQUIRED') });
@@ -214,7 +226,21 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     const body9 = route.request().postDataJSON();
     if (body9.pax >= 9 && !opts.activeConflict) {
       const serverNow = Date.now() + (opts.serverClockAheadMs ?? 0);
-      state.code = `WBJ-GRP${rec.reservationKeys.length}`;
+      const amount = body9.pax >= 20 ? 200 : 100;
+      if (hold?.live && body9.resumePendingToken === hold.token) {
+        // Reuse: same code and expiry (TTL never extended); a new order only when the amount changed.
+        if (hold.amount !== amount) Object.assign(hold, { amount, orderId: `${hold.orderId}-B` });
+      } else {
+        state.code = `WBJ-GRP${rec.reservationKeys.length}`;
+        hold = {
+          code: state.code,
+          token: `ptok-${state.code}`,
+          expiresAt: new Date(serverNow + 10 * 60_000).toISOString(),
+          orderId: `ORDER-${state.code}`,
+          amount,
+          live: true,
+        };
+      }
       await route.fulfill({
         status: 201,
         headers: {
@@ -224,12 +250,13 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
         },
         json: {
           data: {
-            reservationCode: state.code,
+            reservationCode: hold.code,
             status: 'PENDING_PAYMENT',
             depositStatus: 'PENDING',
-            depositAmountUsd: body9.pax >= 20 ? 200 : 100,
-            paymentExpiresAt: new Date(serverNow + 10 * 60_000).toISOString(),
-            paypal: { orderId: `ORDER-${state.code}` },
+            depositAmountUsd: hold.amount,
+            paymentExpiresAt: hold.expiresAt,
+            paypal: { orderId: hold.orderId },
+            pendingToken: hold.token,
           },
         },
       });
@@ -498,8 +525,22 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     });
   });
 
+  await page.route('**/api/v1/public/reservations/*/release', async (route) => {
+    const { pendingToken } = route.request().postDataJSON() as { pendingToken: string };
+    const code = route.request().url().split('/').at(-2) ?? '';
+    rec.releases.push({ code, pendingToken });
+    if (hold && hold.token === pendingToken) hold.live = false;
+    await route.fulfill({ status: 204, body: '' });
+  });
+
   await page.route('**/api/v1/public/reservations/*/paypal/authorize', async (route) => {
     rec.authorizeOrders.push((route.request().postDataJSON() as { orderId: string }).orderId);
+    if (opts.authorizeDelayMs) await new Promise((r) => setTimeout(r, opts.authorizeDelayMs));
+    const authError = authorizeErrors.shift();
+    if (authError) {
+      await route.fulfill({ status: 409, json: apiError(authError) });
+      return;
+    }
     await route.fulfill({
       json: { data: { reservationCode: state.code, status: 'CONFIRMED', depositStatus: 'AUTHORIZED' } },
     });
@@ -550,6 +591,20 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   // Step 5: Confirmed page
   await expect(page).toHaveURL(/\/confirmed\/WBJ-E2E123$/);
   await expect(page.getByTestId('confirmed-code')).toHaveText('WBJ-E2E123');
+
+  // Copy: label goes Copy -> Copy again (no revert); the result is a toast; a clipboard failure shows an error toast.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied to clipboard' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('WBJ-E2E123');
+  const copyAgain = page.getByRole('button', { name: 'Copy again' });
+  await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 4000 });
+  await expect(copyAgain).toBeVisible();
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
+  });
+  await copyAgain.click();
+  await expect(page.getByTestId('toast')).toHaveText('Could not copy. Please copy it manually.');
 
   // Navigate to Find My Reservation -> Lookup -> Manage page
   await page.getByRole('link', { name: 'View My Reservation' }).click();
@@ -881,10 +936,14 @@ test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold ->
   // Step 4: expiry is server time + 10 min with the server 10 min ahead; with the Date-header
   // correction the timer shows ~10:00 (device clock alone would show ~20:00).
   await expect(page.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:\d\d)$/);
+  // Short summary up front; the full table waits in the closed policy disclosure.
+  await expect(page.getByTestId('cancel-summary')).toContainText('Cancel 3+ days beforeFree');
+  await expect(page.getByTestId('penalty-table')).toBeHidden();
+  await page.getByText('Cancellation & no-show policy', { exact: true }).click();
   await expect(page.getByTestId('penalty-table')).toContainText('2 days before');
   await expect(page.getByTestId('penalty-window-warning')).toHaveCount(0);
   const pay = page.getByTestId('sandbox-paypal-authorize-btn');
-  await expect(pay).toBeDisabled();
+  await expect(pay).toHaveAttribute('aria-disabled', 'true');
   await page.getByTestId('deposit-consent').check();
   await pay.click();
 
@@ -894,23 +953,52 @@ test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold ->
   expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
 });
 
-test('9+ group: Step 4 survives a refresh and Back asks before leaving', async ({ page }) => {
-  await mockBookingApi(page);
+test('9+ group: Back asks before leaving Step 4 and keeps the hold; a refresh releases it and resumes at Step 3', async ({
+  page,
+}) => {
+  // Requests sent while the page unloads never reach page.route, so record the pagehide release call itself.
+  await page.addInitScript(() => {
+    const orig = window.fetch;
+    window.fetch = (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith('/release')) {
+        localStorage.setItem('e2e_release', JSON.stringify({ url, keepalive: init?.keepalive, body: init?.body }));
+      }
+      return orig(input, init);
+    };
+  });
+  const rec = await mockBookingApi(page);
   await reachGroupStep3(page, '25');
   await page.getByRole('checkbox').first().check();
   await page.getByTestId('group-deposit-consent').check();
-  await page.getByRole('button', { name: 'Continue to Deposit Hold ($200 USD)' }).click();
-  await expect(page.getByTestId('deposit-amount')).toHaveText('$200.00 USD');
-
-  await page.reload();
-  await expect(page.getByTestId('deposit-amount')).toHaveText('$200.00 USD');
-  await expect(page.getByText('WBJ-GRP1')).toBeVisible();
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($200 USD)' });
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toHaveText('$200 temporary hold');
 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   const modal = page.getByTestId('leave-deposit-modal');
-  await expect(modal).toBeVisible();
+  await expect(modal).toContainText('Your table stays held until the timer runs out');
   await modal.getByRole('button', { name: 'Go back' }).click();
   await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+  // Plain Back keeps the hold for reuse: no release call.
+  expect(rec.releases).toEqual([]);
+
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  // pagehide (reload / tab close) frees the seats with the pendingToken; the reload lands on Step 3, details kept.
+  await page.reload();
+  const sent = JSON.parse((await page.evaluate(() => localStorage.getItem('e2e_release'))) ?? 'null');
+  expect(sent).toEqual({
+    url: expect.stringMatching(/\/api\/v1\/public\/reservations\/WBJ-GRP1\/release$/),
+    keepalive: true,
+    body: JSON.stringify({ pendingToken: 'ptok-WBJ-GRP1' }),
+  });
+  await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+  await expect(page.getByTestId('deposit-amount')).toHaveCount(0);
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
   expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
 });
 
@@ -1034,7 +1122,7 @@ test('9+ group: D-1 visit shows the penalty-window warning on Step 4', async ({ 
   await page.getByRole('checkbox').first().check();
   await page.getByTestId('group-deposit-consent').check();
   await page.getByRole('button', { name: /Continue to Deposit Hold/ }).click();
-  await expect(page.getByTestId('penalty-window-warning')).toContainText('penalty window');
+  await expect(page.getByTestId('penalty-window-warning')).toContainText('Your visit is within 2 days');
 });
 
 test('manage: deposit section, penalty branch hint, D-2 date lock and pax-decrease banner', async ({ page }) => {
@@ -1114,15 +1202,19 @@ test('9+ modify: pax increase -> AdditionalDepositModal -> stub PayPal re-author
 
   const modal = page.getByTestId('additional-deposit-modal');
   await expect(modal).toBeVisible();
-  await expect(modal.getByTestId('reauth-safety-banner')).toBeVisible();
-  await expect(modal.getByTestId('reauth-current')).toHaveText('$100 USD');
-  await expect(modal.getByTestId('reauth-new')).toHaveText('$200 USD');
+  await expect(modal.getByRole('heading', { name: 'Update Deposit Hold' })).toBeVisible();
+  await expect(modal.getByTestId('reauth-current')).toHaveText('$100');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$200');
+  await expect(modal.getByTestId('reauth-summary')).toContainText('your current $100 hold is released right away');
+  await expect(modal.getByTestId('penalty-table')).toBeHidden();
+  await modal.getByText('Cancellation & no-show policy', { exact: true }).click();
+  await expect(modal.getByTestId('penalty-table')).toBeVisible();
   // Clock offset from the PATCH Date header: server 10 min ahead still shows ~10:00.
   await expect(modal.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:\d\d)$/);
   await page.screenshot({ path: `test-results/reauth-modal-${test.info().project.name}.png` });
 
   const pay = modal.getByTestId('sandbox-paypal-authorize-btn');
-  await expect(pay).toBeDisabled();
+  await expect(pay).toHaveAttribute('aria-disabled', 'true');
   await modal.getByTestId('deposit-consent').check();
   await pay.click();
 
@@ -1145,7 +1237,7 @@ test('9+ modify: re-authorization survives a refresh; closing keeps the original
   await expect(modal).toBeVisible();
 
   await page.reload();
-  await expect(modal.getByTestId('reauth-new')).toHaveText('$200 USD');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$200');
   await modal.getByRole('button', { name: 'Close' }).click();
   await expect(modal).toHaveCount(0);
   await expect(page.getByTestId('action-banner')).toContainText('original reservation and deposit hold are unchanged');
@@ -1164,8 +1256,8 @@ test('9+ modify: date past the hold validity shows the pre-notice and a DATE_EXP
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
   const modal = page.getByTestId('additional-deposit-modal');
-  await expect(modal.getByTestId('reauth-summary')).toContainText('past the validity');
-  await expect(modal.getByTestId('reauth-new')).toHaveText('$100 USD');
+  await expect(modal.getByTestId('reauth-summary')).toContainText('released right away');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$100');
 });
 
 for (const [code, expected, formOpen] of [
@@ -1431,6 +1523,8 @@ test('Back sits top-right in the step header on Steps 2, 3 and 4', async ({ page
 test('one bottom selection bar on Steps 2 and 3; Step 3 CTA lives in it and waits for valid input', async ({ page }) => {
   await mockBookingApi(page);
   await page.goto('/?store=myeongdong-central&lang=en');
+  // Meal tabs carry no remaining-slot counts.
+  await expect(page.getByRole('tab')).toHaveText(['Lunch (~16:50)', 'Dinner (17:00~)']);
   await page.getByRole('tab', { name: /Dinner/ }).click();
   await page.getByTestId('slot-18:00').click();
   const bar = page.getByTestId('selection-bar').filter({ visible: true });
@@ -1491,4 +1585,163 @@ test('Step 3 fields: blue focus, red border + glow when invalid (kept after blur
 
   await name.fill('Jane Doe');
   await expect(name).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('9+ group: Step 4 consent gates the pay button with a visible hint; paying goes loading -> confirmed with no other screen', async ({
+  page,
+}) => {
+  await mockBookingApi(page, { authorizeDelayMs: 800 });
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+
+  // Unchecked consent: the button reads as disabled; clicking it explains why and marks the checkbox.
+  const pay = page.getByTestId('sandbox-paypal-authorize-btn');
+  const consent = page.getByTestId('deposit-consent');
+  await expect(pay).toHaveAttribute('aria-disabled', 'true');
+  await pay.click({ force: true }); // aria-disabled stays clickable so it can explain itself
+  await expect(page.getByText('Please agree to the terms above to continue.')).toBeVisible();
+  await expect(consent).toHaveAttribute('aria-invalid', 'true');
+  await expect(consent).toBeFocused();
+  await consent.check();
+  await expect(page.getByText('Please agree to the terms above to continue.')).toHaveCount(0);
+  await expect(pay).not.toHaveAttribute('aria-disabled', 'true');
+
+  // Record every screen shown between paying and the confirmed page.
+  await page.evaluate(() => {
+    const w = window as unknown as { seen: string[] };
+    w.seen = [];
+    const note = () => {
+      const name = document.getElementById('guest-name');
+      if (name && name.offsetParent !== null) w.seen.push('step3');
+      if (document.querySelector('[data-testid="deposit-expired"]')) w.seen.push('expired');
+      if (document.querySelector('[role="alert"]')) w.seen.push('alert');
+      if (document.querySelector('#pax-input')) w.seen.push('step2');
+    };
+    new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  await pay.click();
+  await expect(page.getByTestId('deposit-authorizing')).toBeVisible();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  await expect(page.getByTestId('confirmed-code')).toHaveText('WBJ-GRP1');
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([]);
+});
+
+test('9+ group: Back from Step 4 (also after a refresh) returns to Step 3 with every entered detail kept', async ({
+  page,
+}) => {
+  await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  // Custom domain, non-default dial code and notes: every field the guest can fill.
+  await page.getByLabel(/Email Address/i).fill('jane');
+  const domain = page.getByRole('combobox', { name: 'Email domain' });
+  await domain.click();
+  await page.getByTestId('email-domain-select-listbox').getByRole('option', { name: 'Custom domain' }).click();
+  await page.getByTestId('email-custom-domain').fill('company.com');
+  const dial = page.getByRole('combobox', { name: 'Country dial code' });
+  await dial.click();
+  await dial.pressSequentially('82');
+  await page.keyboard.press('Enter');
+  await page.getByLabel(/Mobile Phone/i).fill('1012345678');
+  await page.locator('#guest-notes').fill('Window seat please');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+
+  const expectKept = async () => {
+    await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+    await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+    await expect(page.getByLabel(/Email Address/i)).toHaveValue('jane');
+    await expect(domain).toHaveValue('Custom domain');
+    await expect(page.getByTestId('email-custom-domain')).toHaveValue('company.com');
+    await expect(dial).toHaveValue('+82');
+    await expect(page.getByLabel(/Mobile Phone/i)).toHaveValue('1012345678');
+    await expect(page.locator('#guest-notes')).toHaveValue('Window seat please');
+  };
+  const goBackFromStep4 = async () => {
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByTestId('leave-deposit-modal').getByRole('button', { name: 'Go back' }).click();
+  };
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' });
+
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  await goBackFromStep4();
+  await expectKept();
+
+  // A refresh on Step 4 releases the hold and remounts the wizard on Step 3, rebuilt from storage.
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  await page.reload();
+  await expectKept();
+});
+
+async function submitGroupStep3(page: Page, amount = 100) {
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: `Continue to Deposit Hold ($${amount} USD)` }).click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+}
+
+async function backToStep3(page: Page) {
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByTestId('leave-deposit-modal').getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+}
+
+test('9+ group: Back -> resubmit reuses the hold with resumePendingToken; the countdown continues, not restarts', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+  await expect(page.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:5\d)$/);
+  await page.waitForTimeout(2_200);
+
+  await backToStep3(page);
+  await submitGroupStep3(page);
+  // Same hold (code + expiry from the latest response): the timer kept running instead of jumping back to 10:00.
+  await expect(page.getByTestId('deposit-timer')).toHaveText(/^09:5[0-7]$/);
+  expect(rec.resumeTokens).toEqual([null, 'ptok-WBJ-GRP1']);
+  expect(rec.reservationKeys[1]).not.toBe(rec.reservationKeys[0]);
+  expect(rec.releases).toEqual([]);
+
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1']);
+});
+
+test('9+ group: starting over from Step 4 (Reservations / logo reset) releases the hold', async ({ page, isMobile }) => {
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+
+  if (isMobile) await page.getByRole('button', { name: 'Open Menu' }).click();
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Reservations' }).click();
+  await expect(page.getByRole('heading', { name: 'Select a Branch' })).toBeVisible();
+  await expect.poll(() => rec.releases).toEqual([{ code: 'WBJ-GRP1', pendingToken: 'ptok-WBJ-GRP1' }]);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+});
+
+test('9+ group: a superseded PayPal order shows the retry message; Back -> resubmit continues with the latest order', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { authorizeErrors: ['PAYMENT_ORDER_SUPERSEDED'] });
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(page.getByText('This payment was replaced by a newer one')).toBeVisible();
+  await expect(page).not.toHaveURL(/\/confirmed\//);
+
+  await backToStep3(page);
+  await submitGroupStep3(page);
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  expect(rec.resumeTokens).toEqual([null, 'ptok-WBJ-GRP1']);
+  expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1', 'ORDER-WBJ-GRP1']);
 });

@@ -36,12 +36,12 @@ export function PhoneInput({
         label: c.dial,
         keywords: [c.dial.slice(1), c.iso, c.nameEn, c.nameKo],
         content: (
-          <span className="flex w-full items-center justify-between gap-2 text-xs">
+          <span className="flex w-full items-center justify-between gap-2 text-sm">
             <span className="flex min-w-0 items-center gap-2">
               <span className="text-sm">{c.flag}</span>
               <span className="truncate">{isKo ? c.nameKo : c.nameEn}</span>
             </span>
-            <span className="shrink-0 font-mono font-semibold text-stone-500">{c.dial}</span>
+            <span className="shrink-0 font-mono font-semibold text-stone-700">{c.dial}</span>
           </span>
         ),
       })),
@@ -72,7 +72,7 @@ export function PhoneInput({
           </>
         }
         className="w-36 shrink-0"
-        fieldClassName="wbj-field h-11 rounded-xl border border-stone-200 bg-white pr-9 pl-9 font-mono text-xs font-semibold text-stone-800"
+        fieldClassName="wbj-field h-12 rounded-xl border border-stone-300 bg-white pr-9 pl-9 font-mono text-base font-semibold text-stone-900"
         listClassName="w-72"
       />
 
@@ -86,7 +86,7 @@ export function PhoneInput({
         placeholder={placeholder}
         value={localPhone}
         onChange={(e) => onChangeLocalPhone(e.target.value)}
-        className="wbj-field h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+        className="wbj-field h-12 w-full rounded-xl border border-stone-300 px-3 text-base"
       />
     </div>
   );
