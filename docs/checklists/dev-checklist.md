@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.4  
-**최근작성일:** 2026.12.04 22:58:30  
+**버전:** Draft 0.5  
+**최근작성일:** 2026.12.05 13:56:30  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.04):** 0단계 코드 뼈대(Cloudflare Pages·DNS 연결은 수동 대기) 및 **1단계 고객 예약(8인 이하) UI + Playwright E2E 검증 완료**. 다음은 API·Console 2단계(관리자 로그인 · 예약 관리) 진행 후 4단계(9인+ PayPal 보증금)로 이어간다. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), **1단계 고객 예약(8인 이하) + 셀프 관리**, **4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal`)** 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영). 남은 작업: 관리 페이지(`/r/:token`) 증원 재승인 모달(`authorize-additional`) 및 6단계 운영(`prod`) 배포·컷오버. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -21,7 +21,7 @@
 - [x] 표준 에러 코드 → i18n 문구 매핑 골격 (6.4절)
 - [x] 다국어(i18n)·KST 타임존 처리 (5절)
 - [x] 보안 헤더 `public/_headers` (6.5절)
-- [ ] Cloudflare Pages 프로젝트 생성·GitHub 연결, `dev-booking.` CNAME (setup-checklist)
+- [x] Cloudflare Pages 프로젝트 생성·GitHub 연결, `dev-booking.` CNAME (setup-checklist)
 
 ## 1. 고객 예약 (보증금 없는 8인 이하)
 
@@ -40,7 +40,7 @@
 
 ## 4. 9인 이상 보증금 (PayPal)
 
-- [ ] Step 4 PayPal 카드 가승인 폼(지연 로딩), 15분 TTL 처리 (3절 Step 4)
+- [x] Step 4 PayPal 카드 가승인 폼(지연 로딩), 15분 TTL 처리 (3절 Step 4)
 - [ ] 재승인 모달(`AdditionalDepositModal`) — 증원·날짜 연기, `currentAuthorizedTotalUsd`·`newDepositAmountUsd` 표시 (4.2절)
 - [ ] 재승인 후 "홀드 2건" 안내, 위약금 구간 안내
 
