@@ -41,6 +41,7 @@ interface ComboboxProps {
   testId?: string;
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode'];
   required?: boolean;
+  invalid?: boolean;
   className?: string;
   /** Replaces the default field look entirely. */
   fieldClassName?: string;
@@ -68,6 +69,7 @@ export function Combobox({
   testId,
   inputMode,
   required,
+  invalid,
   className = '',
   fieldClassName,
   listClassName = '',
@@ -184,6 +186,7 @@ export function Combobox({
     'aria-expanded': open,
     'aria-controls': listId,
     'aria-haspopup': 'listbox' as const,
+    'aria-invalid': invalid || undefined,
     'aria-activedescendant': open && active >= 0 ? optId(active) : undefined,
     'data-testid': testId,
     onKeyDown,
@@ -191,7 +194,7 @@ export function Combobox({
   // fieldClassName replaces the whole look (size, border, padding, font) so Tailwind classes never conflict.
   const field = `w-full outline-none ${
     fieldClassName ??
-    `h-11 rounded-xl border border-stone-200 bg-white pr-9 text-sm text-stone-800 focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30 ${leading ? 'pl-9' : 'pl-3'}`
+    `wbj-field h-11 rounded-xl border border-stone-200 bg-white pr-9 text-sm text-stone-800 ${leading ? 'pl-9' : 'pl-3'}`
   }`;
 
   return (

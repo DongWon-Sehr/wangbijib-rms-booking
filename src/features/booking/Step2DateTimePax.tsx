@@ -6,6 +6,7 @@ import { useAvailability, type PublicBranch } from '../../api/queries';
 import { useBookingSession } from '../../api/useBookingSession';
 import { BackButton } from '../../components/ui/BackButton';
 import { LiveKstClock } from '../../components/ui/LiveKstClock';
+import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { addDaysYmd, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
 import { CONTACT_EMAIL, DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
@@ -611,24 +612,16 @@ export function Step2DateTimePax({
         )}
       </div>
 
-      {/* Bottom selection summary + continue */}
-      <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white/95 p-3.5 shadow-md backdrop-blur">
-        <div className="min-w-0 text-xs text-stone-600">
-          <div className="truncate font-bold text-stone-900">
-            <span translate="no">{date}</span> ·{' '}
-            {slotTime ? <span translate="no">{slotTime} KST</span> : t('booking:selectTime')}
-          </div>
-          <div>{t('common:guestCount', { count: pax })}</div>
-        </div>
+      <SelectionBar branchName={branchName} date={date} slotTime={slotTime} pax={pax}>
         <button
           type="button"
           disabled={!paxValid || !dateValid || !slotTime}
           onClick={onContinue}
-          className="min-h-11 shrink-0 rounded-xl bg-[#8B2635] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#711E2A] disabled:cursor-not-allowed disabled:bg-stone-300"
+          className={CTA_BTN}
         >
           {t('common:continue')}
         </button>
-      </div>
+      </SelectionBar>
     </section>
   );
 }

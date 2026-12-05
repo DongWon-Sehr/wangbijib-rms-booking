@@ -11,6 +11,8 @@ interface PhoneInputProps {
   onChangeLocalPhone: (phone: string) => void;
   required?: boolean;
   placeholder?: string;
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 export function PhoneInput({
@@ -21,6 +23,8 @@ export function PhoneInput({
   onChangeLocalPhone,
   required,
   placeholder = '4155550199',
+  invalid,
+  describedBy,
 }: PhoneInputProps) {
   const { t, i18n } = useTranslation();
   const isKo = i18n.language.startsWith('ko');
@@ -68,7 +72,7 @@ export function PhoneInput({
           </>
         }
         className="w-36 shrink-0"
-        fieldClassName="h-11 rounded-xl border border-stone-200 bg-white pr-9 pl-9 font-mono text-xs font-semibold text-stone-800 focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
+        fieldClassName="wbj-field h-11 rounded-xl border border-stone-200 bg-white pr-9 pl-9 font-mono text-xs font-semibold text-stone-800"
         listClassName="w-72"
       />
 
@@ -77,10 +81,12 @@ export function PhoneInput({
         type="tel"
         translate="no"
         required={required}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
         placeholder={placeholder}
         value={localPhone}
         onChange={(e) => onChangeLocalPhone(e.target.value)}
-        className="h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
+        className="wbj-field h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
       />
     </div>
   );

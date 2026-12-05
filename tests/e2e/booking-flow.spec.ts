@@ -588,7 +588,7 @@ test('deep link (?store=&lang=ko), active reservation conflict modal, and resend
   await page.goto('/?store=myeongdong-central&lang=ko');
 
   // Deep link opens directly on Step 2 in Korean
-  await expect(page.getByText('왕비집 명동 센터점')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '왕비집 명동 센터점' })).toBeVisible();
   await page.getByRole('tab', { name: /저녁/ }).click();
   await page.getByTestId('slot-18:00').click();
   await page.getByRole('button', { name: '다음' }).click();
@@ -865,7 +865,6 @@ test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold ->
   const rec = await mockBookingApi(page, { serverClockAheadMs: 10 * 60_000 });
   await reachGroupStep3(page, '10');
 
-  await expect(page.getByTestId('step3-deposit-estimate')).toContainText('$100 USD');
   const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' });
   await page.getByRole('checkbox').first().check();
   await expect(submit).toBeDisabled();
@@ -943,19 +942,23 @@ test('9+ group: Step 4 countdown; at 00:00 the PayPal step is replaced by start 
   const timer = page.getByTestId('deposit-timer');
   await expect(timer).toHaveText(/^(10:00|09:\d\d)$/);
   await expect(bar).toContainText('Time left');
-  // Sticky: pinned to the viewport bottom wherever the page is scrolled.
+  // One bar: the countdown sits in the shared selection bar, which floats in view wherever the page is scrolled.
+  await expect(page.getByTestId('selection-bar').filter({ visible: true })).toHaveCount(0);
+  await expect(bar).toContainText('Myeongdong Central');
+  await expect(bar).toContainText('18:00 KST');
   const vh = page.viewportSize()!.height;
   for (const y of [0, 100_000]) {
     await page.evaluate((top) => window.scrollTo(0, top), y);
     const box = (await bar.boundingBox())!;
-    expect(Math.abs(box.y + box.height - vh)).toBeLessThanOrEqual(1);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(vh);
   }
-  // At the page end the pay button and footer are above the bar (body padding), not under it.
-  const barTop = (await bar.boundingBox())!.y;
+  // At the page end the bar sits below the pay button and above the footer (sticky), covering neither.
+  const barBox = (await bar.boundingBox())!;
   const payBox = (await page.getByTestId('sandbox-paypal-authorize-btn').boundingBox())!;
   const footerBox = (await page.locator('footer').boundingBox())!;
-  expect(payBox.y + payBox.height).toBeLessThanOrEqual(barTop);
-  expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(barTop + 1);
+  expect(payBox.y + payBox.height).toBeLessThanOrEqual(barBox.y);
+  expect(footerBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
   await expect(bar).not.toHaveAttribute('data-urgent');
 
   await page.clock.fastForward('05:00');
@@ -1371,8 +1374,7 @@ test('Back sits top-right in the step header on Steps 2, 3 and 4', async ({ page
   await mockBookingApi(page);
   await reachGroupStep3(page, '10');
   const back = page.getByRole('button', { name: 'Back', exact: true });
-  const guestHeading = page.getByRole('heading', { name: 'Guest Details' });
-  expect((await back.boundingBox())!.y).toBeLessThan((await guestHeading.boundingBox())!.y);
+  expect((await back.boundingBox())!.y).toBeLessThan((await page.getByLabel(/Full Name/i).boundingBox())!.y);
 
   await page.getByRole('checkbox').first().check();
   await page.getByTestId('group-deposit-consent').check();
@@ -1383,4 +1385,69 @@ test('Back sits top-right in the step header on Steps 2, 3 and 4', async ({ page
   const backBox = (await back.boundingBox())!;
   expect(backBox.y).toBeLessThan((await page.getByTestId('deposit-amount').boundingBox())!.y);
   expect(backBox.y).toBeLessThan((await page.getByTestId('sandbox-paypal-authorize-btn').boundingBox())!.y);
+});
+
+test('one bottom selection bar on Steps 2 and 3; Step 3 CTA lives in it and waits for valid input', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  const bar = page.getByTestId('selection-bar').filter({ visible: true });
+  await expect(bar).toContainText('Wangbijib Myeongdong Central Branch');
+  await expect(bar).toContainText('18:00 KST');
+  await bar.getByRole('button', { name: 'Continue' }).click();
+
+  // Step 3: no summary at the top, no submit button in the page body; the bar holds the CTA.
+  await expect(page.getByTestId('step3-summary-datetime')).toHaveCount(0);
+  await expect(page.locator('form button[type=submit]')).toHaveCount(0);
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toContainText('Wangbijib Myeongdong Central Branch');
+  await expect(bar).toContainText('2 guests');
+  const cta = bar.getByRole('button', { name: 'Confirm Reservation' });
+  await expect(cta).toBeDisabled();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await expect(cta).toBeDisabled();
+  await page.getByRole('checkbox').check();
+  await expect(cta).toBeEnabled();
+  await page.getByLabel(/Full Name/i).fill('홍길동');
+  await expect(cta).toBeDisabled();
+});
+
+test('Step 3 fields: blue focus, red border + glow when invalid (kept after blur), untouched empty fields stay neutral', async ({
+  page,
+}) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  const name = page.getByLabel(/Full Name/i);
+  const email = page.getByLabel(/Email Address/i);
+  await expect(name).toBeFocused();
+  await expect(name).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
+  await expect(name).not.toHaveAttribute('aria-invalid', 'true');
+
+  await name.fill('홍길동');
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+  await expect(name).toHaveAccessibleDescription(/English letters only/);
+  await email.click();
+  // Still red after blur, with the glow.
+  await expect(name).toHaveCSS('border-top-color', 'rgb(239, 68, 68)');
+  await expect(name).toHaveCSS('box-shadow', /rgba\(239, 68, 68/);
+  // Email is focused and untouched: blue, not red.
+  await expect(email).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(email).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
+
+  // Leaving the email group with an incomplete address marks it (and its domain Combobox) invalid.
+  await email.fill('jane');
+  await page.getByLabel(/Mobile Phone/i).click();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('combobox', { name: 'Email domain' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('Please enter a valid email address.')).toBeVisible();
+
+  await name.fill('Jane Doe');
+  await expect(name).not.toHaveAttribute('aria-invalid', 'true');
 });

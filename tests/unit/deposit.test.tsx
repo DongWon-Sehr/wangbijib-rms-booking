@@ -130,20 +130,18 @@ describe('Step4DepositPayPal', () => {
           onBack={vi.fn()}
         />,
       );
-      // Fixed bottom bar (not urgent above 1 min) reserves body padding so it covers nothing.
+      // Sticky selection bar (not urgent above 1 min): it takes space in the flow, so it covers nothing.
       const bar = screen.getByTestId('deposit-timer-bar');
-      expect(bar).toHaveClass('fixed', 'bottom-0');
+      expect(bar).toHaveClass('sticky');
       expect(bar).not.toHaveAttribute('data-urgent');
-      expect(document.body.style.paddingBottom).toContain('safe-area-inset-bottom');
       expect(screen.getByTestId('deposit-timer')).toHaveTextContent('01:01');
       expect(screen.getByTestId('deposit-timer-announcement')).toHaveTextContent('2 minutes left');
       act(() => vi.advanceTimersByTime(2000));
       expect(screen.getByTestId('deposit-timer-announcement')).toHaveTextContent('1 minute left');
       expect(screen.getByTestId('deposit-timer-bar')).toHaveAttribute('data-urgent', 'true');
       act(() => vi.advanceTimersByTime(60_000));
-      // Expired: the bar (and its padding) goes away; the expired alert takes over.
+      // Expired: the bar goes away; the expired alert takes over.
       expect(screen.queryByTestId('deposit-timer-bar')).not.toBeInTheDocument();
-      expect(document.body.style.paddingBottom).toBe('');
       expect(screen.getByTestId('deposit-expired')).toHaveTextContent('Nothing was charged');
       expect(screen.queryByTestId('sandbox-paypal-authorize-btn')).not.toBeInTheDocument();
       expect(screen.queryByTestId('deposit-consent')).not.toBeInTheDocument();

@@ -11,6 +11,9 @@ interface EmailInputProps {
   value: string;
   onChange: (fullEmail: string) => void;
   required?: boolean;
+  /** Marks every part of the field invalid (aria-invalid + red style). */
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 function splitEmail(full: string): { local: string; domain: string } {
@@ -26,7 +29,7 @@ export function focusField(el: HTMLElement | null | undefined) {
   el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }
 
-export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
+export function EmailInput({ id, value, onChange, required, invalid, describedBy }: EmailInputProps) {
   const { t } = useTranslation();
   const wrapRef = useRef<HTMLDivElement>(null);
   const customRef = useRef<HTMLInputElement>(null);
@@ -136,10 +139,12 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
           inputMode="email"
           autoComplete="email"
           required={required}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
           placeholder="jane.doe"
           value={localPart}
           onChange={(e) => handleLocalChange(e.target.value)}
-          className="h-11 min-w-0 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
+          className="wbj-field h-11 min-w-0 w-full rounded-xl border border-stone-200 px-3 text-sm"
         />
         <span className="font-mono text-sm font-bold text-stone-400">@</span>
         <Combobox
@@ -148,6 +153,7 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
           testId="email-domain-select"
           inputMode="email"
           required={required}
+          invalid={invalid}
           placeholder={t('common:selectDomain')}
           options={DOMAIN_OPTIONS}
           pinnedOption={{ value: CUSTOM, label: t('common:customDomain') }}
@@ -164,6 +170,7 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
           type="text"
           inputMode="url"
           required={required}
+          aria-invalid={invalid}
           aria-label={t('common:customDomainPlaceholder')}
           data-testid="email-custom-domain"
           placeholder={t('common:customDomainPlaceholder')}
@@ -173,7 +180,7 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
             setCustomDomain(next);
             emit(localPart, CUSTOM, next);
           }}
-          className="h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
+          className="wbj-field h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
         />
       )}
     </div>
