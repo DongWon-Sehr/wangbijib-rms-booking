@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.14  
-**최근작성일:** 2026.12.05 17:22:47  
+**버전:** Draft 0.15  
+**최근작성일:** 2026.12.05 17:24:52  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 보증금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 보증금 카드, `/r/:token` 보증금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. **블로커:** api CORS가 `Date` 헤더를 노출하지 않아(`Access-Control-Expose-Headers: Date` 필요) 실제 환경에서는 시계 보정값이 0으로 동작한다. 9인+ 단체 셀프 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 가승인 보증금 셀프 취소 모달(`cancellationPreview` 위약금 경고·확인 체크·청구/해제 요약, api #40)도 반영했다. 남은 작업: 6단계 운영(`prod`) 배포·컷오버. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 보증금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 보증금 카드, `/r/:token` 보증금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. api CORS `Access-Control-Expose-Headers: Date` 는 반영되어 시계 보정이 실제로 동작한다(2026.12.05 로컬 실제 스택에서 응답 헤더 확인). 9인+ 단체 셀프 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 가승인 보증금 셀프 취소 모달(`cancellationPreview` 위약금 경고·확인 체크·청구/해제 요약, api #40)도 반영했다. 남은 작업: 6단계 운영(`prod`) 배포·컷오버. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -56,13 +56,35 @@
 - [x] Step 3 9인+ 추가 동의·예상 보증금·`Continue to Deposit Hold ($XXX USD)` 버튼
 - [x] Step 4 위약금 표·동의 체크박스(버튼 활성 조건)·`D-2`~당일 경고·해제 3~7일/29일 안내·i18n
 - [x] Step 4 `wbj_pending_payment` 새로고침 복구, 뒤로가기 확인 모달(재제출 시 새 `Idempotency-Key`), SDK 로드 실패 재시도, `onCancel` 배너, 에러 코드 문구
-- [ ] Step 4 서버 `Date` 헤더 시계 보정 — 프론트 구현 완료, **블로커:** api CORS `Access-Control-Expose-Headers: Date` 미설정(그 전까지 보정값 0)
+- [x] Step 4 서버 `Date` 헤더 시계 보정 — api CORS `Access-Control-Expose-Headers: Date` 반영 확인(로컬 실제 스택)
 - [x] Step 5 보증금 카드, `/r/:token` 보증금 영역(상태 배지·가승인액·만료일·청구액·해제/유지 안내)
 - [x] `/r/:token` 위약금 발생 시 지점 변경 안내(`mailto:` 제목에 예약번호), `D-2` 날짜 선택 잠금 배너, 인원 축소 안내 배너·확인 모달 (api #34로 실제 동작)
 - [x] 취소 모달 `cancellationPreview` 위약금 표시(빨간 `role="alert"`)·지점 이동 `mailto:`·필수 확인 체크박스, 취소 후 청구/해제 요약·`depositProcessing = RETRYING` 안내 (api #40) — `D-2` 50% 부분 매입 취소 요약 안내는 "청구 X · 나머지 Y 해제" 문구로 구분(전액 해제 문구 오표시 수정)
 - [x] 재승인 모달(`AdditionalDepositModal`) — 증원·날짜 연기, `currentAuthorizedTotalUsd`·`newDepositAmountUsd` 표시, Step 4 결제 UI·시계 보정 재사용, `wbj_pending_reauth` 새로고침 복구, 오류 코드별 처리 (4.2절)
 - [x] 재승인 후 "홀드 2건" 안내(`VOID_PENDING` 동안 유지), 위약금 구간 안내, 날짜 연기 재승인(`DATE_EXPIRY`) 사전 안내, `MODIFY_RESTRICTED_PENALTY_WINDOW` 문의 링크
 - [x] 수정 폼 인원 `(1–8)` 제한 해제 → `1..min(branch.maxPax, 79)` (api #34)
+
+## QA — 실제 스택 Live E2E (2026.12.05)
+
+스위트: `tests/e2e-live/` · `playwright.live.config.ts` · `pnpm test:e2e:live` (CI 제외, 준비 방법은 README "테스트"). 로컬 api(`origin/dev` `fd83542`, `FakePaymentAdapter`·Turnstile 우회·`EMAIL_DRY_RUN`)에 목 없이 연결, 모바일·데스크톱 chromium 22건 통과.
+
+| 시나리오 | 로컬 결과 | 비고 |
+|---|---|---|
+| 지점 목록(온라인 3곳 선택 가능, `myeongdong-main` 워크인 `Not Available` 비활성) | 통과 | |
+| 8인 이하 예약 → 확정 → `/manage/find` 조회 → 새 컨텍스트 `/r/:token` 직접 진입 | 통과 | |
+| 셀프 변경(날짜·슬롯·인원·요청사항), 기존 슬롯 반환 확인 | 통과 | `BOOKING_MODIFIED` 메일 로그 |
+| 이메일 셀프 수정 → 토큰 회전(기존 링크 무효 화면) | 통과 | 새 주소로 `BOOKING_CONFIRMED` |
+| 셀프 취소(보증금 없음) | 통과 | |
+| 9인+ 스텁 가승인 → 보증금 영역 → 증원(10→22) 재가승인 모달(스텁) → `$200` | 통과 | |
+| 보증금 취소 `D+5` 0%(Void, 원·추가 홀드 모두 `VOIDED`) / `D+2` 50% / `D+1` 100% | 통과 | DB `reservation_payments`·`outbox_jobs` 확인 |
+| Step 3 제출 중 슬롯 마감 → `SLOT_FULL` → Step 2 슬롯 재조회 | 수정 후 통과 | 버그 #18 (캐시가 마감 슬롯을 계속 선택 가능으로 표시) |
+| 중복 활성 예약(ko) → 안내 모달, ESC 닫기, 조회 링크 | 통과 | |
+| 신규 예약 마감(6시간): UI 슬롯 비활성 + API `409 CUTOFF_EXCEEDED` | 통과 | 오늘 남은 슬롯 없으면 skip |
+| 무효 관리 토큰 → 무효 링크 화면 → 예약 조회 | 통과 | |
+| 조회 오입력 중립 오류, 같은 예약번호 6번째 `429` | 통과 | |
+| ko/en 전환, 이메일 수정·취소 모달 ESC + 포커스 복귀 | 통과 | |
+| 9인+ 날짜 연기 재가승인(`DATE_EXPIRY`) | 미검증 | 가짜 홀드 29일 > 사전예약 21일이라 로컬에서 만들 수 없음(목 E2E로만 검증) |
+| PayPal Sandbox 실제 카드 입력(신규·재가승인) | 사용자 확인 필요 | 실제 카드 제외 범위 |
 
 ## 6. 전환
 
