@@ -1,7 +1,7 @@
-import { CalendarPlus, CheckCircle2, Copy, CreditCard, ExternalLink, Search } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
+import { CopyButton } from '../../components/ui/CopyButton';
 import { OFFICIAL_SITE_URL } from '../../config/env';
 import { downloadReservationIcs } from '../../utils/ics';
 import { getKstWeekdayIndex } from '../../utils/kst';
@@ -48,19 +48,7 @@ export function Step5Confirmed() {
   const { code } = useParams();
   const { t } = useTranslation(['booking', 'common']);
   const days = t('common:days', { returnObjects: true }) as string[];
-  const [copied, setCopied] = useState(false);
   const summary = loadConfirmedSummary(code);
-
-  const handleCopy = async () => {
-    if (!code) return;
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Ignore
-    }
-  };
 
   if (!summary) {
     return (
@@ -111,14 +99,7 @@ export function Step5Confirmed() {
               {summary.reservationCode}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            {copied ? t('common:copied') : t('common:copy')}
-          </button>
+          <CopyButton text={summary.reservationCode} />
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-stone-600">{t('booking:keepCodeNotice')}</p>

@@ -194,7 +194,7 @@ export function Combobox({
   // fieldClassName replaces the whole look (size, border, padding, font) so Tailwind classes never conflict.
   const field = `w-full outline-none ${
     fieldClassName ??
-    `wbj-field h-11 rounded-xl border border-stone-200 bg-white pr-9 text-sm text-stone-800 ${leading ? 'pl-9' : 'pl-3'}`
+    `wbj-field h-12 rounded-xl border border-stone-300 bg-white pr-9 text-base text-stone-900 ${leading ? 'pl-9' : 'pl-3'}`
   }`;
 
   return (
@@ -261,7 +261,7 @@ export function Combobox({
           data-testid={testId ? `${testId}-listbox` : undefined}
           className={`absolute top-full z-40 mt-1 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-xl border border-[#E7E2DA] bg-white py-1 shadow-lg ${listClassName}`}
         >
-          {items.length === 0 && emptyText && <li className="px-3 py-2.5 text-xs text-stone-500">{emptyText}</li>}
+          {items.length === 0 && emptyText && <li className="px-3 py-2.5 text-sm text-stone-700">{emptyText}</li>}
           {items.map((o, i) => {
             const isSel = o.value === value;
             const isPinned = pinnedOption != null && o === pinnedOption;
@@ -276,7 +276,7 @@ export function Combobox({
                 onMouseDown={(e) => e.preventDefault()} // keep focus in the field
                 onMouseMove={() => setActive(i)}
                 onClick={() => choose(o)}
-                className={`flex min-h-10 cursor-pointer items-center px-3 py-2 text-sm ${
+                className={`flex min-h-11 cursor-pointer items-center px-3 py-2 text-base ${
                   isPinned ? `sticky -bottom-1 ${i === active ? '' : 'bg-white'} ${i > 0 ? 'border-t border-stone-100' : ''}` : ''
                 } ${i === active ? 'bg-[#FAF8F5]' : ''} ${isSel ? 'font-bold text-[#8B2635]' : 'text-stone-700'}`}
               >

@@ -132,7 +132,7 @@ export function EmailInput({ id, value, onChange, required, invalid, describedBy
 
   return (
     <div ref={wrapRef} className="space-y-2">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <div className="grid grid-cols-[1fr_auto_1.25fr] items-center gap-2">
         <input
           id={id}
           type="text"
@@ -144,9 +144,9 @@ export function EmailInput({ id, value, onChange, required, invalid, describedBy
           placeholder="jane.doe"
           value={localPart}
           onChange={(e) => handleLocalChange(e.target.value)}
-          className="wbj-field h-11 min-w-0 w-full rounded-xl border border-stone-200 px-3 text-sm"
+          className="wbj-field h-12 min-w-0 w-full rounded-xl border border-stone-300 px-3 text-base"
         />
-        <span className="font-mono text-sm font-bold text-stone-400">@</span>
+        <span className="font-mono text-base font-bold text-stone-600">@</span>
         <Combobox
           searchable
           label={t('common:emailDomainLabel')}
@@ -180,7 +180,7 @@ export function EmailInput({ id, value, onChange, required, invalid, describedBy
             setCustomDomain(next);
             emit(localPart, CUSTOM, next);
           }}
-          className="wbj-field h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+          className="wbj-field h-12 w-full rounded-xl border border-stone-300 px-3 text-base"
         />
       )}
     </div>

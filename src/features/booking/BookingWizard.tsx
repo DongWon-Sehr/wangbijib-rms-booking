@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useBranches, type PublicBranch } from '../../api/queries';
+import { releasePendingHold, useBranches, type PublicBranch } from '../../api/queries';
 import { Stepper } from '../../components/layout/Stepper';
 import { Modal } from '../../components/ui/Modal';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
@@ -20,6 +20,10 @@ import {
 } from './Step4DepositPayPal';
 import { saveConfirmedSummary } from './Step5Confirmed';
 
+// The Step 3 entries ride along in the pending-payment record so a refresh on Step 4 can refill Step 3 on Back.
+// `released`: the hold was freed on pagehide, so the next load resumes at Step 3 instead of a dead Step 4.
+type StoredPending = PendingDepositData & { guestDraft?: GuestDraft | null; released?: boolean };
+
 export function BookingWizard() {
   const { t } = useTranslation(['booking', 'common', 'errors']);
   const [searchParams] = useSearchParams();
@@ -29,8 +33,20 @@ export function BookingWizard() {
   const queryClient = useQueryClient();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  // Resume Step 4 after refresh / 3DS redirect while the payment window is still running.
-  const [pendingDeposit, setPendingDeposit] = useState<PendingDepositData | null>(() => loadPendingPayment());
+  // Resume Step 4 after refresh while the payment window is still running (Step 3 if pagehide released the hold).
+  const [restored] = useState(() => loadPendingPayment() as StoredPending | null);
+  const [pendingDeposit, setPendingDeposit] = useState<PendingDepositData | null>(() =>
+    restored?.released ? null : restored,
+  );
+  // Live hold (code + pendingToken): kept on Step 4 -> Back so a resubmit reuses it; released on start over / pagehide.
+  const holdRef = useRef(
+    restored && !restored.released && restored.pendingToken
+      ? { code: restored.reservationCode, token: restored.pendingToken }
+      : null,
+  );
+  // PayPal approval is being finalized: pagehide must not release (the API confirms it via webhook).
+  const authorizingRef = useRef(false);
+  const restoreRef = useRef<StoredPending | null>(restored);
   const [showLeaveDeposit, setShowLeaveDeposit] = useState(false);
   const [idempotencyEpoch, setIdempotencyEpoch] = useState(0);
   const pendingRef = useRef(pendingDeposit);
@@ -43,13 +59,36 @@ export function BookingWizard() {
   const [step2Banner, setStep2Banner] = useState<string | null>(null);
   const [showActiveModal, setShowActiveModal] = useState(false);
   const deeplinkApplied = useRef(false);
-  // Step 3 entries kept across its unmount (payment expiry sends the guest back to Step 2).
-  const guestDraftRef = useRef<GuestDraft | null>(null);
+  // Step 3 entries kept across its unmount (payment expiry, or a refresh on Step 4).
+  const guestDraftRef = useRef<GuestDraft | null>(restored?.guestDraft ?? null);
   // Set on payment expiry: the next fresh slot list decides whether the old slot is still free.
   const recheckSlotRef = useRef(false);
   const setGuestDraft = useCallback((draft: GuestDraft) => {
     guestDraftRef.current = draft;
   }, []);
+  const getResumePendingToken = useCallback(() => holdRef.current?.token ?? null, []);
+  const releaseHold = () => {
+    if (holdRef.current) releasePendingHold(holdRef.current.code, holdRef.current.token);
+    holdRef.current = null;
+  };
+
+  useEffect(() => {
+    if (restored?.released) clearPendingPayment();
+  }, [restored]);
+
+  // Closing / reloading the tab on Step 4 frees the seats now instead of after the 10-minute TTL (best effort).
+  useEffect(() => {
+    if (!pendingDeposit) return;
+    const onHide = (e: PageTransitionEvent) => {
+      const hold = holdRef.current;
+      if (e.persisted || !hold || authorizingRef.current) return;
+      releasePendingHold(hold.code, hold.token, true);
+      const stored = loadPendingPayment() as StoredPending | null;
+      if (stored) savePendingPayment({ ...stored, released: true } as StoredPending);
+    };
+    window.addEventListener('pagehide', onHide);
+    return () => window.removeEventListener('pagehide', onHide);
+  }, [pendingDeposit]);
   const activeTitleId = useId();
 
   const goStep = (next: 1 | 2 | 3) => {
@@ -69,6 +108,8 @@ export function BookingWizard() {
   // Reset wizard to Step 1 whenever GNB brand logo is clicked.
   useEffect(() => {
     if (!resetToken) return;
+    releaseHold();
+    restoreRef.current = null;
     setStep(1);
     clearPendingPayment();
     setPendingDeposit(null);
@@ -96,18 +137,23 @@ export function BookingWizard() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  // After a restored Step 4, rebuild the wizard context so Back / expiry land on a valid step.
+  // After a restored Step 4 (or a released one), rebuild the wizard context so Back / expiry land on a valid step.
   useEffect(() => {
-    if (!pendingDeposit || selectedBranch || !branchesQuery.data) return;
-    const branch = branchesQuery.data.find((b) => b.slug === pendingDeposit.branchSlug);
+    const from = restoreRef.current;
+    if (!from || selectedBranch || !branchesQuery.data) return;
+    const branch = branchesQuery.data.find((b) => b.slug === from.branchSlug);
     if (!branch) return;
+    restoreRef.current = null;
+    deeplinkApplied.current = true;
     setSelectedBranch(branch);
-    setDate(pendingDeposit.summary.reservedDate);
-    setSlotTime(pendingDeposit.summary.slotTime);
-    setPax(pendingDeposit.summary.pax);
+    setDate(from.summary.reservedDate);
+    setSlotTime(from.summary.slotTime);
+    setPax(from.summary.pax);
     setStep(3);
-  }, [pendingDeposit, selectedBranch, branchesQuery.data]);
+    window.history.replaceState({ wbjStep: 3 }, '');
+  }, [selectedBranch, branchesQuery.data]);
 
+  // Back to Step 3 keeps the hold (holdRef): resubmitting continues it with the same timer.
   const leaveDeposit = () => {
     clearPendingPayment();
     setPendingDeposit(null);
@@ -120,6 +166,7 @@ export function BookingWizard() {
 
   // Payment window ran out: back to Step 2 with fresh slots; the old slot stays selected only if still free.
   const expireDeposit = () => {
+    holdRef.current = null;
     clearPendingPayment();
     setPendingDeposit(null);
     setIdempotencyEpoch((n) => n + 1);
@@ -217,9 +264,17 @@ export function BookingWizard() {
         <Step4DepositPayPal
           pending={pendingDeposit}
           onBack={() => setShowLeaveDeposit(true)}
+          onAuthorizeStart={() => {
+            authorizingRef.current = true;
+          }}
+          onAuthorizeError={() => {
+            authorizingRef.current = false;
+            return false;
+          }}
           onAuthorized={(summary) => {
+            holdRef.current = null;
             clearPendingPayment();
-            setPendingDeposit(null);
+            // Keep pendingDeposit set: clearing it here showed Step 3 for a frame before the route changed.
             saveConfirmedSummary({ ...summary, depositAmountUsd: pendingDeposit.depositAmountUsd });
             navigate(`/confirmed/${summary.reservationCode}`);
           }}
@@ -239,6 +294,7 @@ export function BookingWizard() {
             idempotencyEpoch={idempotencyEpoch}
             initialDraft={guestDraftRef.current}
             onDraftChange={setGuestDraft}
+            getResumePendingToken={getResumePendingToken}
             onBack={() => goStep(2)}
             onSlotConflict={(msg) => {
               setStep2Banner(msg);
@@ -249,11 +305,15 @@ export function BookingWizard() {
             }}
             onActiveReservationExists={() => setShowActiveModal(true)}
             onPendingDeposit={(pending) => {
-              savePendingPayment(pending);
+              holdRef.current = pending.pendingToken ? { code: pending.reservationCode, token: pending.pendingToken } : null;
+              authorizingRef.current = false;
+              savePendingPayment({ ...pending, guestDraft: guestDraftRef.current } as StoredPending);
               setPendingDeposit(pending);
               window.history.pushState({ wbjStep: 4 }, '');
             }}
             onConfirmed={(summary) => {
+              // A 1-8 booking replaced any earlier hold server-side.
+              holdRef.current = null;
               saveConfirmedSummary(summary);
               navigate(`/confirmed/${summary.reservationCode}`);
             }}

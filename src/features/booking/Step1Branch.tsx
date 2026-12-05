@@ -70,12 +70,14 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
   return (
     <section className="mx-auto max-w-3xl space-y-5">
       <div className="space-y-1">
-        <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900">
           {t('booking:step1Title')}
         </h1>
-        <p className="text-xs leading-relaxed text-stone-500 sm:text-sm">
-          {t('booking:policyFooterNotice')}
-        </p>
+        <p className="text-base text-stone-800">{t('booking:policyFooterNotice')}</p>
+        <details className="text-[15px] text-stone-700">
+          <summary className="cursor-pointer font-medium text-[#8B2635]">{t('booking:policyDeadlinesTitle')}</summary>
+          <p className="mt-1 leading-relaxed">{t('booking:policyDeadlines')}</p>
+        </details>
       </div>
 
       {deeplinkNotice && (
@@ -108,25 +110,25 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                 <div className="min-w-0 flex-1 space-y-2">
                   {/* Title + badges */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-stone-900 sm:text-lg" translate="no">
+                    <h2 className="text-lg font-bold text-stone-900 sm:text-xl" translate="no">
                       {name}
                     </h2>
                     {branch.isNew && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-semibold text-amber-900">
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                         {t('booking:newlyOpened')}
                       </span>
                     )}
                   </div>
 
                   {/* Promo highlight */}
-                  {promo && <p className="text-xs font-semibold text-[#C2410C] sm:text-sm">{promo}</p>}
+                  {promo && <p className="text-base font-semibold text-[#B03A0A]">{promo}</p>}
 
                   {/* Key metadata row: max guests + today's operating hours toggle */}
-                  <div className="space-y-1.5 text-xs text-stone-600">
+                  <div className="space-y-1.5 text-[15px] text-stone-800 sm:text-base">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                      <span className="inline-flex items-center gap-1 font-medium text-stone-700">
-                        <Users className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 font-medium text-stone-800">
+                        <Users className="h-4 w-4 text-stone-600" aria-hidden="true" />
                         {t('booking:upToGuests', { maxPax: branch.maxPax })}
                       </span>
                       {todayHours && (
@@ -137,9 +139,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                           onClick={() =>
                             setExpandedHoursId((prev) => (prev === branch.id ? null : branch.id))
                           }
-                          className="inline-flex flex-wrap items-center gap-1 text-left text-stone-700 hover:text-stone-950"
+                          className="inline-flex items-start gap-1.5 text-left text-stone-800 hover:text-stone-950"
                         >
-                          <Clock className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-stone-600" aria-hidden="true" />
                           <span className="font-medium">
                             {t('common:todayWithDay', { day: days[todayDow] })} ·{' '}
                             {todayHours.isClosed ? (
@@ -154,9 +156,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                             )}
                           </span>
                           {hoursOpen ? (
-                            <ChevronUp className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                            <ChevronUp className="mt-0.5 h-4 w-4 shrink-0 text-stone-600" aria-hidden="true" />
                           ) : (
-                            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                            <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-stone-600" aria-hidden="true" />
                           )}
                         </button>
                       )}
@@ -165,7 +167,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                     {hoursOpen && (
                       <ul
                         data-testid={`weekly-hours-${branch.slug}`}
-                        className="space-y-1 rounded-lg bg-stone-50 px-3 py-2 text-xs"
+                        className="space-y-1 rounded-lg bg-stone-50 px-3 py-2 text-[15px]"
                       >
                         {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
                           const h = branch.operatingHours.find((item) => item.dayOfWeek === dow);
@@ -175,7 +177,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                             <li
                               key={dow}
                               className={`flex items-baseline gap-3 ${
-                                isToday ? 'font-bold text-[#8B2635]' : 'text-stone-600'
+                                isToday ? 'font-bold text-[#8B2635]' : 'text-stone-700'
                               }`}
                             >
                               <span className="w-8 shrink-0">{days[dow]}</span>
@@ -199,9 +201,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                   </div>
 
                   {/* Address + collapsible embedded map */}
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-stone-500">
-                    <span className="inline-flex items-start gap-1">
-                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-stone-700 sm:text-base">
+                    <span className="inline-flex items-start gap-1.5">
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-stone-600" aria-hidden="true" />
                       {branch.address}
                     </span>
                     {mapEmbedUrl && (
@@ -212,7 +214,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                         onClick={() =>
                           setExpandedMapId((prev) => (prev === branch.id ? null : branch.id))
                         }
-                        className="inline-flex items-center gap-0.5 font-medium text-[#8B2635] hover:underline"
+                        className="inline-flex min-h-8 items-center gap-0.5 font-semibold text-[#8B2635] underline-offset-2 hover:underline"
                       >
                         {expandedMapId === branch.id
                           ? t('booking:hideLocation')
@@ -227,7 +229,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                   </div>
 
                   {desc && (
-                    <p className="whitespace-pre-line border-t border-stone-100 pt-2 text-xs leading-relaxed text-stone-600">
+                    <p className="whitespace-pre-line border-t border-stone-100 pt-2 text-[15px] leading-relaxed text-stone-700 sm:text-base">
                       {desc}
                     </p>
                   )}
@@ -237,10 +239,10 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                   <button
                     type="button"
                     onClick={() => onSelect(branch)}
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-xl bg-[#8B2635] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#711E2A] sm:w-auto"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-1 rounded-xl bg-[#8B2635] px-6 py-3 text-base font-semibold text-white transition hover:bg-[#711E2A] sm:w-auto"
                   >
                     {t('booking:selectBranch')}
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -267,7 +269,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
       {/* Walk-in only branches separated clearly below */}
       {walkInBranches.length > 0 && (
         <div className="space-y-2.5 pt-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400">
+          <h3 className="text-base font-semibold text-stone-700">
             {t('booking:walkInOnly')}
           </h3>
           {walkInBranches.map((branch) => {
@@ -282,20 +284,20 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-bold text-stone-700" translate="no">
+                    <h2 className="text-lg font-bold text-stone-800" translate="no">
                       {name}
                     </h2>
-                    <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
+                    <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-sm font-semibold text-stone-700">
                       {t('booking:walkInOnly')}
                     </span>
                   </div>
-                  <p className="text-xs text-stone-500">{branch.address}</p>
-                  <p className="text-xs text-stone-500">{t('booking:walkInNotice')}</p>
+                  <p className="text-[15px] text-stone-700">{branch.address}</p>
+                  <p className="text-[15px] text-stone-700">{t('booking:walkInNotice')}</p>
                 </div>
                 <button
                   type="button"
                   disabled
-                  className="min-h-10 shrink-0 cursor-not-allowed rounded-xl bg-stone-200 px-4 py-2 text-xs font-semibold text-stone-500"
+                  className="min-h-12 shrink-0 cursor-not-allowed rounded-xl bg-stone-200 px-4 py-2 text-base font-semibold text-stone-600"
                 >
                   {t('booking:notAvailable')}
                 </button>
@@ -305,7 +307,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
         </div>
       )}
 
-      <div className="rounded-xl border border-[#E7E2DA] bg-white p-4 text-xs leading-relaxed text-stone-600">
+      <div className="rounded-xl border border-[#E7E2DA] bg-white p-4 text-base leading-relaxed text-stone-800">
         <Trans
           i18nKey="booking:groupContactNotice"
           components={{

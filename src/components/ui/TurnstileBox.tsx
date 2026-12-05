@@ -24,7 +24,7 @@ export function TurnstileBox({ onToken, resetSignal = 0 }: TurnstileBoxProps) {
   }
 
   return (
-    <div className="my-2">
+    <div className="my-2 flex justify-center">
       <Turnstile
         ref={ref}
         siteKey={TURNSTILE_SITE_KEY}

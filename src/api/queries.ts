@@ -6,6 +6,7 @@ import {
   setStoredBookingSession,
   toApiError,
 } from './client';
+import { API_ROOT_URL } from '../config/env';
 import type { paths } from './schema';
 
 export type PublicBranch =
@@ -194,6 +195,20 @@ export async function authorizePayPalDeposit(
       body: { orderId },
     }),
   );
+}
+
+/**
+ * Frees a PENDING_PAYMENT hold early (Step 4 left). Best effort: every error is ignored, including an
+ * API without this route yet. `keepalive` lets the request outlive the page on pagehide.
+ */
+export function releasePendingHold(reservationCode: string, pendingToken: string, keepalive = false): void {
+  // Plain fetch, called synchronously: openapi-fetch starts the request a tick later, too late inside pagehide.
+  fetch(`${API_ROOT_URL}/api/v1/public/reservations/${encodeURIComponent(reservationCode)}/release`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ pendingToken }),
+    keepalive,
+  }).catch(() => undefined);
 }
 
 export function useBranches() {

@@ -84,27 +84,45 @@ describe('AdditionalDepositModal', () => {
     return handlers;
   };
 
-  it('shows the safety banner, reason, current and new amounts, and authorizes the new order', async () => {
+  it('shows current -> new amounts with the release sentence, policy collapsed, and authorizes the new order', async () => {
     const spy = vi.spyOn(queries, 'authorizeAdditionalDeposit').mockResolvedValue({} as never);
     const h = renderModal();
-    expect(screen.getByRole('dialog', { name: 'Group Deposit Hold' })).toBeInTheDocument();
-    expect(screen.getByTestId('reauth-safety-banner')).toHaveTextContent('stays exactly as it is');
-    expect(screen.getByTestId('reauth-summary')).toHaveTextContent('larger party');
-    expect(screen.getByTestId('reauth-current')).toHaveTextContent('$100 USD');
-    expect(screen.getByTestId('reauth-new')).toHaveTextContent('$200 USD');
-    expect(screen.getByTestId('deposit-amount')).toHaveTextContent('$200.00 USD');
+    expect(screen.getByRole('dialog', { name: 'Update Deposit Hold' })).toBeInTheDocument();
+    expect(screen.getByTestId('reauth-current')).toHaveTextContent('$100');
+    expect(screen.getByTestId('reauth-new')).toHaveTextContent('$200');
+    expect(screen.getByTestId('reauth-summary')).toHaveTextContent(
+      'Once the new $200 hold is approved, your current $100 hold is released right away — it is never charged.',
+    );
+    expect(screen.getByText('I agree to the cancellation policy and a $200 temporary hold on my card.')).toBeInTheDocument();
+    // No duplicate code/amount block; the long notice and penalty table sit in a closed disclosure.
+    expect(screen.queryByTestId('deposit-amount')).not.toBeInTheDocument();
+    expect(screen.getByTestId('policy-disclosure')).not.toHaveAttribute('open');
+    expect(screen.getByTestId('policy-disclosure')).toContainElement(screen.getByTestId('penalty-table'));
 
     const pay = screen.getByTestId('sandbox-paypal-authorize-btn');
-    expect(pay).toBeDisabled();
+    expect(pay).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(screen.getByTestId('deposit-consent'));
     fireEvent.click(pay);
     await waitFor(() => expect(h.onAuthorized).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith('tok-1', 'ORDER-RE1', expect.stringMatching(/^[0-9a-f-]{36}$/));
   });
 
-  it('names the date-expiry reason', () => {
+  it('shows the one-line penalty-window warning when the new visit date is within 2 days', () => {
+    renderModal({
+      pending: {
+        token: 'tok-1',
+        reauth: reauth({ pendingChanges: { reservedDate: addDaysYmd(getTodayKst(), 1), slotTime: '19:00', pax: 22, notes: null } }),
+        clockOffsetMs: 0,
+      },
+    });
+    expect(screen.getByTestId('penalty-window-warning')).toHaveTextContent(
+      "Your visit is within 2 days: cancelling now is charged 50–100%, and the date can't be changed online.",
+    );
+  });
+
+  it('uses the same short release sentence for a date-expiry re-authorization', () => {
     renderModal({ pending: { token: 'tok-1', reauth: reauth({ reauthorizationReason: 'DATE_EXPIRY' }), clockOffsetMs: 0 } });
-    expect(screen.getByTestId('reauth-summary')).toHaveTextContent('past the validity');
+    expect(screen.getByTestId('reauth-summary')).toHaveTextContent('released right away');
   });
 
   it('lets the caller handle errors; PAYMENT_TTL_EXPIRED shows the expired state, then onExpired', async () => {
