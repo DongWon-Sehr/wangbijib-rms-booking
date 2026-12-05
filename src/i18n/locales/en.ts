@@ -202,6 +202,7 @@ export const en = {
     depositCaptured: 'Charged',
     depositReleaseNotice: 'After a normal visit the restaurant releases the hold, or it is released automatically ($0 charge) if no no-show is recorded within 3 days after the visit date. Restoring your card limit can take 3–7 business days.',
     depositVoidedNotice: 'The hold has been released. Restoring your card limit can take 3–7 business days depending on your card issuer.',
+    depositPartialReleaseNotice: '${{charged}} USD was charged as the cancellation penalty and the remaining ${{released}} USD of the hold has been released. Restoring that part of your card limit can take 3–7 business days depending on your card issuer.',
     depositRetainedNotice: 'Your original deposit hold (${{amount}} USD) stays unchanged after reducing the party size and is fully released after a normal visit (no charge).',
     paxDecreaseConfirmTitle: 'Reduce the party size?',
     paxDecreaseConfirmSave: 'Save changes',

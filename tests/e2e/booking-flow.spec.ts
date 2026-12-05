@@ -1145,6 +1145,9 @@ test('cancel deposit D-2: red alert, branch-move mailto, required acknowledgemen
   await expect(summary).toContainText('Charged (50% penalty)');
   await expect(summary.getByTestId('cancel-charged')).toHaveText('$100 USD');
   await expect(summary.getByTestId('cancel-released')).toHaveText('$100 USD');
+  await expect(summary.getByTestId('cancel-release-notice')).toHaveText(
+    /^\$100 USD was charged as the cancellation penalty and the remaining \$100 USD of the hold has been released\./,
+  );
   await expect(page.getByTestId('cancel-retrying')).toHaveCount(0);
   await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
   await expect(page.getByTestId('deposit-status')).toHaveText('Charged');
@@ -1176,7 +1179,7 @@ test('cancel deposit D-3+: free release notice without acknowledgement', async (
   const summary = page.getByTestId('cancel-deposit-summary');
   await expect(summary.getByTestId('cancel-charged')).toHaveText('$0 USD');
   await expect(summary.getByTestId('cancel-released')).toHaveText('$200 USD');
-  await expect(summary).toContainText('hold has been released');
+  await expect(summary.getByTestId('cancel-release-notice')).toHaveText(/^The hold has been released\./);
 });
 
 test('cancel deposit: depositProcessing RETRYING shows the automatic-retry notice', async ({ page }) => {
