@@ -226,7 +226,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
             status: 'PENDING_PAYMENT',
             depositStatus: 'PENDING',
             depositAmountUsd: body9.pax >= 20 ? 200 : 100,
-            paymentExpiresAt: new Date(serverNow + 15 * 60_000).toISOString(),
+            paymentExpiresAt: new Date(serverNow + 10 * 60_000).toISOString(),
             paypal: { orderId: `ORDER-${state.code}` },
           },
         },
@@ -342,7 +342,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
               reservationCode: state.code,
               currentAuthorizedTotalUsd: current,
               newDepositAmountUsd: reauthAmount,
-              paymentExpiresAt: new Date(serverNow + 15 * 60_000).toISOString(),
+              paymentExpiresAt: new Date(serverNow + 10 * 60_000).toISOString(),
               pendingChanges,
               paypal: { orderId: `ORDER-RE${rec.reauthOrders.length + 1}`, currency: 'USD', amount: `${reauthAmount}.00` },
             },
@@ -857,9 +857,9 @@ test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold ->
   await page.getByTestId('group-deposit-consent').check();
   await submit.click();
 
-  // Step 4: expiry is server time + 15 min with the server 10 min ahead; with the Date-header
-  // correction the timer shows ~15:00 (device clock alone would show ~25:00).
-  await expect(page.getByTestId('deposit-timer')).toHaveText(/^1[45]:\d\d$/);
+  // Step 4: expiry is server time + 10 min with the server 10 min ahead; with the Date-header
+  // correction the timer shows ~10:00 (device clock alone would show ~20:00).
+  await expect(page.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:\d\d)$/);
   await expect(page.getByTestId('penalty-table')).toContainText('2 days before');
   await expect(page.getByTestId('penalty-window-warning')).toHaveCount(0);
   const pay = page.getByTestId('sandbox-paypal-authorize-btn');
@@ -914,6 +914,33 @@ test('9+ group: browser Back on Step 4 confirms, and resubmitting uses a new Ide
   await expect(page.getByTestId('deposit-timer')).toBeVisible();
   expect(rec.reservationKeys).toHaveLength(2);
   expect(rec.reservationKeys[1]).not.toBe(rec.reservationKeys[0]);
+});
+
+test('9+ group: Step 4 countdown; at 00:00 the PayPal step is replaced by start again (details kept)', async ({ page }) => {
+  await page.clock.install({ time: new Date() });
+  await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+
+  const timer = page.getByTestId('deposit-timer');
+  await expect(timer).toHaveText(/^(10:00|09:\d\d)$/);
+  await expect(page.getByText('Time left')).toBeVisible();
+  await page.clock.fastForward('05:00');
+  await expect(timer).toHaveText(/^0[45]:\d\d$/);
+  await expect(page.getByTestId('deposit-timer-announcement')).toHaveText('5 minutes left to complete the deposit hold.');
+
+  await page.clock.fastForward('05:05');
+  await expect(timer).toHaveText('00:00');
+  await expect(page.getByTestId('deposit-expired')).toContainText('Nothing was charged');
+  await expect(page.getByTestId('sandbox-paypal-authorize-btn')).toHaveCount(0);
+  await expect(page.getByTestId('deposit-consent')).toHaveCount(0);
+
+  await page.getByTestId('deposit-restart-btn').click();
+  await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
 });
 
 test('9+ group: D-1 visit shows the penalty-window warning on Step 4', async ({ page }) => {
@@ -1013,8 +1040,8 @@ test('9+ modify: pax increase -> AdditionalDepositModal -> stub PayPal re-author
   await expect(modal.getByTestId('reauth-safety-banner')).toBeVisible();
   await expect(modal.getByTestId('reauth-current')).toHaveText('$100 USD');
   await expect(modal.getByTestId('reauth-new')).toHaveText('$200 USD');
-  // Clock offset from the PATCH Date header: server 10 min ahead still shows ~15:00.
-  await expect(modal.getByTestId('deposit-timer')).toHaveText(/^1[45]:\d\d$/);
+  // Clock offset from the PATCH Date header: server 10 min ahead still shows ~10:00.
+  await expect(modal.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:\d\d)$/);
   await page.screenshot({ path: `test-results/reauth-modal-${test.info().project.name}.png` });
 
   const pay = modal.getByTestId('sandbox-paypal-authorize-btn');
@@ -1065,7 +1092,7 @@ test('9+ modify: date past the hold validity shows the pre-notice and a DATE_EXP
 });
 
 for (const [code, expected, formOpen] of [
-  ['PAYMENT_TTL_EXPIRED', 'window expired', true],
+  ['PAYMENT_TTL_EXPIRED', 'window ran out', true],
   ['SLOT_FULL', 'no longer available', true],
   ['PAYMENT_AUTHORIZATION_FAILED', 'declined', true],
   ['VERSION_CONFLICT', 'updated elsewhere', true],
@@ -1078,6 +1105,8 @@ for (const [code, expected, formOpen] of [
     const modal = page.getByTestId('additional-deposit-modal');
     await modal.getByTestId('deposit-consent').check();
     await modal.getByTestId('sandbox-paypal-authorize-btn').click();
+    // Time ran out: the modal shows the expired message first, then "Start again" closes it.
+    if (code === 'PAYMENT_TTL_EXPIRED') await modal.getByTestId('deposit-restart-btn').click();
     await expect(modal).toHaveCount(0);
     await expect(page.getByTestId('action-banner')).toContainText(expected);
     await expect(page.getByTestId('manage-pax')).toHaveText('12');

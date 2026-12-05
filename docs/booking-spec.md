@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.31  
-**최근작성일:** 2026.12.05 22:34:00  
+**버전:** Draft 0.32  
+**최근작성일:** 2026.12.05 22:36:31  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -182,10 +182,11 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
    - `wbj_pending_payment` 키로 `reservationCode`, `paymentExpiresAt`, `orderId`, `depositAmountUsd`, `clockOffsetMs`, 예약 요약 정보를 `sessionStorage`에 저장한다.
    - 저장 항목에 `branchSlug`도 포함한다(구체화). 새로고침으로 복구하면 지점 목록에서 `branchSlug`로 지점을 찾아 위저드 상태(지점·날짜·시간·인원, Step 3)를 다시 구성해, 뒤로가기·만료 시 올바른 단계로 이동하게 한다. 새로고침 없이 Step 4에서 뒤로 가면 Step 3 입력값을 그대로 유지한다(새로고침 복구 후에는 Step 3 입력값을 다시 입력).
    - 카드 3DS 인증 리다이렉트, 인앱 브라우저 전환, 페이지 새로고침 후 돌아와도 유효한 TTL이 남아 있으면 Step 4를 자동 복구한다. 확정(`CONFIRMED`), 만료(`00:00`), 또는 사용자의 새 예약 전환 시 `sessionStorage`를 즉시 정리한다.
-3. **서버 `Date` 헤더 기반 15분 카운트다운 타이머 오차 보정:**
+3. **서버 `Date` 헤더 기반 10분 카운트다운 타이머 오차 보정:**
    - 해외 여행객 단말기의 로컬 시계 오차(Clock Skew)로 남은 시간이 잘못 계산되는 문제를 막기 위해, `POST /public/reservations` 응답의 HTTP `Date` 헤더와 `Date.now()`의 차분(`clockOffsetMs`)을 저장해 `remainingMs = Date.parse(paymentExpiresAt) - (Date.now() + clockOffsetMs)`로 보정 표시한다.
    - **API 전제(구체화):** 예약 페이지와 API가 다른 출처(origin)이므로 브라우저는 `Date` 헤더를 기본적으로 읽을 수 없다. API는 CORS 응답에 `Access-Control-Expose-Headers: Date`를 포함해야 하며, 헤더를 읽지 못하면 `clockOffsetMs = 0`(단말기 시계 기준)으로 표시한다.
-   - `00:00` 도달 시 카드 폼을 잠그고 "결제 대기 시간(15분)이 만료되어 임시 확보된 좌석이 해제되었습니다." 안내와 함께 Step 2 재예약 버튼을 제공한다.
+   - 결제 대기 시간은 10분(API 상수)이며, 화면은 생성 응답의 `paymentExpiresAt` 기준 남은 시간을 헤더 우측에 "남은 시간 `mm:ss`"로 표시한다(1분 이하 빨간색).
+   - `00:00` 도달(또는 승인 요청이 `409 PAYMENT_TTL_EXPIRED`) 시 위약금 동의 체크와 PayPal/스텁 버튼을 숨기고 `role="alert"` 안내(제목 "결제 시간이 지났습니다", 본문: 예약 미완료·좌석 해제·청구 없음·입력 정보 유지)와 **다시 시작하기** 버튼을 표시한다. 버튼은 입력 정보를 유지한 채 Step 3으로 돌아가며(새 `Idempotency-Key`), 다시 제출하면 새 예약·주문이 생성된다. 자동 화면 전환은 하지 않는다.
 4. **뒤로가기(Step 4 → Step 3) 재제출 처리:**
    - Step 4에서 뒤로가기 시 "결제를 중단하고 이전 단계로 돌아가시겠습니까? 정보를 수정해 다시 제출하면 새 보증금 결제가 생성되고 이전 결제 대기는 자동 취소됩니다." 확인 모달을 노출한다.
    - Step 3로 복귀해 정보를 수정·재제출할 때는 **기존 `Idempotency-Key`를 새 UUID로 교체** 하고 이전 `wbj_pending_payment` 세션을 폐기해 `409 IDEMPOTENCY_MISMATCH`를 방지한다.
@@ -219,7 +220,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **카드사 한도 반영 및 해제(`Void` · `D+3` 자동 릴리즈) 고지:** "가승인은 실제 청구가 아니나 카드사 정책에 따라 이용 한도에 일시 반영될 수 있습니다. 정상 방문한 경우 매장에서 수동으로 즉시 해제(`Void`)하거나, **방문 예정일 후 3일 이내 노쇼 처리가 없으면 시스템이 정상 방문으로 판단해 자동으로 전액 해제(`Auto-Void`, 청구 `$0`)** 합니다. 정상 방문 또는 `D-3` 이전 취소로 해제 시 당사·PayPal 수수료는 `$0`이며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 **영업일 기준 3~7일(최대 7일)** 이 소요될 수 있습니다."
 - **29일 유효기간 안내:** "PayPal 카드 가승인은 최대 29일간 유지되며, 신규 예약은 방문일 기준 최대 21일 이내만 접수하므로 별도 재승인이 필요 없습니다."
 - **주요 API 에러 처리:**
-  - `409 PAYMENT_TTL_EXPIRED`: 지연 승인 시 서버가 자동 `Void` 처리했음을 안내하는 만료 모달 → Step 2 재예약 유도.
+  - `409 PAYMENT_TTL_EXPIRED`: 만료 후 승인 요청이면 서버가 PayPal authorize를 호출하지 않아 카드 홀드가 생기지 않는다. Step 4는 `00:00` 도달과 같은 만료 안내(청구 없음) + **다시 시작하기** (Step 3, 입력 유지)를 표시한다.
   - `409 IDEMPOTENCY_IN_PROGRESS`: 이중 콜백 등으로 같은 키의 승인 요청이 처리 중인 경우 잠시 대기 후 같은 `Idempotency-Key`로 재시도.
   - `422 PAYMENT_AUTHORIZATION_FAILED`: 카드 승인 거절 안내 + 다른 해외 발급 Visa/Master 카드로 재시도(남은 TTL 내).
   - `502 PAYMENT_PROVIDER_ERROR`: 결제 대행사 일시 오류 안내 + 남은 TTL 내 재시도 버튼 제공.
@@ -286,22 +287,22 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - 날짜 선택기 비활성 영역에 안내 배너("방문 2일 전(`D-2 KST`) 이후 위약금 구간에서는 날짜 변경이 온라인으로 불가합니다. 날짜 조정이 필요하시면 `wangbijib@gmail.com`으로 문의해 주세요.")를 노출하며, 서버가 `409 MODIFY_RESTRICTED_PENALTY_WINDOW`를 반환할 때도 동일한 안내와 문의 링크를 표시한다.
 - **일시 변경 시 대상 슬롯 제약:**
   - 새로 선택하는 대상 슬롯은 **신규 예약 마감(방문 6시간 전, `bookingCutoffHours = 6`)** 및 **최대 21일 이내(`maxAdvanceDays = 21`)** 조건을 충족해야 한다.
-  - **보증금 예약 날짜 연기 시 필요할 때만 카드 재승인 (`D-3 23:59 KST`까지 가능):** 새 방문일 + 3일이 기존 활성 가승인 만료일(`depositExpiresAt`) 이내이면 결제 없이 바로 변경한다. 넘으면 저장 전 "선택한 날짜는 기존 보증금 승인 유효기간을 넘어 새 카드 승인이 필요합니다. 승인 후 기존 홀드는 해제됩니다." 안내를 미리 보여 주고, 서버가 `requiresAdditionalDeposit: true` + `reauthorizationReason: "DATE_EXPIRY"`(인원 증가 동반 시 `"BOTH"`)를 반환하면 아래 인원 증가와 **같은 인라인 재가승인 흐름(`AdditionalDepositModal` → `authorize-additional`)** 으로 `MAX(새 인원 기준 보증금, 현재 활성 가승인액)`을 승인받는다(재승인으로 가승인액이 줄어들지 않음). 승인 취소·이탈·15분 만료 시 기존 예약과 기존 보증금은 그대로 유지된다. 새 승인은 29일 유효기간을 새로 시작한다.
+  - **보증금 예약 날짜 연기 시 필요할 때만 카드 재승인 (`D-3 23:59 KST`까지 가능):** 새 방문일 + 3일이 기존 활성 가승인 만료일(`depositExpiresAt`) 이내이면 결제 없이 바로 변경한다. 넘으면 저장 전 "선택한 날짜는 기존 보증금 승인 유효기간을 넘어 새 카드 승인이 필요합니다. 승인 후 기존 홀드는 해제됩니다." 안내를 미리 보여 주고, 서버가 `requiresAdditionalDeposit: true` + `reauthorizationReason: "DATE_EXPIRY"`(인원 증가 동반 시 `"BOTH"`)를 반환하면 아래 인원 증가와 **같은 인라인 재가승인 흐름(`AdditionalDepositModal` → `authorize-additional`)** 으로 `MAX(새 인원 기준 보증금, 현재 활성 가승인액)`을 승인받는다(재승인으로 가승인액이 줄어들지 않음). 승인 취소·이탈·10분 만료 시 기존 예약과 기존 보증금은 그대로 유지된다. 새 승인은 29일 유효기간을 새로 시작한다.
 - **인원 증감에 따른 보증금 분기 (증원 재가승인(교체) · 축소 시 기존 보증금 유지):**
   1. **인원 증가로 보증금 구간 상승 (8인 이하→9인+ 및 9인+→상위 구간, 예: 6인 `$0`→12인 `$100` / 15인 `$100`→25인 `$200`) — 셀프 증원 재가승인(교체):**
      - 취소 후 재예약할 필요 없이, 변경 마감(30분 전)까지 지점 `maxPax`·`79인` 이하 범위에서 `/r/:token` 화면 내 셀프 증원을 지원한다.
      - 변경 폼에서 인원을 상위 보증금 구간으로 올리면 **새 전체 보증금(`newDepositAmountUsd`, 차액이 아님)** 을 즉시 사전 안내하고, "새 금액으로 카드 가승인을 새로 받은 뒤 기존 홀드는 해제됩니다(해제 반영까지 카드사에 따라 영업일 3~7일, 그동안 두 건의 홀드가 보일 수 있음)"를 함께 고지한다.
      - **인라인 재가승인 UX 흐름:**
-       1. 사용자가 변경 저장(`PATCH /public/manage/:token`)을 요청하면 서버가 `requiresAdditionalDeposit: true`, `reauthorizationReason`(`"PAX_INCREASE"` \| `"DATE_EXPIRY"` \| `"BOTH"`), `currentAuthorizedTotalUsd`(현재 활성 가승인액), `newDepositAmountUsd`(= `MAX(새 인원 기준 보증금, currentAuthorizedTotalUsd)`, 감액 없음), `paypal.orderId`(새 전체 금액 주문), `paymentExpiresAt`(15분 TTL)를 반환한다. 모달 문구는 사유에 맞춰 "인원 증가" / "날짜 변경(보증금 유효기간 초과)" / 둘 다를 표시한다.
+       1. 사용자가 변경 저장(`PATCH /public/manage/:token`)을 요청하면 서버가 `requiresAdditionalDeposit: true`, `reauthorizationReason`(`"PAX_INCREASE"` \| `"DATE_EXPIRY"` \| `"BOTH"`), `currentAuthorizedTotalUsd`(현재 활성 가승인액), `newDepositAmountUsd`(= `MAX(새 인원 기준 보증금, currentAuthorizedTotalUsd)`, 감액 없음), `paypal.orderId`(새 전체 금액 주문), `paymentExpiresAt`(10분 TTL)를 반환한다. 모달 문구는 사유에 맞춰 "인원 증가" / "날짜 변경(보증금 유효기간 초과)" / 둘 다를 표시한다.
        2. 프론트엔드는 **인라인 PayPal 재가승인 모달/스텝(`AdditionalDepositModal`)** 을 표시해 **새 전체 금액(`newDepositAmountUsd`)** 을 승인받는다.
-          - Step 4와 동일한 결제 견고성 아키텍처 적용: `DepositPaymentAdapter` **Lazy Load**, `sessionStorage` 상태 영속화(3DS 리다이렉트·새로고침 복구), 서버 `Date` 헤더 기반 15분 타이머 오차 보정, 4단계 취소·노쇼 위약금 표 및 동의 체크박스(현재 `D-2`~당일인 경우 즉시 위약금 경고 배너 포함), SDK 로드 실패 / `onCancel` / `onError` 복구 UI.
-          - **기존 확정 예약 안전 유지 안내 배너(필수):** *"새 보증금 승인을 취소하거나 창을 닫거나 15분 내에 완료하지 않더라도, 기존 확정 예약(원래 인원 및 원래 보증금 가승인)은 전혀 변경되지 않고 안전하게 유지됩니다."*를 모달 상단에 명확히 고지한다.
+          - Step 4와 동일한 결제 견고성 아키텍처 적용: `DepositPaymentAdapter` **Lazy Load**, `sessionStorage` 상태 영속화(3DS 리다이렉트·새로고침 복구), 서버 `Date` 헤더 기반 10분 타이머 오차 보정, 4단계 취소·노쇼 위약금 표 및 동의 체크박스(현재 `D-2`~당일인 경우 즉시 위약금 경고 배너 포함), SDK 로드 실패 / `onCancel` / `onError` 복구 UI.
+          - **기존 확정 예약 안전 유지 안내 배너(필수):** *"새 보증금 승인을 취소하거나 창을 닫거나 10분 내에 완료하지 않더라도, 기존 확정 예약(원래 인원 및 원래 보증금 가승인)은 전혀 변경되지 않고 안전하게 유지됩니다."*를 모달 상단에 명확히 고지한다.
        3. PayPal 승인 콜백(`onApprove`) 시 **`Idempotency-Key` 헤더** 와 함께 `POST /public/manage/:token/paypal/authorize-additional`을 호출한다. 새로고침·3DS 복구 후 다시 호출했는데 Webhook이 먼저 재가승인을 완료한 경우에도 서버가 확정 결과로 `200 OK`를 반환하므로, 성공으로 처리하고 예약을 재조회해 화면을 갱신한다.
        4. 완료(`200 OK`) 시 서버는 같은 트랜잭션에서 새 가승인을 활성화하고 예약 변경을 반영하며, 기존 가승인은 해제 대기열로 넘긴다. 프론트엔드는 `sessionStorage`의 임시 결제 상태를 정리하고, 갱신된 새 인원·보증금(`totalAuthorizedAmountUsd` = 새 가승인액)·만료일(`depositExpiresAt`, 새 29일 기준)을 `/r/:token` 화면에 즉시 반영하며 이전 홀드 해제 안내(영업일 3~7일)와 변경 확인 메일 발송 토스트를 표시한다.
-       5. 재가승인 15분 TTL 만료(`00:00` 또는 `409 PAYMENT_TTL_EXPIRED`) 시 지연 승인이 자동 `Void`되었음과 함께 **기존 확정 예약이 원래대로 유지됨** 을 안내하고 변경 폼으로 안전하게 복귀한다.
+       5. 재가승인 10분 TTL 만료(`00:00` 또는 `409 PAYMENT_TTL_EXPIRED`) 시 모달 안에 만료 안내와 **다시 시작하기** 버튼을 표시하고, 버튼을 누르면 모달을 닫고 새 홀드는 생기지 않았으며(청구 없음) **기존 확정 예약이 원래대로 유지됨** 을 안내하며 변경 폼으로 복귀한다.
        - 구체화: 변경 폼 인원 입력 범위는 `1..min(branch.maxPax, 79)`이며 라벨에 `(1–{상한})`을 표시한다. 인원이 현재보다 늘고 `calcDeposit(새 인원)`이 현재 활성 가승인액(활성 가승인이 없으면 `0`)보다 크면 폼 안에 새 전체 보증금 사전 안내를, 보증금 예약에서 날짜를 바꿔 `(새 방문일 + 3일) 04:00 KST > depositExpiresAt`이면 날짜 재승인 사전 안내를 표시한다(판정은 서버가 최종).
        - 구체화: `AdditionalDepositModal`은 Step 4 화면 컴포넌트(위약금 표·동의 체크·`D-2` 경고(새 방문일 기준)·타이머·PayPal/스텁 버튼·SDK 재시도)를 그대로 재사용하고, 상단에 안전 유지 배너·사유(`reauthorizationReason`)·변경 예정 일시/인원·`currentAuthorizedTotalUsd`(승인 후 해제)·`newDepositAmountUsd`(새 전체 가승인액)를 표시한다. 타이머는 `PATCH` 응답 `Date` 헤더 시계 보정값을 쓰며, 대기 상태는 `sessionStorage`(`wbj_pending_reauth`, 관리 토큰 일치·TTL 내만 복구)에 저장해 새로고침 시 모달을 다시 연다. `Idempotency-Key`는 모달 1회 표시당 1개로, `IDEMPOTENCY_IN_PROGRESS`·`502 PAYMENT_PROVIDER_ERROR` 재시도 시 같은 키를 쓴다.
-       - 구체화(오류): 모달 닫기·15분 만료·`PAYMENT_TTL_EXPIRED`는 "기존 예약·보증금 유지" 안내 후 변경 폼으로 복귀, `SLOT_FULL`(슬롯 재조회)·`PAYMENT_AUTHORIZATION_FAILED`(주문 실패 — 다시 저장하면 새 주문)도 모달을 닫고 유지 안내를 붙인다. `VERSION_CONFLICT`는 재조회 후 폼을 다시 채우고, `CUTOFF_EXCEEDED`·`INVALID_MANAGE_TOKEN`·`NOT_FOUND`는 폼까지 닫고 재조회한다. `PAYMENT_PROVIDER_ERROR` 등 그 밖의 오류는 모달 안에 표시하고 재시도할 수 있다. `PATCH`의 `409 MODIFY_RESTRICTED_PENALTY_WINDOW`는 날짜 잠금 배너와 같은 문구·`mailto:` 링크를 표시하고 폼 날짜를 원래 값으로 되돌린다.
+       - 구체화(오류): 모달 닫기·10분 만료·`PAYMENT_TTL_EXPIRED`는 "기존 예약·보증금 유지" 안내 후 변경 폼으로 복귀, `SLOT_FULL`(슬롯 재조회)·`PAYMENT_AUTHORIZATION_FAILED`(주문 실패 — 다시 저장하면 새 주문)도 모달을 닫고 유지 안내를 붙인다. `VERSION_CONFLICT`는 재조회 후 폼을 다시 채우고, `CUTOFF_EXCEEDED`·`INVALID_MANAGE_TOKEN`·`NOT_FOUND`는 폼까지 닫고 재조회한다. `PAYMENT_PROVIDER_ERROR` 등 그 밖의 오류는 모달 안에 표시하고 재시도할 수 있다. `PATCH`의 `409 MODIFY_RESTRICTED_PENALTY_WINDOW`는 날짜 잠금 배너와 같은 문구·`mailto:` 링크를 표시하고 폼 날짜를 원래 값으로 되돌린다.
        - 구체화: "두 건의 홀드" 안내(4.1절)는 재가승인 성공 직후, 그리고 `payments[]`에 `VOID_PENDING` 건이 남아 있는 동안 보증금 영역에 표시한다. 이메일 변경은 별도 버튼·요청으로만 보내므로 재가승인 요청과 섞이지 않는다(`400 VALIDATION_ERROR` `details.field = "guestEmail"` 방지).
   2. **인원 축소 (9인+ 구간 내 축소 및 9인+→8인 이하 축소 모두, 예: 25인 `$200`→12인 / 12인 `$100`→6인) — 보증금 변동 없이 원래 가승인 유지:**
      - **보증금 감액 없음, 자동 `Void` 없음.** `D-2` 이후 위약금 구간에서도 변경 마감(30분 전)까지 셀프 인원 축소를 허용한다.
@@ -461,7 +462,7 @@ wangbijib-rms-booking/
 | `409` | `IDEMPOTENCY_MISMATCH` | 동일 `Idempotency-Key`에 서로 다른 요청 본문 전송 시 충돌 안내 + 새 UUID `Idempotency-Key` 생성 후 재시도 유도 |
 | `409` | `IDEMPOTENCY_IN_PROGRESS` | 동일 `Idempotency-Key` 최초 요청 처리 중 — 사용자 안내 없이 잠시 대기 후 **같은 키** 로 자동 재시도 (키 교체 금지) |
 | `409` | `MODIFY_RESTRICTED_PENALTY_WINDOW` | 보증금 예약 위약금 구간(`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`) **날짜 변경(연기)** 셀프 불가 안내(동일 날짜 시간·인원 증감·요청사항은 변경 마감 30분 전까지 수정 가능) + `wangbijib@gmail.com` 문의 링크 |
-| `409` | `PAYMENT_TTL_EXPIRED` | 15분 결제 대기 만료(지연 승인 시 자동 `Void`) 모달 — 신규 9인+ 예약은 Step 2 재예약 유도, 인원 증원 재가승인은 기존 확정 예약(원래 인원·원래 가승인) 무변경 안전 유지 안내 후 변경 폼 복귀 |
+| `409` | `PAYMENT_TTL_EXPIRED` | 10분 결제 대기 만료(서버가 PayPal authorize를 호출하지 않아 청구·홀드 없음) — 신규 9인+ 예약은 Step 4 만료 안내 + 다시 시작하기(Step 3, 입력 유지), 인원 증원 재가승인은 기존 확정 예약(원래 인원·원래 가승인) 무변경 안전 유지 안내 후 변경 폼 복귀 |
 | `409` | `RESERVATION_NOT_MODIFIABLE` | `CONFIRMED`가 아닌 예약(취소·노쇼·만료 등)의 셀프 변경 시도 — 온라인 변경 불가 안내 + `wangbijib@gmail.com` 문의, 예약 재조회 |
 | `409` | `RESERVATION_NOT_CANCELLABLE` | 셀프 취소할 수 없는 상태의 예약 — 온라인 취소 불가 안내 + `wangbijib@gmail.com` 문의, 예약 재조회 |
 | `409` | `ALREADY_CANCELLED` | 이미 취소된 예약 안내 + 예약 재조회(취소 상태 표시) |
@@ -501,14 +502,14 @@ wangbijib-rms-booking/
 - **History 연동 모바일 뒤로가기:** 위저드 Step 1~4 전환 시 브라우저 History 상태(`history.pushState` / 쿼리 또는 라우터 state)를 동기화해 모바일 뒤로가기 제스처 시 앱을 벗어나지 않고 직전 스텝으로 이동한다. Step 4에서는 확인 모달로 의도치 않은 결제 이탈을 방지한다.
 - **접근성(a11y) 및 `ErrorBoundary`:**
   - 모든 폼 입력·슬롯 버튼·모달에 시맨틱 태그, `aria-label`, 포커스 트랩(모달), 44×44px 이상 터치 타깃, WCAG AA 명도 대비를 적용한다.
-  - 에러 배너, 슬롯 상태 갱신, 15분 결제 타이머 경고에는 `aria-live="polite"`/`role="alert"`를 적용해 스크린리더에 전달한다.
-  - 15분 타이머는 `role="timer"`로 표시하고, 매초 낭독을 피하기 위해 남은 시간 5분·1분 시점에만 `aria-live="polite"` 영역으로 경고 문구를 알린다(구체화).
+  - 에러 배너, 슬롯 상태 갱신, 10분 결제 타이머 경고에는 `aria-live="polite"`/`role="alert"`를 적용해 스크린리더에 전달한다.
+  - 10분 타이머는 `role="timer"`로 표시하고, 매초 낭독을 피하기 위해 남은 시간 5분·2분·1분 시점에만 `aria-live="polite"` 영역으로 경고 문구를 알린다. 만료 시점은 만료 안내의 `role="alert"`로 알린다(구체화).
   - 루트 전역 `ErrorBoundary`와 Step 4 결제 전용 `ErrorBoundary`를 분리 배치해 예기치 않은 런타임 예외 발생 시 백지 화면 대신 안전한 복구 UI(새로고침 / 처음으로 / `wangbijib@gmail.com` 안내)를 노출한다.
 - **테스트 전략 (Vitest · MSW · Playwright):**
   - **단위·통합 테스트 (`Vitest` + `React Testing Library` + `MSW`):**
     - KST 날짜/21일(`maxAdvanceDays`) 범위 계산, 신규 6시간/변경 30분/취소 1분 마감 경계, 서버 `Date` 헤더 시계 오프셋 보정, `Lunch (~16:50)` / `Dinner (17:00~)` 2섹션 슬롯 그룹핑 및 `BREAK_TIME` 다국어 배지 표시.
     - Damerau-Levenshtein(거리 ≤ 2) 기반 15개 글로벌·아시아 도메인 이메일 오타 교정 제안, 전체 국가코드 검색(`+886` 포함) 및 E.164 정규화, `policyAgreed`/`policyVersion`(`"2026-12-v1"`) 필수 제출 검증.
-    - MSW 기반 API 모킹으로 Step 1→4 플로우(Step 4 4단계 위약금 표·`D-2`~당일 신규 예약 경고 배너·동의 체크박스 포함), `sessionStorage` 새로고침 복구, `onCancel`/`onError`/SDK 로드 실패 복구, `/r/:token` 인원 증가 재가승인(`requiresAdditionalDeposit: true`·`newDepositAmountUsd` 전체 금액 → `AdditionalDepositModal` Lazy Load·`sessionStorage` 복구·`Idempotency-Key` → `authorize-additional` 완료 및 취소·이탈·15분 만료 시 기존 확정 예약 안전 유지 안내), 인원 축소(9인+ 구간 내 및 8인 이하 축소) 보증금 유지 배너(감액·자동 `Void` 없음), `totalAuthorizedAmountUsd`·`depositExpiresAt` 표시 및 재가승인 후 이전 홀드 해제 안내, 날짜 연기 만료 범위 초과 재가승인(`reauthorizationReason: "DATE_EXPIRY"`·증원 동반 `"BOTH"`, 범위 내 연기는 결제 없이 즉시 반영), `D-2` 이후 날짜 변경만 `MODIFY_RESTRICTED_PENALTY_WINDOW` 잠금(인원 증감 허용), 취소 모달 `cancellationPreview`(원래 `totalAuthorizedAmountUsd` 기준) 빨간 경고 배너 + 필수 확인 체크박스 분기 검증.
+    - MSW 기반 API 모킹으로 Step 1→4 플로우(Step 4 4단계 위약금 표·`D-2`~당일 신규 예약 경고 배너·동의 체크박스 포함), `sessionStorage` 새로고침 복구, `onCancel`/`onError`/SDK 로드 실패 복구, `/r/:token` 인원 증가 재가승인(`requiresAdditionalDeposit: true`·`newDepositAmountUsd` 전체 금액 → `AdditionalDepositModal` Lazy Load·`sessionStorage` 복구·`Idempotency-Key` → `authorize-additional` 완료 및 취소·이탈·10분 만료 시 기존 확정 예약 안전 유지 안내), 인원 축소(9인+ 구간 내 및 8인 이하 축소) 보증금 유지 배너(감액·자동 `Void` 없음), `totalAuthorizedAmountUsd`·`depositExpiresAt` 표시 및 재가승인 후 이전 홀드 해제 안내, 날짜 연기 만료 범위 초과 재가승인(`reauthorizationReason: "DATE_EXPIRY"`·증원 동반 `"BOTH"`, 범위 내 연기는 결제 없이 즉시 반영), `D-2` 이후 날짜 변경만 `MODIFY_RESTRICTED_PENALTY_WINDOW` 잠금(인원 증감 허용), 취소 모달 `cancellationPreview`(원래 `totalAuthorizedAmountUsd` 기준) 빨간 경고 배너 + 필수 확인 체크박스 분기 검증.
   - **E2E 테스트 (`Playwright`):**
     - 모바일 뷰포트(390×844) 중심 핵심 여정: 딥링크(`?store=&lang=`) 진입, 1~8인 즉시 확정, 9인+ PayPal Sandbox 가승인 완료, `/r/:token` 변경·취소·이메일 주소 수정(URL 토큰 교체), `/manage/find` 예약번호 조회·이메일 목록 재발송, Step 3 `409 ACTIVE_RESERVATION_EXISTS` 차단 안내, History 뒤로가기 동작 검증.
 

@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../src/i18n';
 import { clockOffsetFrom } from '../../src/api/queries';
 import {
   clearPendingPayment,
+  countdownAnnouncementKey,
+  formatCountdown,
   loadPendingPayment,
   remainingMs,
   savePendingPayment,
@@ -18,7 +20,7 @@ function pending(overrides: Partial<PendingDepositData> = {}): PendingDepositDat
     reservationCode: 'WBJ-GRP001',
     branchSlug: 'myeongdong-central',
     depositAmountUsd: 200,
-    paymentExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    paymentExpiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
     orderId: 'ORDER-1',
     clockOffsetMs: 0,
     summary: {
@@ -114,5 +116,52 @@ describe('Step4DepositPayPal', () => {
     expect(second).not.toBeNull();
     expect(second).not.toBe(first);
     expect(screen.queryByTestId('paypal-sdk-error')).not.toBeInTheDocument();
+  });
+
+  it('counts down and, at 00:00, swaps the payment controls for a start-again message', () => {
+    vi.useFakeTimers();
+    try {
+      const onExpired = vi.fn();
+      render(
+        <Step4DepositPayPal
+          pending={pending({ paymentExpiresAt: new Date(Date.now() + 61_000).toISOString() })}
+          onAuthorized={vi.fn()}
+          onExpired={onExpired}
+          onBack={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId('deposit-timer')).toHaveTextContent('01:01');
+      expect(screen.getByTestId('deposit-timer-announcement')).toHaveTextContent('2 minutes left');
+      act(() => vi.advanceTimersByTime(2000));
+      expect(screen.getByTestId('deposit-timer-announcement')).toHaveTextContent('1 minute left');
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByTestId('deposit-timer')).toHaveTextContent('00:00');
+      expect(screen.getByTestId('deposit-expired')).toHaveTextContent('Nothing was charged');
+      expect(screen.queryByTestId('sandbox-paypal-authorize-btn')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('deposit-consent')).not.toBeInTheDocument();
+      expect(onExpired).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('deposit-restart-btn'));
+      expect(onExpired).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('countdown helpers', () => {
+  it('formats mm:ss and never goes negative', () => {
+    expect(formatCountdown(600)).toBe('10:00');
+    expect(formatCountdown(65.9)).toBe('01:05');
+    expect(formatCountdown(0)).toBe('00:00');
+    expect(formatCountdown(-3)).toBe('00:00');
+  });
+
+  it('announces only at the 5 / 2 / 1 minute thresholds', () => {
+    expect(countdownAnnouncementKey(301)).toBeNull();
+    expect(countdownAnnouncementKey(300)).toBe('booking:timerFiveMinutes');
+    expect(countdownAnnouncementKey(121)).toBe('booking:timerFiveMinutes');
+    expect(countdownAnnouncementKey(120)).toBe('booking:timerTwoMinutes');
+    expect(countdownAnnouncementKey(60)).toBe('booking:timerOneMinute');
+    expect(countdownAnnouncementKey(0)).toBeNull();
   });
 });
