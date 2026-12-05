@@ -1,23 +1,68 @@
-import { CreditCard, ShieldCheck } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CreditCard, ShieldCheck } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
 import { authorizePayPalDeposit } from '../../api/queries';
+import { Modal } from '../../components/ui/Modal';
+import { calcDaysUntilVisit } from '../../utils/kst';
 import type { ConfirmedSummary } from './Step5Confirmed';
 
 export interface PendingDepositData {
   reservationCode: string;
+  branchSlug: string;
   depositAmountUsd: number;
   paymentExpiresAt: string;
   orderId: string;
+  /** Server clock minus device clock (ms), from the reservation response Date header. */
+  clockOffsetMs: number;
   summary: ConfirmedSummary;
+}
+
+const PENDING_KEY = 'wbj_pending_payment';
+
+/** Persist Step 4 so refresh / 3DS redirect / in-app browser switch can resume (booking-spec.md Step 4 "2."). */
+export function savePendingPayment(pending: PendingDepositData): void {
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+  } catch {
+    // Ignore storage failures (private mode).
+  }
+}
+
+export function clearPendingPayment(): void {
+  try {
+    sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function remainingMs(pending: Pick<PendingDepositData, 'paymentExpiresAt' | 'clockOffsetMs'>, now = Date.now()) {
+  return Date.parse(pending.paymentExpiresAt) - (now + (pending.clockOffsetMs || 0));
+}
+
+/** Returns the stored pending payment if its TTL has not run out; clears stale entries. */
+export function loadPendingPayment(now = Date.now()): PendingDepositData | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingDepositData;
+    if (!parsed.reservationCode || !parsed.orderId || remainingMs(parsed, now) <= 0) {
+      sessionStorage.removeItem(PENDING_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 interface Step4DepositPayPalProps {
   pending: PendingDepositData;
   onAuthorized: (summary: ConfirmedSummary) => void;
   onExpired: () => void;
+  onBack: () => void;
 }
 
 declare global {
@@ -27,63 +72,70 @@ declare global {
         style?: Record<string, unknown>;
         createOrder: () => Promise<string>;
         onApprove: (data: { orderID: string }) => Promise<void>;
+        onCancel?: () => void;
         onError?: (err: unknown) => void;
       }) => { render: (el: HTMLElement) => Promise<void> };
     };
   }
 }
 
-const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID as string | undefined;
+const PAYPAL_SDK_ID = 'paypal-js-sdk';
 
-export function Step4DepositPayPal({
-  pending,
-  onAuthorized,
-  onExpired,
-}: Step4DepositPayPalProps) {
-  const { t } = useTranslation(['booking', 'errors']);
+export function Step4DepositPayPal({ pending, onAuthorized, onExpired, onBack }: Step4DepositPayPalProps) {
+  const { t } = useTranslation(['booking', 'errors', 'common']);
+  const paypalClientId = (import.meta.env.VITE_PAYPAL_CLIENT_ID as string | undefined)?.trim();
   const containerRef = useRef<HTMLDivElement>(null);
+  const consentId = useId();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [authorizing, setAuthorizing] = useState(false);
+  const [consented, setConsented] = useState(false);
+  const [sdkFailed, setSdkFailed] = useState(false);
+  const [sdkAttempt, setSdkAttempt] = useState(0);
   const [idemKey] = useState(() => crypto.randomUUID());
-  const [secondsLeft, setSecondsLeft] = useState(() =>
-    Math.max(0, Math.floor((new Date(pending.paymentExpiresAt).getTime() - Date.now()) / 1000)),
-  );
+  const [secondsLeft, setSecondsLeft] = useState(() => Math.max(0, Math.floor(remainingMs(pending) / 1000)));
+  const onExpiredRef = useRef(onExpired);
+  onExpiredRef.current = onExpired;
+
+  const amount = pending.depositAmountUsd;
+  const inPenaltyWindow = calcDaysUntilVisit(pending.summary.reservedDate) <= 2;
 
   useEffect(() => {
     const id = setInterval(() => {
-      const left = Math.max(
-        0,
-        Math.floor((new Date(pending.paymentExpiresAt).getTime() - Date.now()) / 1000),
-      );
+      const left = Math.max(0, Math.floor(remainingMs(pending) / 1000));
       setSecondsLeft(left);
-      if (left === 0) onExpired();
+      if (left === 0) onExpiredRef.current();
     }, 1000);
     return () => clearInterval(id);
-  }, [pending.paymentExpiresAt, onExpired]);
+  }, [pending]);
 
   async function finalizeAuthorize(orderId: string) {
     setError(null);
+    setNotice(null);
     setAuthorizing(true);
     try {
       await retryWhileInProgress(() => authorizePayPalDeposit(pending.reservationCode, orderId, idemKey));
       onAuthorized(pending.summary);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'PAYMENT_TTL_EXPIRED') {
-        onExpired();
+        onExpiredRef.current();
         return;
       }
       setError(
         err instanceof ApiError
-          ? t(`errors:${err.code}`, { defaultValue: err.message })
-          : t('errors:PAYMENT_AUTHORIZATION_FAILED'),
+          ? t(`errors:${err.code}`, { defaultValue: t('errors:INTERNAL_ERROR') })
+          : t('errors:INTERNAL_ERROR'),
       );
     } finally {
       setAuthorizing(false);
     }
   }
+  const finalizeRef = useRef(finalizeAuthorize);
+  finalizeRef.current = finalizeAuthorize;
 
+  // Lazy-load the PayPal SDK only on Step 4; a failed load can be retried.
   useEffect(() => {
-    if (!PAYPAL_CLIENT_ID || !containerRef.current) return;
+    if (!paypalClientId || !containerRef.current) return;
     let cancelled = false;
 
     const renderButtons = () => {
@@ -94,11 +146,10 @@ export function Step4DepositPayPal({
           style: { layout: 'vertical', shape: 'rect', label: 'paypal' },
           createOrder: async () => pending.orderId,
           onApprove: async (data) => {
-            await finalizeAuthorize(data.orderID || pending.orderId);
+            await finalizeRef.current(data.orderID || pending.orderId);
           },
-          onError: () => {
-            setError(t('booking:paypalCheckoutError'));
-          },
+          onCancel: () => setNotice(t('booking:paypalCancelled')),
+          onError: () => setError(t('booking:paypalCheckoutError')),
         })
         .render(containerRef.current);
     };
@@ -110,31 +161,38 @@ export function Step4DepositPayPal({
       };
     }
 
+    document.getElementById(PAYPAL_SDK_ID)?.remove();
     const script = document.createElement('script');
-    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(PAYPAL_CLIENT_ID)}&currency=USD&intent=authorize`;
+    script.id = PAYPAL_SDK_ID;
+    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(paypalClientId)}&currency=USD&intent=authorize`;
     script.async = true;
     script.onload = renderButtons;
+    script.onerror = () => {
+      if (!cancelled) setSdkFailed(true);
+    };
     document.body.appendChild(script);
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending.orderId]);
+  }, [paypalClientId, pending.orderId, sdkAttempt, t]);
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
   // Announce only threshold warnings, not every tick (booking-spec.md 6.6).
   const timerWarning =
     secondsLeft <= 60 ? t('booking:timerOneMinute') : secondsLeft <= 300 ? t('booking:timerFiveMinutes') : '';
+  const penaltyRows = t('booking:penaltyTableRows', { returnObjects: true }) as Array<{
+    tier: string;
+    penalty: string;
+    release: string;
+  }>;
 
   return (
     <section className="mx-auto max-w-xl space-y-5 rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5 text-[#8B2635]" />
-          <h2 className="text-lg font-bold text-stone-900">
-            {t('booking:depositTitle')}
-          </h2>
+          <h2 className="text-lg font-bold text-stone-900">{t('booking:depositTitle')}</h2>
         </div>
         <span
           role="timer"
@@ -152,44 +210,171 @@ export function Step4DepositPayPal({
       <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
         <div className="flex justify-between py-1">
           <span className="text-stone-500">{t('booking:reservationCodeLabel')}</span>
-          <span className="font-mono font-bold text-stone-900" translate="no">{pending.reservationCode}</span>
+          <span className="font-mono font-bold text-stone-900" translate="no">
+            {pending.reservationCode}
+          </span>
         </div>
         <div className="flex justify-between py-1">
           <span className="text-stone-500">{t('booking:depositHoldAmount')}</span>
-          <span className="font-mono text-base font-bold text-[#8B2635]">
-            ${pending.depositAmountUsd} USD
+          <span className="text-right">
+            <span className="block font-mono text-base font-bold text-[#8B2635]" data-testid="deposit-amount">
+              ${amount}.00 USD
+            </span>
+            <span className="block text-[11px] text-stone-500">{t('booking:holdNotCharged')}</span>
           </span>
         </div>
       </div>
 
-      <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-        <p className="leading-relaxed">
-          {t('booking:depositHoldNotice')}
+      <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs leading-relaxed text-emerald-900">
+        <p className="flex items-start gap-2">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+          <span>{t('booking:holdReleaseNotice')}</span>
         </p>
+        <p className="pl-6">{t('booking:hold29DayNotice')}</p>
       </div>
 
+      <div className="overflow-x-auto">
+        <table data-testid="penalty-table" className="w-full border-collapse text-left text-xs">
+          <caption className="pb-2 text-left text-sm font-bold text-stone-900">
+            {t('booking:penaltyTableTitle')}
+          </caption>
+          <thead>
+            <tr className="border-b border-stone-200 text-stone-500">
+              <th scope="col" className="py-1.5 pr-2 font-semibold">
+                {t('booking:penaltyColTier')}
+              </th>
+              <th scope="col" className="px-2 py-1.5 text-right font-semibold">
+                {t('booking:penaltyColCharge')}
+              </th>
+              <th scope="col" className="py-1.5 pl-2 text-right font-semibold">
+                {t('booking:penaltyColRelease')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {penaltyRows.map((row) => (
+              <tr key={row.tier} className="border-b border-stone-100 text-stone-700">
+                <td className="py-1.5 pr-2">{row.tier}</td>
+                <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{row.penalty}</td>
+                <td className="py-1.5 pl-2 text-right tabular-nums">{row.release}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {inPenaltyWindow && (
+        <div
+          role="alert"
+          data-testid="penalty-window-warning"
+          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium leading-relaxed text-red-800"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t('booking:penaltyWindowWarning')}</span>
+        </div>
+      )}
+
+      <label htmlFor={consentId} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5">
+        <input
+          id={consentId}
+          type="checkbox"
+          data-testid="deposit-consent"
+          checked={consented}
+          onChange={(e) => setConsented(e.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
+        />
+        <span className="text-xs leading-relaxed text-stone-800">
+          {t('booking:depositConsentLabel', { amount })}
+        </span>
+      </label>
+
+      {notice && (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+          {notice}
+        </div>
+      )}
       {error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
           {error}
         </div>
       )}
 
-      {PAYPAL_CLIENT_ID ? (
-        <div ref={containerRef} className="min-h-[48px]" />
+      {paypalClientId ? (
+        sdkFailed ? (
+          <div role="alert" data-testid="paypal-sdk-error" className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
+            <p>{t('booking:paypalSdkLoadFailed')}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSdkFailed(false);
+                setSdkAttempt((n) => n + 1);
+              }}
+              className="min-h-10 rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white"
+            >
+              {t('booking:paypalSdkRetry')}
+            </button>
+          </div>
+        ) : (
+          // `inert` keeps the PayPal buttons unclickable until the penalty consent is checked.
+          <div
+            ref={containerRef}
+            inert={!consented}
+            aria-disabled={!consented}
+            className={`min-h-[48px] transition ${consented ? '' : 'opacity-40'}`}
+          />
+        )
       ) : (
         <button
           type="button"
-          disabled={authorizing}
+          disabled={authorizing || !consented}
           onClick={() => void finalizeAuthorize(pending.orderId)}
           data-testid="sandbox-paypal-authorize-btn"
-          className="min-h-12 w-full rounded-xl bg-[#0070BA] px-4 py-3 text-sm font-bold text-white hover:bg-[#005EA6] disabled:opacity-60"
+          className="min-h-12 w-full rounded-xl bg-[#0070BA] px-4 py-3 text-sm font-bold text-white hover:bg-[#005EA6] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {authorizing
-            ? t('booking:authorizingHold')
-            : t('booking:authorizeHoldButton', { amount: pending.depositAmountUsd })}
+          {authorizing ? t('booking:authorizingHold') : t('booking:authorizeHoldButton', { amount })}
         </button>
       )}
+
+      <button
+        type="button"
+        onClick={onBack}
+        className="w-full py-2 text-xs font-medium text-stone-500 hover:text-stone-800"
+      >
+        {t('common:back')}
+      </button>
     </section>
+  );
+}
+
+/** Confirm leaving Step 4 (booking-spec.md Step 4 "4."). */
+export function LeaveDepositModal({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  const { t } = useTranslation(['booking', 'common']);
+  const titleId = useId();
+  return (
+    <Modal labelledBy={titleId} onClose={onStay} panelClassName="max-w-md" testId="leave-deposit-modal">
+      <div className="space-y-4">
+        <h2 id={titleId} className="text-lg font-bold text-stone-900">
+          {t('booking:leaveDepositTitle')}
+        </h2>
+        <p className="text-sm leading-relaxed text-stone-600">{t('booking:leaveDepositBody')}</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            data-autofocus
+            onClick={onStay}
+            className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A]"
+          >
+            {t('booking:leaveDepositStay')}
+          </button>
+          <button
+            type="button"
+            onClick={onLeave}
+            className="min-h-11 flex-1 rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50"
+          >
+            {t('booking:leaveDepositLeave')}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }

@@ -9,7 +9,14 @@ import { DEPOSIT_MIN_PAX } from '../../utils/policy';
 import { Step1Branch } from './Step1Branch';
 import { Step2DateTimePax } from './Step2DateTimePax';
 import { Step3GuestForm } from './Step3GuestForm';
-import { Step4DepositPayPal, type PendingDepositData } from './Step4DepositPayPal';
+import {
+  clearPendingPayment,
+  LeaveDepositModal,
+  loadPendingPayment,
+  savePendingPayment,
+  Step4DepositPayPal,
+  type PendingDepositData,
+} from './Step4DepositPayPal';
 import { saveConfirmedSummary } from './Step5Confirmed';
 
 export function BookingWizard() {
@@ -20,7 +27,12 @@ export function BookingWizard() {
   const branchesQuery = useBranches();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [pendingDeposit, setPendingDeposit] = useState<PendingDepositData | null>(null);
+  // Resume Step 4 after refresh / 3DS redirect while the 15-minute TTL is still running.
+  const [pendingDeposit, setPendingDeposit] = useState<PendingDepositData | null>(() => loadPendingPayment());
+  const [showLeaveDeposit, setShowLeaveDeposit] = useState(false);
+  const [idempotencyEpoch, setIdempotencyEpoch] = useState(0);
+  const pendingRef = useRef(pendingDeposit);
+  pendingRef.current = pendingDeposit;
   const [selectedBranch, setSelectedBranch] = useState<PublicBranch | null>(null);
   const [pax, setPax] = useState(2);
   const [date, setDate] = useState(() => addDaysYmd(getTodayKst(), 1));
@@ -42,6 +54,7 @@ export function BookingWizard() {
   useEffect(() => {
     if (!resetToken) return;
     setStep(1);
+    clearPendingPayment();
     setPendingDeposit(null);
     setSelectedBranch(null);
     setSlotTime(null);
@@ -53,6 +66,12 @@ export function BookingWizard() {
   // Sync browser Back button with wizard steps (booking-spec.md 6.6).
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
+      if (pendingRef.current) {
+        // Back during Step 4 asks first instead of silently abandoning the deposit hold.
+        window.history.pushState({ wbjStep: 4 }, '');
+        setShowLeaveDeposit(true);
+        return;
+      }
       const target = (e.state as { wbjStep?: 1 | 2 | 3 } | null)?.wbjStep ?? 1;
       setStep(target);
     };
@@ -60,9 +79,31 @@ export function BookingWizard() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  // After a restored Step 4, rebuild the wizard context so Back / expiry land on a valid step.
+  useEffect(() => {
+    if (!pendingDeposit || selectedBranch || !branchesQuery.data) return;
+    const branch = branchesQuery.data.find((b) => b.slug === pendingDeposit.branchSlug);
+    if (!branch) return;
+    setSelectedBranch(branch);
+    setDate(pendingDeposit.summary.reservedDate);
+    setSlotTime(pendingDeposit.summary.slotTime);
+    setPax(pendingDeposit.summary.pax);
+    setStep(3);
+  }, [pendingDeposit, selectedBranch, branchesQuery.data]);
+
+  const leaveDeposit = () => {
+    clearPendingPayment();
+    setPendingDeposit(null);
+    setShowLeaveDeposit(false);
+    // Resubmitting creates a new order: use a fresh Idempotency-Key (booking-spec.md Step 4 "4.").
+    setIdempotencyEpoch((n) => n + 1);
+    setStep(3);
+    window.history.replaceState({ wbjStep: 3 }, '');
+  };
+
   // Apply ?store=<slug> deep link once branches load.
   useEffect(() => {
-    if (deeplinkApplied.current || !branchesQuery.data) return;
+    if (deeplinkApplied.current || !branchesQuery.data || pendingRef.current) return;
     const storeSlug = searchParams.get('store');
     if (!storeSlug) return;
     deeplinkApplied.current = true;
@@ -99,7 +140,7 @@ export function BookingWizard() {
             {t('common:retry')}
           </button>
         </div>
-      ) : step === 1 ? (
+      ) : pendingDeposit ? null : step === 1 ? (
         <Step1Branch
           branches={branchesQuery.data ?? []}
           deeplinkNotice={deeplinkNotice}
@@ -130,41 +171,60 @@ export function BookingWizard() {
           onBack={() => goStep(1)}
           onContinue={() => goStep(3)}
         />
-      ) : pendingDeposit ? (
+      ) : null}
+
+      {pendingDeposit && !branchesQuery.isLoading && (
         <Step4DepositPayPal
           pending={pendingDeposit}
+          onBack={() => setShowLeaveDeposit(true)}
           onAuthorized={(summary) => {
+            clearPendingPayment();
             setPendingDeposit(null);
-            saveConfirmedSummary(summary);
+            saveConfirmedSummary({ ...summary, depositAmountUsd: pendingDeposit.depositAmountUsd });
             navigate(`/confirmed/${summary.reservationCode}`);
           }}
           onExpired={() => {
+            clearPendingPayment();
             setPendingDeposit(null);
             setStep2Banner(t('errors:PAYMENT_TTL_EXPIRED'));
             setSlotTime(null);
             goStep(2);
           }}
         />
-      ) : step === 3 && selectedBranch && slotTime ? (
-        <Step3GuestForm
-          branch={selectedBranch}
-          date={date}
-          slotTime={slotTime}
-          pax={pax}
-          onBack={() => goStep(2)}
-          onSlotConflict={(msg) => {
-            setStep2Banner(msg);
-            setSlotTime(null);
-            goStep(2);
-          }}
-          onActiveReservationExists={() => setShowActiveModal(true)}
-          onPendingDeposit={(pending) => setPendingDeposit(pending)}
-          onConfirmed={(summary) => {
-            saveConfirmedSummary(summary);
-            navigate(`/confirmed/${summary.reservationCode}`);
-          }}
-        />
-      ) : null}
+      )}
+
+      {/* Step 3 stays mounted (hidden) during Step 4 so Back keeps the entered details. */}
+      {step === 3 && selectedBranch && slotTime && !branchesQuery.isLoading && !branchesQuery.error && (
+        <div hidden={Boolean(pendingDeposit)}>
+          <Step3GuestForm
+            branch={selectedBranch}
+            date={date}
+            slotTime={slotTime}
+            pax={pax}
+            idempotencyEpoch={idempotencyEpoch}
+            onBack={() => goStep(2)}
+            onSlotConflict={(msg) => {
+              setStep2Banner(msg);
+              setSlotTime(null);
+              goStep(2);
+            }}
+            onActiveReservationExists={() => setShowActiveModal(true)}
+            onPendingDeposit={(pending) => {
+              savePendingPayment(pending);
+              setPendingDeposit(pending);
+              window.history.pushState({ wbjStep: 4 }, '');
+            }}
+            onConfirmed={(summary) => {
+              saveConfirmedSummary(summary);
+              navigate(`/confirmed/${summary.reservationCode}`);
+            }}
+          />
+        </div>
+      )}
+
+      {showLeaveDeposit && (
+        <LeaveDepositModal onStay={() => setShowLeaveDeposit(false)} onLeave={leaveDeposit} />
+      )}
 
       {showActiveModal && (
         <Modal labelledBy={activeTitleId} onClose={() => setShowActiveModal(false)} panelClassName="max-w-md">

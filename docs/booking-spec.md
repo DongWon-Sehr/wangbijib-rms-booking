@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.20  
-**최근작성일:** 2026.12.05 15:55:29  
+**버전:** Draft 0.21  
+**최근작성일:** 2026.12.05 16:02:54  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -145,6 +145,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - 요청 본문에 `policyAgreed: true` 및 프론트엔드 상수 `policyVersion`(예: **`"2026-12-v1"`** )을 반드시 포함하며, 서버는 해당 `policyVersion`과 서버 기준 동의 시각(UTC)을 저장한다.
 - 요청 헤더에 UUID 기반 `Idempotency-Key`를 포함한다.
 - 버튼 문구: 1~8인은 `Confirm Reservation`, 9인 이상은 `Continue to Deposit Hold ($XXX USD)`.
+- **9인 이상 추가 동의(구체화):** 공통 정책 체크박스와 별도로 단체 보증금 전용 필수 체크박스 1개를 둔다. 체크박스 문구는 ① `${amount} USD` 가승인 동의, ② 정상 방문 시 해제 기준(매장 해제 또는 방문 예정일 후 3일 이내 자동 해제, 청구 `$0`)·카드 한도 복구 영업일 3~7일, ③ 4단계 위약금(`D-3` 이전 0% / `D-2` 50% / `D-1`·당일·노쇼 100%, 가승인액 기준), ④ 인원 축소 시 보증금 유지·`D-2` 이후 날짜 변경 셀프 불가의 4줄로 구성한다. 두 체크박스가 모두 체크돼야 제출 버튼이 활성화된다. 요약 카드와 버튼의 `$XXX`는 서버와 같은 차등 공식(Step 2 1)절)으로 프론트엔드가 계산한 예상 금액이며, 실제 가승인액은 서버 응답의 `depositAmountUsd`를 따른다.
 - **1~8인 (`status === "CONFIRMED"`):** 완료 요약을 `sessionStorage`에 저장하고 `/confirmed/:code`로 이동한다.
 - **9인 이상 (`status === "PENDING_PAYMENT"`):** 응답의 `reservationCode`, `paymentExpiresAt`, `paypal.orderId`, `depositAmountUsd`, 서버 응답 `Date` 헤더 기반 `clockOffsetMs` 및 예약 요약을 `sessionStorage`에 영속화하고 **Step 4** 로 전환한다.
 - **주요 에러 처리:**
@@ -169,9 +170,11 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
    - 결제 UI·승인 흐름을 `src/payments/DepositPaymentAdapter.ts` 인터페이스로 추상화하고 기본 구현체 `PayPalDepositAdapter`를 분리해, 향후 **WeChat Pay · Alipay · Line Pay** 등 아시아권 결제 수단 추가·교체 시 위저드 코어 수정 없이 확장할 수 있게 한다.
 2. **`sessionStorage` 결제 상태 영속화 (새로고침 · 3DS 복구):**
    - `wbj_pending_payment` 키로 `reservationCode`, `paymentExpiresAt`, `orderId`, `depositAmountUsd`, `clockOffsetMs`, 예약 요약 정보를 `sessionStorage`에 저장한다.
+   - 저장 항목에 `branchSlug`도 포함한다(구체화). 새로고침으로 복구하면 지점 목록에서 `branchSlug`로 지점을 찾아 위저드 상태(지점·날짜·시간·인원, Step 3)를 다시 구성해, 뒤로가기·만료 시 올바른 단계로 이동하게 한다. 새로고침 없이 Step 4에서 뒤로 가면 Step 3 입력값을 그대로 유지한다(새로고침 복구 후에는 Step 3 입력값을 다시 입력).
    - 카드 3DS 인증 리다이렉트, 인앱 브라우저 전환, 페이지 새로고침 후 돌아와도 유효한 TTL이 남아 있으면 Step 4를 자동 복구한다. 확정(`CONFIRMED`), 만료(`00:00`), 또는 사용자의 새 예약 전환 시 `sessionStorage`를 즉시 정리한다.
 3. **서버 `Date` 헤더 기반 15분 카운트다운 타이머 오차 보정:**
    - 해외 여행객 단말기의 로컬 시계 오차(Clock Skew)로 남은 시간이 잘못 계산되는 문제를 막기 위해, `POST /public/reservations` 응답의 HTTP `Date` 헤더와 `Date.now()`의 차분(`clockOffsetMs`)을 저장해 `remainingMs = Date.parse(paymentExpiresAt) - (Date.now() + clockOffsetMs)`로 보정 표시한다.
+   - **API 전제(구체화):** 예약 페이지와 API가 다른 출처(origin)이므로 브라우저는 `Date` 헤더를 기본적으로 읽을 수 없다. API는 CORS 응답에 `Access-Control-Expose-Headers: Date`를 포함해야 하며, 헤더를 읽지 못하면 `clockOffsetMs = 0`(단말기 시계 기준)으로 표시한다.
    - `00:00` 도달 시 카드 폼을 잠그고 "결제 대기 시간(15분)이 만료되어 임시 확보된 좌석이 해제되었습니다." 안내와 함께 Step 2 재예약 버튼을 제공한다.
 4. **뒤로가기(Step 4 → Step 3) 재제출 처리:**
    - Step 4에서 뒤로가기 시 "결제를 중단하고 이전 단계로 돌아가시겠습니까? 정보를 수정해 다시 제출하면 새 보증금 결제가 생성되고 이전 결제 대기는 자동 취소됩니다." 확인 모달을 노출한다.
@@ -202,6 +205,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
   - **`D-2` ~ 방문 당일 신규 예약 즉시 위약금 적용 강조 배너:** 현재 KST 기준 `daysUntilVisit <= 2`에 해당하는 날짜로 신규 예약하는 경우, 4단계 위약금 표와 동의 체크박스 사이에 빨간/주황 경고 배너를 띄워 **"현재 예약일은 위약금 구간(`D-2`~당일, KST)에 해당하여 확정 즉시 취소 시 `50%` 또는 `100%` 위약금이 적용되며, 날짜 변경은 온라인으로 불가합니다(인원 증감은 변경 마감 30분 전까지 가능하나 인원 축소 시 보증금은 감액되지 않습니다)."** 를 강조 고지한다.
   - **보증금 위약금 최종 동의 체크박스:** 4단계 위약금 표 바로 아래에 필수 확인 체크박스를 배치하고, 체크 완료 시에만 PayPal 카드 가승인 버튼을 활성화한다.
+    - 체크 전에는 스텁 버튼(`VITE_PAYPAL_CLIENT_ID` 미설정)을 비활성화하고, PayPal 버튼 영역은 `inert` + 흐림 처리로 클릭할 수 없게 한다(구체화). `onCancel` 시 비차단 안내 배너, SDK 스크립트 로드 실패 시 `Retry Loading Payment Form` 버튼으로 스크립트를 다시 로드한다.
 - **카드사 한도 반영 및 해제(`Void` · `D+3` 자동 릴리즈) 고지:** "가승인은 실제 청구가 아니나 카드사 정책에 따라 이용 한도에 일시 반영될 수 있습니다. 정상 방문한 경우 매장에서 수동으로 즉시 해제(`Void`)하거나, **방문 예정일 후 3일 이내 노쇼 처리가 없으면 시스템이 정상 방문으로 판단해 자동으로 전액 해제(`Auto-Void`, 청구 `$0`)** 합니다. 정상 방문 또는 `D-3` 이전 취소로 해제 시 당사·PayPal 수수료는 `$0`이며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 **영업일 기준 3~7일(최대 7일)** 이 소요될 수 있습니다."
 - **29일 유효기간 안내:** "PayPal 카드 가승인은 최대 29일간 유지되며, 신규 예약은 방문일 기준 최대 21일 이내만 접수하므로 별도 재승인이 필요 없습니다."
 - **주요 API 에러 처리:**
@@ -247,6 +251,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
     - `CAPTURE_DECLINED`: 회색 (`No Charge` — 위약금 매입이 카드사에서 거절되어 청구되지 않음)
     - `TRANSFERRED`: 회색 (`Moved to new booking` — 지점 이동으로 보증금 홀드가 새 예약으로 그대로 옮겨짐, 청구·해제 없음)
   - **보증금 가승인액(`totalAuthorizedAmountUsd`) 및 만료일(`depositExpiresAt`) 표시:**
+    - 구체화: `depositStatus !== "NA"`이면 상세 카드 아래에 보증금 영역(상태 배지, 가승인액, `AUTHORIZED`일 때 만료일 KST, `payments[].capturedAmountUsd` 합계가 0보다 크면 청구 금액)을 표시한다. 인원 축소 유지 안내는 `depositStatus === "AUTHORIZED"`이고 현재 인원 기준 보증금(차등 공식)이 `totalAuthorizedAmountUsd`보다 작을 때 표시한다.
     - 예약당 활성 가승인은 항상 1건이며, 보증금 영역 상단에 그 가승인액(`${totalAuthorizedAmountUsd} USD`)을 대표 금액으로, 가승인 만료 예정일(`depositExpiresAt`, KST)을 보조 정보로 표시한다.
     - 재가승인(교체 — 인원 증원 또는 보증금 유효기간을 넘는 날짜 연기, `authorize-additional` 성공)이 이루어진 직후에는 *"이전 보증금 홀드는 해제 요청되었습니다. 카드사에 따라 해제 반영까지 영업일 3~7일이 걸릴 수 있어 잠시 두 건의 홀드가 보일 수 있습니다."* 안내를 함께 표시한다(이전 홀드는 해제 처리 대상이며 청구되지 않음).
     - 인원 축소(9인+ 구간 내 축소 또는 8인 이하 축소)로 기존 가승인액이 유지 중인 경우, *"기존 보증금 가승인 금액(`${totalAuthorizedAmountUsd} USD`)은 변동 없이 유지되며, 정상 방문 시 전액 해제(청구 없음)됩니다."* 안내 문구를 함께 표시한다.
@@ -286,6 +291,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   2. **인원 축소 (9인+ 구간 내 축소 및 9인+→8인 이하 축소 모두, 예: 25인 `$200`→12인 / 12인 `$100`→6인) — 보증금 변동 없이 원래 가승인 유지:**
      - **보증금 감액 없음, 자동 `Void` 없음.** `D-2` 이후 위약금 구간에서도 변경 마감(30분 전)까지 셀프 인원 축소를 허용한다.
      - 인원 축소 저장 전 확인 모달에 아래 안내 배너를 필수로 표시한다:
+       - 구체화: 보증금 예약(`AUTHORIZED`)에서 변경 폼의 인원을 현재 인원보다 줄이면 폼 안에 같은 안내를 즉시 표시하고, 저장을 누르면 같은 문구의 확인 모달(`[변경 저장]`/`[돌아가기]`)을 거친 뒤에만 `PATCH`를 보낸다.
        > *"인원을 줄여도 기존 보증금 가승인 금액(`${totalAuthorizedAmountUsd} USD`)은 변동 없이 유지되며, 정상 방문 시 전액 해제(청구 없음)됩니다. 단, `D-2` 이후 늦은 취소(`D-2` 50% / `D-1`·당일 100%) 또는 노쇼(100%) 시 원래 총 가승인액(`${totalAuthorizedAmountUsd} USD`)을 기준으로 위약금이 계산됩니다."*
 - 재가승인이 필요 없는 일반 변경 성공 시 갱신된 예약 상세를 즉시 반영하고 변경 확인 메일 발송 토스트를 표시한다.
 
@@ -477,6 +483,7 @@ wangbijib-rms-booking/
 - **접근성(a11y) 및 `ErrorBoundary`:**
   - 모든 폼 입력·슬롯 버튼·모달에 시맨틱 태그, `aria-label`, 포커스 트랩(모달), 44×44px 이상 터치 타깃, WCAG AA 명도 대비를 적용한다.
   - 에러 배너, 슬롯 상태 갱신, 15분 결제 타이머 경고에는 `aria-live="polite"`/`role="alert"`를 적용해 스크린리더에 전달한다.
+  - 15분 타이머는 `role="timer"`로 표시하고, 매초 낭독을 피하기 위해 남은 시간 5분·1분 시점에만 `aria-live="polite"` 영역으로 경고 문구를 알린다(구체화).
   - 루트 전역 `ErrorBoundary`와 Step 4 결제 전용 `ErrorBoundary`를 분리 배치해 예기치 않은 런타임 예외 발생 시 백지 화면 대신 안전한 복구 UI(새로고침 / 처음으로 / `wangbijib@gmail.com` 안내)를 노출한다.
 - **테스트 전략 (Vitest · MSW · Playwright):**
   - **단위·통합 테스트 (`Vitest` + `React Testing Library` + `MSW`):**

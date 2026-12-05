@@ -1,4 +1,4 @@
-import { CalendarPlus, CheckCircle2, Copy, ExternalLink, Search } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, Copy, CreditCard, ExternalLink, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -18,6 +18,8 @@ export interface ConfirmedSummary {
   guestEmail: string;
   guestPhone: string;
   notes: string | null;
+  /** Set for 9+ group reservations after the PayPal hold is authorized. */
+  depositAmountUsd?: number;
 }
 
 const CONFIRMED_KEY = 'wbj_confirmed_summary';
@@ -165,6 +167,19 @@ export function Step5Confirmed() {
           </div>
         )}
       </div>
+
+      {summary.depositAmountUsd ? (
+        <div
+          data-testid="confirmed-deposit-card"
+          className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-xs leading-relaxed text-amber-950"
+        >
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <CreditCard className="h-4 w-4" aria-hidden="true" />
+            {t('booking:depositActiveTitle', { amount: summary.depositAmountUsd })}
+          </p>
+          <p>{t('booking:depositActiveBody')}</p>
+        </div>
+      ) : null}
 
       <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs leading-relaxed text-stone-600">
         {t('booking:emailSentNotice', { email: summary.guestEmail })}

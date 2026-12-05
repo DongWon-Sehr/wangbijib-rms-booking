@@ -79,7 +79,7 @@ export async function createReservation(
   body: CreateReservationBody,
   idempotencyKey: string,
   refreshSession?: () => Promise<string>,
-): Promise<CreateReservationData> {
+): Promise<CreateReservationData & { clockOffsetMs: number }> {
   let token = getStoredBookingSession();
   if (!token && refreshSession) {
     token = await refreshSession();
@@ -102,7 +102,16 @@ export async function createReservation(
     const renewed = await refreshSession();
     res = await call(renewed);
   }
-  return unwrap(res);
+  return { ...unwrap(res), clockOffsetMs: clockOffsetFrom(res.response) };
+}
+
+/**
+ * Server clock minus device clock from the HTTP Date header (booking-spec.md Step 4 "3.").
+ * Cross-origin the header is only readable if the API lists it in Access-Control-Expose-Headers; otherwise 0.
+ */
+export function clockOffsetFrom(response: Response, now = Date.now()): number {
+  const serverMs = Date.parse(response.headers.get('date') ?? '');
+  return Number.isNaN(serverMs) ? 0 : serverMs - now;
 }
 
 export async function fetchManageDetail(token: string): Promise<ManageDetail> {

@@ -14,9 +14,9 @@ import {
 import { useBookingSession } from '../../api/useBookingSession';
 import { Modal } from '../../components/ui/Modal';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
-import { CONTACT_EMAIL } from '../../utils/policy';
+import { calcDepositUsd, CONTACT_EMAIL } from '../../utils/policy';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
-import { addDaysYmd, formatKstDateTime, getKstWeekdayIndex, getTodayKst } from '../../utils/kst';
+import { addDaysYmd, calcDaysUntilVisit, formatKstDateTime, getKstWeekdayIndex, getTodayKst } from '../../utils/kst';
 
 const STATUS_BADGE: Record<string, string> = {
   CONFIRMED: 'bg-emerald-100 text-emerald-900',
@@ -24,6 +24,19 @@ const STATUS_BADGE: Record<string, string> = {
   CANCELLED: 'bg-stone-200 text-stone-700',
   NO_SHOW: 'bg-red-100 text-red-900',
   EXPIRED: 'bg-orange-100 text-orange-900',
+};
+
+// booking-spec.md 4.1 deposit status badges (API depositStatus 1:1).
+const DEPOSIT_BADGE: Record<string, string> = {
+  PENDING: 'bg-amber-100 text-amber-900',
+  AUTHORIZED: 'bg-orange-100 text-orange-900',
+  VOIDED: 'bg-stone-200 text-stone-700',
+  CAPTURED: 'bg-red-100 text-red-900',
+  PARTIALLY_REFUNDED: 'bg-sky-100 text-sky-900',
+  REFUNDED: 'bg-blue-100 text-blue-900',
+  EXPIRED: 'bg-amber-100 text-amber-900',
+  CAPTURE_DECLINED: 'bg-stone-200 text-stone-700',
+  TRANSFERRED: 'bg-stone-200 text-stone-700',
 };
 
 export function ManageDetailPage() {
@@ -51,6 +64,8 @@ export function ManageDetailPage() {
   const [cancelIdemKey, setCancelIdemKey] = useState(() => crypto.randomUUID());
   const emailTitleId = useId();
   const cancelTitleId = useId();
+  const paxConfirmTitleId = useId();
+  const [showPaxConfirm, setShowPaxConfirm] = useState(false);
 
   // Slot lookup needs a booking session from a real Turnstile token (booking-spec.md Step 2 "0)").
   const session = useBookingSession(showModify);
@@ -90,9 +105,15 @@ export function ManageDetailPage() {
     if (!keepsOwnSlot && match?.status !== 'AVAILABLE') setModSlot('');
   }, [slotList, modSlot, modDate, detail]);
 
-  const handleSaveModify = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveModify = async (e?: React.FormEvent, paxDecreaseConfirmed = false) => {
+    e?.preventDefault();
     if (!token || !detail) return;
+    // Deposit kept on pax decrease must be confirmed in a modal before saving (booking-spec.md 4.2).
+    if (detail.depositStatus === 'AUTHORIZED' && modPax < detail.pax && !paxDecreaseConfirmed) {
+      setShowPaxConfirm(true);
+      return;
+    }
+    setShowPaxConfirm(false);
     setModSaving(true);
     setActionBanner(null);
     try {
@@ -258,6 +279,27 @@ export function ManageDetailPage() {
   const modifySlots = (availQuery.data?.slots ?? []).filter((s) => s.status !== 'CLOSED' || isOwnSlot(s.slotTime));
   const hasSelectableSlot = modifySlots.some((s) => s.status === 'AVAILABLE' || isOwnSlot(s.slotTime));
   const mailLink = <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />;
+  const holdActive = detail.depositStatus === 'AUTHORIZED';
+  // D-2 00:00 KST onward: date changes are locked for deposit reservations (booking-spec.md 4.2).
+  const dateLocked = holdActive && calcDaysUntilVisit(detail.reservedDate) <= 2;
+  const penaltyNow = (detail.cancellationPreview?.penaltyAmountUsd ?? 0) > 0;
+  const capturedUsd = detail.payments.reduce((sum, p) => sum + (p.capturedAmountUsd ?? 0), 0);
+  const holdRetained = holdActive && calcDepositUsd(detail.pax) < detail.totalAuthorizedAmountUsd;
+  const branchMailHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+    t('manage:branchChangeMailSubject', { code: detail.reservationCode }),
+  )}`;
+  const branchHint = penaltyNow ? (
+    <p data-testid="branch-hint" className="pt-1 font-medium text-red-800">
+      <Trans
+        i18nKey="manage:changeBranchPenaltyHint"
+        components={{ mail: <a href={branchMailHref} className="font-semibold underline" translate="no" /> }}
+      />
+    </p>
+  ) : (
+    <p data-testid="branch-hint" className="pt-1 text-stone-500">
+      {t('manage:changeBranchHint')}
+    </p>
+  );
 
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-8">
@@ -372,12 +414,63 @@ export function ManageDetailPage() {
         )}
       </div>
 
+      {detail.depositStatus !== 'NA' && (
+        <section
+          data-testid="deposit-section"
+          aria-labelledby="deposit-section-title"
+          className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50/60 p-5 text-sm"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="deposit-section-title" className="text-sm font-bold text-stone-900">
+              {t('manage:depositTitle')}
+            </h2>
+            <span
+              data-testid="deposit-status"
+              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${DEPOSIT_BADGE[detail.depositStatus] ?? 'bg-stone-200 text-stone-700'}`}
+            >
+              {t(`manage:depositStatusLabels.${detail.depositStatus}`)}
+            </span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <span className="text-stone-600">{t('manage:depositAuthorizedTotal')}</span>
+            <span data-testid="deposit-total" className="font-mono font-bold text-[#8B2635]">
+              ${detail.totalAuthorizedAmountUsd} USD
+            </span>
+          </div>
+          {detail.depositExpiresAt && holdActive && (
+            <div className="flex justify-between gap-4 text-xs">
+              <span className="text-stone-600">{t('manage:depositExpiresAt')}</span>
+              <span className="font-semibold text-stone-800">
+                {formatKstDateTime(detail.depositExpiresAt, i18n.language)} KST
+              </span>
+            </div>
+          )}
+          {capturedUsd > 0 && (
+            <div className="flex justify-between gap-4 text-xs">
+              <span className="text-stone-600">{t('manage:depositCaptured')}</span>
+              <span className="font-mono font-semibold text-red-800">${capturedUsd} USD</span>
+            </div>
+          )}
+          {holdActive && detail.status === 'CONFIRMED' && (
+            <p className="text-xs leading-relaxed text-stone-700">{t('manage:depositReleaseNotice')}</p>
+          )}
+          {detail.depositStatus === 'VOIDED' && (
+            <p className="text-xs leading-relaxed text-stone-700">{t('manage:depositVoidedNotice')}</p>
+          )}
+          {holdRetained && (
+            <p data-testid="deposit-retained" className="text-xs leading-relaxed text-stone-700">
+              {t('manage:depositRetainedNotice', { amount: detail.totalAuthorizedAmountUsd })}
+            </p>
+          )}
+        </section>
+      )}
+
       {detail.status === 'CONFIRMED' && (
         <>
           <div className="space-y-1 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs text-stone-600">
             <p>{t('manage:modifyCutoffNotice', { time: formatKstDateTime(detail.modifyCutoffAt, i18n.language) })}</p>
             <p>{t('manage:cancelCutoffNotice', { time: formatKstDateTime(detail.cancelCutoffAt, i18n.language) })}</p>
-            <p className="pt-1 text-stone-500">{t('manage:changeBranchHint')}</p>
+            {branchHint}
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -452,6 +545,12 @@ export function ManageDetailPage() {
               </button>
             </div>
           )}
+          <div className="text-xs">{branchHint}</div>
+          {dateLocked && (
+            <p role="note" data-testid="date-lock-banner" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              <Trans i18nKey="manage:dateLockedBanner" components={{ mail: mailLink }} />
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="mod-date" className="block text-xs font-semibold text-stone-700">
@@ -462,12 +561,13 @@ export function ManageDetailPage() {
                 type="date"
                 min={todayKst}
                 max={maxDateKst}
+                disabled={dateLocked}
                 value={modDate}
                 onChange={(e) => {
                   setModDate(e.target.value);
                   setModSlot('');
                 }}
-                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm disabled:bg-stone-100 disabled:text-stone-500"
               />
             </div>
             <div>
@@ -485,6 +585,12 @@ export function ManageDetailPage() {
               />
             </div>
           </div>
+
+          {holdActive && modPax < detail.pax && (
+            <p role="note" data-testid="pax-decrease-banner" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              {t('manage:paxDecreaseBanner', { amount: detail.totalAuthorizedAmountUsd })}
+            </p>
+          )}
 
           <div>
             <label htmlFor="mod-slot" className="block text-xs font-semibold text-stone-700">
@@ -606,6 +712,41 @@ export function ManageDetailPage() {
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {showPaxConfirm && (
+        <Modal
+          labelledBy={paxConfirmTitleId}
+          onClose={() => setShowPaxConfirm(false)}
+          panelClassName="max-w-md"
+          testId="pax-decrease-modal"
+        >
+          <div className="space-y-4">
+            <h2 id={paxConfirmTitleId} className="text-lg font-bold text-stone-900">
+              {t('manage:paxDecreaseConfirmTitle')}
+            </h2>
+            <p className="text-sm leading-relaxed text-amber-950">
+              {t('manage:paxDecreaseBanner', { amount: detail.totalAuthorizedAmountUsd })}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void handleSaveModify(undefined, true)}
+                className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A]"
+              >
+                {t('manage:paxDecreaseConfirmSave')}
+              </button>
+              <button
+                type="button"
+                data-autofocus
+                onClick={() => setShowPaxConfirm(false)}
+                className="min-h-11 rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700"
+              >
+                {t('common:back')}
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
 

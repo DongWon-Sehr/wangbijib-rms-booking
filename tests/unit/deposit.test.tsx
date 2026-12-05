@@ -1,0 +1,118 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../src/i18n';
+import { clockOffsetFrom } from '../../src/api/queries';
+import {
+  clearPendingPayment,
+  loadPendingPayment,
+  remainingMs,
+  savePendingPayment,
+  Step4DepositPayPal,
+  type PendingDepositData,
+} from '../../src/features/booking/Step4DepositPayPal';
+import { addDaysYmd, getTodayKst } from '../../src/utils/kst';
+import { calcDepositUsd } from '../../src/utils/policy';
+
+function pending(overrides: Partial<PendingDepositData> = {}): PendingDepositData {
+  return {
+    reservationCode: 'WBJ-GRP001',
+    branchSlug: 'myeongdong-central',
+    depositAmountUsd: 200,
+    paymentExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    orderId: 'ORDER-1',
+    clockOffsetMs: 0,
+    summary: {
+      reservationCode: 'WBJ-GRP001',
+      branchName: 'Central',
+      address: 'Seoul',
+      googleMapLink: null,
+      reservedDate: addDaysYmd(getTodayKst(), 10),
+      slotTime: '18:00',
+      pax: 25,
+      guestName: 'Jane Doe',
+      guestEmail: 'jane@gmail.com',
+      guestPhone: '+14155550199',
+      notes: null,
+    },
+    ...overrides,
+  };
+}
+
+describe('calcDepositUsd', () => {
+  it('follows the tiered group deposit table', () => {
+    expect(calcDepositUsd(8)).toBe(0);
+    expect(calcDepositUsd(9)).toBe(100);
+    expect(calcDepositUsd(19)).toBe(100);
+    expect(calcDepositUsd(20)).toBe(200);
+    expect(calcDepositUsd(29)).toBe(200);
+    expect(calcDepositUsd(30)).toBe(300);
+    expect(calcDepositUsd(79)).toBe(700);
+  });
+});
+
+describe('clock offset and pending payment storage', () => {
+  beforeEach(() => clearPendingPayment());
+
+  it('derives the server clock offset from the Date header, 0 when unreadable', () => {
+    const now = Date.parse('2026-12-05T00:00:00Z');
+    const res = new Response(null, { headers: { date: 'Sat, 05 Dec 2026 00:10:00 GMT' } });
+    expect(clockOffsetFrom(res, now)).toBe(10 * 60_000);
+    expect(clockOffsetFrom(new Response(null), now)).toBe(0);
+  });
+
+  it('corrects the remaining time with the offset', () => {
+    const now = Date.now();
+    const p = pending({ paymentExpiresAt: new Date(now + 15 * 60_000).toISOString(), clockOffsetMs: 10 * 60_000 });
+    expect(Math.round(remainingMs(p, now) / 60_000)).toBe(5);
+  });
+
+  it('restores a live pending payment and drops an expired one', () => {
+    const live = pending();
+    savePendingPayment(live);
+    expect(loadPendingPayment()?.orderId).toBe('ORDER-1');
+
+    savePendingPayment(pending({ paymentExpiresAt: new Date(Date.now() - 1000).toISOString() }));
+    expect(loadPendingPayment()).toBeNull();
+    expect(sessionStorage.getItem('wbj_pending_payment')).toBeNull();
+  });
+});
+
+describe('Step4DepositPayPal', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    document.getElementById('paypal-js-sdk')?.remove();
+  });
+
+  it('keeps the stub pay button disabled until the penalty consent is checked', () => {
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
+    render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+    const pay = screen.getByTestId('sandbox-paypal-authorize-btn');
+    expect(pay).toBeDisabled();
+    expect(screen.getByTestId('penalty-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('penalty-window-warning')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('deposit-consent'));
+    expect(pay).toBeEnabled();
+  });
+
+  it('warns when the visit date is already inside the D-2 penalty window', () => {
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
+    const p = pending();
+    p.summary.reservedDate = addDaysYmd(getTodayKst(), 1);
+    render(<Step4DepositPayPal pending={p} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+    expect(screen.getByTestId('penalty-window-warning')).toBeInTheDocument();
+  });
+
+  it('shows a retry when the PayPal SDK fails to load and loads it again', () => {
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', 'sandbox-client');
+    render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+    const first = document.getElementById('paypal-js-sdk') as HTMLScriptElement;
+    expect(first.src).toContain('client-id=sandbox-client');
+    fireEvent.error(first);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Loading Payment Form' }));
+    const second = document.getElementById('paypal-js-sdk');
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+    expect(screen.queryByTestId('paypal-sdk-error')).not.toBeInTheDocument();
+  });
+});
