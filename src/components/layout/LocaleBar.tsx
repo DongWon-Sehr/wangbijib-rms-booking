@@ -16,7 +16,7 @@ export function LocaleBar() {
   return (
     <div
       data-testid="locale-bar"
-      className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 pt-3 text-[13px] text-stone-600 sm:text-sm"
+      className="mx-auto flex max-w-4xl items-center justify-end gap-3 px-4 pt-3 text-[13px] text-stone-600 sm:text-sm"
     >
       <Link
         to="/manage/find"
