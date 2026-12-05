@@ -23,6 +23,8 @@ interface Step2DateTimePaxProps {
   onChangePax: (pax: number) => void;
   onChangeDate: (date: string) => void;
   onSelectSlot: (slotTime: string) => void;
+  /** The selected slot was cleared because fresh availability no longer offers it. */
+  onSlotLost?: () => void;
   onBack: () => void;
   onContinue: () => void;
 }
@@ -51,6 +53,7 @@ export function Step2DateTimePax({
   onChangePax,
   onChangeDate,
   onSelectSlot,
+  onSlotLost,
   onBack,
   onContinue,
 }: Step2DateTimePaxProps) {
@@ -132,8 +135,9 @@ export function Step2DateTimePax({
     const match = availabilityQuery.data.slots.find((s) => s.slotTime === slotTime);
     if (!match || match.status !== 'AVAILABLE') {
       onSelectSlot('');
+      onSlotLost?.();
     }
-  }, [availabilityQuery.data, slotTime, onSelectSlot]);
+  }, [availabilityQuery.data, slotTime, onSelectSlot, onSlotLost]);
 
   const activeTabSlots = mealTab === 'lunch' ? lunch : dinner;
   const hourlyGroups = useMemo(() => groupByHour(activeTabSlots), [activeTabSlots]);

@@ -342,14 +342,17 @@ export function Step4DepositPayPal({
           className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
         >
           <p className="font-bold">{t('booking:timerExpiredTitle')}</p>
-          <p className="text-xs leading-relaxed">{t('booking:timerExpiredBody')}</p>
+          {/* Re-authorization keeps the original booking, so it gets its own wording. */}
+          <p className="text-xs leading-relaxed">
+            {modalTitleId ? t('manage:reauthExpired') : t('booking:timerExpiredBody')}
+          </p>
           <button
             type="button"
             data-testid="deposit-restart-btn"
             onClick={() => onExpiredRef.current()}
             className="min-h-11 w-full rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A]"
           >
-            {t('booking:timerRestart')}
+            {modalTitleId ? t('common:continue') : t('booking:timerRestart')}
           </button>
         </div>
       ) : (

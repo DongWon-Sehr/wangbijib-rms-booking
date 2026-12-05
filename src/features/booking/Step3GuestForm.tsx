@@ -19,6 +19,15 @@ import type { PendingDepositData } from './Step4DepositPayPal';
 
 const ENGLISH_NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
 
+/** Typed guest details kept by the wizard so they survive Step 3 unmounting (e.g. payment expiry -> Step 2). */
+export interface GuestDraft {
+  guestName: string;
+  guestEmail: string;
+  dialCode: string;
+  localPhone: string;
+  notes: string;
+}
+
 interface Step3GuestFormProps {
   branch: PublicBranch;
   date: string;
@@ -26,6 +35,8 @@ interface Step3GuestFormProps {
   pax: number;
   /** Incremented when the user abandons Step 4: the next submit must use a new Idempotency-Key. */
   idempotencyEpoch?: number;
+  initialDraft?: GuestDraft | null;
+  onDraftChange?: (draft: GuestDraft) => void;
   onBack: () => void;
   onSlotConflict: (message: string) => void;
   onActiveReservationExists: () => void;
@@ -51,6 +62,8 @@ export function Step3GuestForm({
   slotTime,
   pax,
   idempotencyEpoch = 0,
+  initialDraft,
+  onDraftChange,
   onBack,
   onSlotConflict,
   onActiveReservationExists,
@@ -58,11 +71,15 @@ export function Step3GuestForm({
   onConfirmed,
 }: Step3GuestFormProps) {
   const { t, i18n } = useTranslation(['booking', 'common', 'errors']);
-  const [guestName, setGuestName] = useState('');
-  const [guestEmail, setGuestEmail] = useState('');
-  const [dialCode, setDialCode] = useState('+1');
-  const [localPhone, setLocalPhone] = useState('');
-  const [notes, setNotes] = useState('');
+  const [guestName, setGuestName] = useState(initialDraft?.guestName ?? '');
+  const [guestEmail, setGuestEmail] = useState(initialDraft?.guestEmail ?? '');
+  const [dialCode, setDialCode] = useState(initialDraft?.dialCode ?? '+1');
+  const [localPhone, setLocalPhone] = useState(initialDraft?.localPhone ?? '');
+  const [notes, setNotes] = useState(initialDraft?.notes ?? '');
+  useEffect(
+    () => onDraftChange?.({ guestName, guestEmail, dialCode, localPhone, notes }),
+    [guestName, guestEmail, dialCode, localPhone, notes, onDraftChange],
+  );
   const [policyAgreed, setPolicyAgreed] = useState(false);
   const [groupAgreed, setGroupAgreed] = useState(false);
   const isGroup = pax >= DEPOSIT_MIN_PAX;
