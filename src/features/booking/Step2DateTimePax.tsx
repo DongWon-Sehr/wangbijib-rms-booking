@@ -367,17 +367,14 @@ export function Step2DateTimePax({
           </p>
         )}
 
-        {paxValid && isGroup9Plus && (
+        {paxValid && isGroup9Plus && availabilityQuery.data && (
           <div
             role="status"
             className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"
           >
-            {availabilityQuery.data && (
-              <p className="font-semibold">
-                {t('booking:depositBanner', { amount: availabilityQuery.data.depositAmountUsd })}
-              </p>
-            )}
-            <p>{t('booking:groupStageNotice')}</p>
+            <p className="font-semibold">
+              {t('booking:depositBanner', { amount: availabilityQuery.data.depositAmountUsd })}
+            </p>
           </div>
         )}
       </div>
@@ -634,7 +631,7 @@ export function Step2DateTimePax({
         </div>
         <button
           type="button"
-          disabled={!paxValid || !dateValid || !slotTime || isGroup9Plus}
+          disabled={!paxValid || !dateValid || !slotTime}
           onClick={onContinue}
           className="min-h-11 shrink-0 rounded-xl bg-[#8B2635] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#711E2A] disabled:cursor-not-allowed disabled:bg-stone-300"
         >
