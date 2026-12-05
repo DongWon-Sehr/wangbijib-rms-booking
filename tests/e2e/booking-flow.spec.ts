@@ -1248,6 +1248,11 @@ test('brand header mirrors the official GNB; lookup + language sit in the bar ab
   const stepperBox = (await page.getByRole('list', { name: 'Booking progress' }).boundingBox())!;
   expect(barBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 1);
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(stepperBox.y + 1);
+  // Both items sit on the right: lookup link immediately left of the language selector.
+  const findBox = (await bar.getByRole('link', { name: 'Find My Reservation' }).boundingBox())!;
+  const langBox = (await bar.getByRole('combobox', { name: 'Language' }).boundingBox())!;
+  expect(findBox.x + findBox.width).toBeLessThanOrEqual(langBox.x);
+  expect(findBox.x).toBeGreaterThan(barBox.x + barBox.width / 3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await bar.getByRole('combobox', { name: 'Language' }).selectOption('ko');
   await expect(bar.getByRole('link', { name: '예약 조회' })).toBeVisible();
@@ -1255,5 +1260,7 @@ test('brand header mirrors the official GNB; lookup + language sit in the bar ab
   await bar.getByRole('link', { name: 'Find My Reservation' }).click();
   await expect(page).toHaveURL(/\/manage\/find$/);
   await expect(page.getByTestId('locale-bar').getByRole('combobox', { name: 'Language' })).toBeVisible();
-  await expect(page.locator('footer').getByRole('link', { name: 'INSTAGRAM' })).toHaveAttribute('target', '_blank');
+  // Footer is logo only (no links, no ticker).
+  await expect(page.locator('footer').getByRole('img', { name: 'Wangbijib' })).toBeVisible();
+  await expect(page.locator('footer a')).toHaveCount(0);
 });
