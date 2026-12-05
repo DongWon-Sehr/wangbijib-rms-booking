@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandFooter } from './components/layout/BrandFooter';
 import { BrandHeader } from './components/layout/BrandHeader';
+import { LocaleBar } from './components/layout/LocaleBar';
 import { BookingWizard } from './features/booking/BookingWizard';
 import { Step5Confirmed } from './features/booking/Step5Confirmed';
 import { FindReservationPage } from './features/manage/FindReservationPage';
@@ -51,6 +52,7 @@ export function App() {
         <BrowserRouter>
           <div className="min-h-screen bg-white">
             <BrandHeader />
+            <LocaleBar />
             <Routes>
               <Route path="/" element={<BookingWizard />} />
               <Route path="/confirmed/:code" element={<Step5Confirmed />} />

@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.29  
-**최근작성일:** 2026.12.05 22:05:22  
+**버전:** Draft 0.30  
+**최근작성일:** 2026.12.05 22:12:59  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -19,12 +19,13 @@
   - 이중 `iframe`(Squarespace → Booking → PayPal JS SDK / 3DS) 중첩 시 브라우저 보안 정책으로 결제창이 차단되고 모바일 스크롤·키보드 이슈가 발생하므로 독립 페이지를 표준으로 한다.
 - **URL 딥링크 파라미터:**
   - `?store=<slug>`: `bookingMode === "ONLINE"`인 유효한 지점 `slug`(예: `?store=myeongdong-central`)가 전달되면 Step 1에서 해당 지점을 사전 선택하고 바로 Step 2(날짜·시간·인원)로 진입한다. 워크인 전용 지점(`bookingMode === "WALK_IN_ONLY"`, 예: `myeongdong-main`)이나 유효하지 않은 `slug`(API에서 제외된 `HIDDEN` 지점 포함)는 Step 1에 머무르며 안내 배너를 노출한다.
-  - `?lang=<locale>`: 지원 언어(`en`, `ko`, `ja`, `zh`)를 즉시 적용하고 `localStorage`에 저장한다.
+  - `?lang=<locale>`: 지원 언어(현재 `en`, `ko` — `src/i18n/index.ts` `SUPPORTED_LOCALES` 목록)를 즉시 적용하고 `localStorage`(`wbj_locale`)에 저장한다. 파라미터·저장값이 없으면 브라우저 언어 목록(`navigator.languages`)에서 지원 언어를 순서대로 찾아 쓰고, 없으면 `en` 이다. 언어 추가는 로케일 파일 + `SUPPORTED_LOCALES`·`LOCALE_LABELS`(선택 목록의 자국어 이름)·i18n `resources` 항목 추가로 끝나도록 목록 기반으로 처리한다.
 - **브랜드 통일성 & 모바일 우선(Mobile-First):**
   - **공식 홈페이지 GNB 미러링(`BrandHeader`):** 고객이 같은 사이트로 느끼도록 Squarespace 공식 홈페이지 헤더를 그대로 재현한다. 2026.12.05 공식 사이트 실측 기준.
     - 데스크톱(`md` 이상): 왼쪽 공식 로고 이미지(`public/brand/wangbijib-logo.png`, 높이 70px, 좌우 여백 `4vw`, 상하 약 29px), 오른쪽 메뉴 `Menu` → `Branches` → `Reservations`(15~16px, 검정, 간격 21.6px) 순서와 Instagram 아이콘. 활성·hover 표시는 공식과 같은 1px 밑줄이다. 헤더는 공식과 같이 흰 배경·비고정(스크롤 시 함께 이동)이다.
     - 링크: 로고는 `https://www.wangbijib-restaurant.com/`, `Menu`·`Branches`는 공식 사이트 절대 URL(`/menu`, `/branches`)로 **같은 탭** 이동(`target="_blank"` 금지). `Reservations`는 현재 항목(`aria-current="page"`, 밑줄)으로 예약 홈(`/`, 위저드 초기화)으로 이동한다. Instagram 아이콘은 공식과 같이 새 탭(`noopener noreferrer`)으로 `@wangbijib_official` 을 연다(공식 헤더 아이콘은 현재 Squarespace 기본값 `instagram.com/squarespace` 를 가리키는 설정 누락이라 예약 사이트는 실제 계정으로 연결).
-    - 예약 전용 기능: 데스크톱은 메뉴 오른쪽에 얇은 구분선 뒤 `Find My Reservation` 링크와 언어 선택(`Language` 드롭다운)을 같은 글꼴로 배치한다. 모바일은 헤더에 로고·언어 선택·햄버거(두 줄)만 두고, 햄버거를 누르면 공식과 같은 전체 화면 흰 메뉴(가운데 정렬 큰 글씨 `Menu`·`Branches`·`Reservations`, 그 아래 `Find My Reservation`, 하단 Instagram 아이콘, 오른쪽 위 X 닫기)를 연다. 메뉴는 공통 `Modal` 을 사용해 ESC 닫기·포커스 트랩·닫기 버튼 초기 포커스·햄버거로 포커스 복귀, `aria-expanded`·`aria-label`(`Open Menu`/`Close Menu`)을 적용한다.
+    - 헤더(GNB)에는 공식 사이트에 없는 항목을 두지 않는다(공식 메뉴 ↔ 예약 사이트를 오갈 때 헤더가 바뀌지 않도록). 모바일은 헤더에 로고·햄버거(두 줄)만 두고, 햄버거를 누르면 공식과 같은 전체 화면 흰 메뉴(가운데 정렬 큰 글씨 `Menu`·`Branches`·`Reservations`, 하단 Instagram 아이콘, 오른쪽 위 X 닫기)를 연다. 메뉴는 공통 `Modal` 을 사용해 ESC 닫기·포커스 트랩·닫기 버튼 초기 포커스·햄버거로 포커스 복귀, `aria-expanded`·`aria-label`(`Open Menu`/`Close Menu`)을 적용한다.
+    - **예약 조회·언어 선택 바(`LocaleBar`):** `Find My Reservation`(예약 조회, 돋보기 아이콘, `/manage/find`, 해당 페이지에서는 `aria-current="page"`) 링크를 왼쪽에, 언어 선택(지구본 아이콘 + 자국어 이름 드롭다운, `aria-label` `Language`/`언어`)을 오른쪽에 둔 작은 바를 헤더 아래·스텝 표시 위에 둔다. 예약 위저드뿐 아니라 완료·관리(`/r/:token`)·예약 조회·404 화면 등 모든 페이지에 같은 위치로 표시한다(13~14px 회색 글씨, 최소 높이 40px 터치 영역, 키보드 포커스 링 `#8B2635`, 360px 폭에서도 가로 넘침 없음).
     - 기존 헤더의 `Official Site` 새 탭 링크는 제거했다(로고·메뉴가 공식 사이트로 같은 탭 복귀). Step 5의 `Back to Official Site` 링크도 같은 탭이다. 예약 사이트 → 공식 사이트 링크는 모두 같은 탭이며, 새 탭은 외부 소셜(Instagram·Facebook)과 Google 지도만 허용한다.
   - **공식 푸터 미러링(`BrandFooter`):** 공식 푸터와 같은 3열(`BUSINESS HOURS`: `ALL DAYS 11AM ~ 11PM`·`LAST ORDER 9PM` / `LOCATION`: `MYEONGDONG`·`JONGRO`·`CITY HALL`·`EULJIRO`(링크 없음) / `CONNECT WITH US`: `FACEBOOK`·`INSTAGRAM` 밑줄 링크, 공식과 같이 새 탭), 가운데 로고, 하단 `MONDAY - SUNDAY 11:30AM - 11PM ✸ LAST ORDER 9PM ✸` 띠(공식은 가로 스크롤 애니메이션, 예약 사이트는 정적 표시)를 둔다. 공식 푸터에 저작권 문구가 없어 예약 사이트에도 두지 않는다. 문구는 i18n(`en`·`ko`)으로 관리한다. ( **참고** ) 공식 푸터의 영업시간(`11AM`)과 하단 띠(`11:30AM`)가 서로 달라 공식 사이트 문구 정리가 필요하다.
   - **파비콘·제목·글꼴:** 공식 사이트 파비콘(소유주 로고, Squarespace에 올린 1000×1000 이미지)을 받아 `public/favicon.png`(48px)·`public/apple-touch-icon.png`(180px)로 둔다(공식에는 apple-touch-icon 지정이 없어 같은 이미지로 생성). 문서 제목은 공식 패턴 `<페이지> | <사이트>` 를 따라 `Reservations | Wangbijib Seoul`(ko: `예약 | Wangbijib Seoul`)이며 언어 변경 시 갱신한다. 공식 글꼴은 Squarespace 라이선스의 Adobe Fonts(Typekit) `acumin-pro-semi-condensed`(본문·메뉴)와 `kepler-std-condensed-display`(대형 제목)라 재사용할 수 없으므로, 가장 가까운 무료 글꼴 **Barlow Semi Condensed** (400·600, `@fontsource` 자체 호스팅, CSP 변경 없음)를 사이트 전체 기본 글꼴로 쓴다(한글은 시스템 글꼴로 대체). 페이지 배경은 공식과 같은 흰색(`#FFFFFF`)이며 버튼 등 예약 UI 강조색(`#8B2635`)은 유지한다.
