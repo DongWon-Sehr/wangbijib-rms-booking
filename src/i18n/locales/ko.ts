@@ -25,6 +25,7 @@ export const ko = {
     step1Title: '지점 선택',
     step2Title: '인원 · 날짜 · 시간',
     step3Title: '예약자 정보',
+    step4Title: '보증금 결제',
     step5Title: '예약 완료',
     newlyOpened: '신규 오픈',
     walkInOnly: '워크인 전용',

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useBranches, type PublicBranch } from '../../api/queries';
 import { Stepper } from '../../components/layout/Stepper';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
+import { DEPOSIT_MIN_PAX } from '../../utils/policy';
 import { Step1Branch } from './Step1Branch';
 import { Step2DateTimePax } from './Step2DateTimePax';
 import { Step3GuestForm } from './Step3GuestForm';
@@ -78,7 +79,10 @@ export function BookingWizard() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:py-8">
-      <Stepper currentStep={step} />
+      <Stepper
+        currentStep={pendingDeposit ? 4 : step}
+        requiresDeposit={pax >= DEPOSIT_MIN_PAX || pendingDeposit !== null}
+      />
 
       {branchesQuery.isLoading ? (
         <p className="py-12 text-center text-sm text-stone-500">{t('common:loading')}</p>

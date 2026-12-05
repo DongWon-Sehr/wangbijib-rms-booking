@@ -1,22 +1,34 @@
 import { useTranslation } from 'react-i18next';
 
 interface StepperProps {
-  currentStep: 1 | 2 | 3 | 5;
+  currentStep: 1 | 2 | 3 | 4 | 5;
+  requiresDeposit?: boolean;
 }
 
-export function Stepper({ currentStep }: StepperProps) {
+export function Stepper({ currentStep, requiresDeposit = false }: StepperProps) {
   const { t } = useTranslation('booking');
-  const steps: Array<{ id: 1 | 2 | 3 | 5; num: number; label: string }> = [
-    { id: 1, num: 1, label: t('step1Title') },
-    { id: 2, num: 2, label: t('step2Title') },
-    { id: 3, num: 3, label: t('step3Title') },
-    { id: 5, num: 4, label: t('step5Title') },
-  ];
+  const steps: Array<{ id: 1 | 2 | 3 | 4 | 5; num: number; label: string }> = requiresDeposit
+    ? [
+        { id: 1, num: 1, label: t('step1Title') },
+        { id: 2, num: 2, label: t('step2Title') },
+        { id: 3, num: 3, label: t('step3Title') },
+        { id: 4, num: 4, label: t('step4Title') },
+        { id: 5, num: 5, label: t('step5Title') },
+      ]
+    : [
+        { id: 1, num: 1, label: t('step1Title') },
+        { id: 2, num: 2, label: t('step2Title') },
+        { id: 3, num: 3, label: t('step3Title') },
+        { id: 5, num: 4, label: t('step5Title') },
+      ];
 
   const activeIdx = steps.findIndex((s) => s.id === currentStep);
 
   return (
-    <ol aria-label="Booking progress" className="grid grid-cols-4 gap-2">
+    <ol
+      aria-label="Booking progress"
+      className={`grid gap-2 ${requiresDeposit ? 'grid-cols-5' : 'grid-cols-4'}`}
+    >
       {steps.map((step, idx) => {
         const done = idx < activeIdx;
         const active = idx === activeIdx;
