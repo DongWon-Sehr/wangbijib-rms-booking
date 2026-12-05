@@ -12,3 +12,9 @@ export function getPaxIssue(pax: number, branchMaxPax: number): PaxIssue | null 
   if (pax > branchMaxPax) return 'BRANCH_MAX';
   return null;
 }
+
+/** Group deposit hold (booking-spec.md Step 2): 9–19 pax $100, then +$100 per started 10 guests. */
+export function calcDepositUsd(pax: number): number {
+  if (pax < DEPOSIT_MIN_PAX) return 0;
+  return 100 + Math.ceil(Math.max(0, pax - 19) / 10) * 100;
+}

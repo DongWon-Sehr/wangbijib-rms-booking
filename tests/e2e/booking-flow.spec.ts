@@ -71,6 +71,8 @@ interface MockOptions {
   cancelErrors?: string[];
   /** First PATCH simulates a change from another tab and returns 409 VERSION_CONFLICT. */
   patchConflictOnce?: boolean;
+  /** Server clock ahead of the device by this many ms (sent as the Date header). */
+  serverClockAheadMs?: number;
 }
 
 const apiError = (code: string, message = code) => ({ error: { code, message } });
@@ -81,6 +83,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     availabilitySessions: [] as string[],
     reservationKeys: [] as string[],
     cancelKeys: [] as string[],
+    authorizeOrders: [] as string[],
   };
   const issuedSessions = new Set<string>();
   let revokeFirstSession = Boolean(opts.availability401Once);
@@ -177,6 +180,30 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     const nextError = reservationErrors.shift();
     if (nextError) {
       await route.fulfill({ status: 409, json: apiError(nextError) });
+      return;
+    }
+    const body9 = route.request().postDataJSON();
+    if (body9.pax >= 9 && !opts.activeConflict) {
+      const serverNow = Date.now() + (opts.serverClockAheadMs ?? 0);
+      state.code = `WBJ-GRP${rec.reservationKeys.length}`;
+      await route.fulfill({
+        status: 201,
+        headers: {
+          date: new Date(serverNow).toUTCString(),
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'Date',
+        },
+        json: {
+          data: {
+            reservationCode: state.code,
+            status: 'PENDING_PAYMENT',
+            depositStatus: 'PENDING',
+            depositAmountUsd: body9.pax >= 20 ? 200 : 100,
+            paymentExpiresAt: new Date(serverNow + 15 * 60_000).toISOString(),
+            paypal: { orderId: `ORDER-${state.code}` },
+          },
+        },
+      });
       return;
     }
     if (opts.activeConflict) {
@@ -363,6 +390,13 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
           cancelledAt: new Date().toISOString(),
         },
       },
+    });
+  });
+
+  await page.route('**/api/v1/public/reservations/*/paypal/authorize', async (route) => {
+    rec.authorizeOrders.push((route.request().postDataJSON() as { orderId: string }).orderId);
+    await route.fulfill({
+      json: { data: { reservationCode: state.code, status: 'CONFIRMED', depositStatus: 'AUTHORIZED' } },
     });
   });
 
@@ -668,4 +702,151 @@ test('modals close on Escape and return focus to the opener', async ({ page }) =
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
+});
+
+const kstYmd = (daysAhead: number) =>
+  new Date(Date.now() + 9 * 3_600_000 + daysAhead * 86_400_000).toISOString().slice(0, 10);
+
+async function reachGroupStep3(page: Page, pax: string) {
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.locator('#pax-input').fill(pax);
+  // Outside the D-2 penalty window (the wizard defaults to tomorrow).
+  await page.getByTestId(`date-opt-${kstYmd(5)}`).click();
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+}
+
+test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold -> Step 5 deposit card', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { serverClockAheadMs: 10 * 60_000 });
+  await reachGroupStep3(page, '10');
+
+  await expect(page.getByTestId('step3-deposit-estimate')).toContainText('$100 USD');
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' });
+  await page.getByRole('checkbox').first().check();
+  await expect(submit).toBeDisabled();
+  await page.getByTestId('group-deposit-consent').check();
+  await submit.click();
+
+  // Step 4: expiry is server time + 15 min with the server 10 min ahead; with the Date-header
+  // correction the timer shows ~15:00 (device clock alone would show ~25:00).
+  await expect(page.getByTestId('deposit-timer')).toHaveText(/^1[45]:\d\d$/);
+  await expect(page.getByTestId('penalty-table')).toContainText('2 days before');
+  await expect(page.getByTestId('penalty-window-warning')).toHaveCount(0);
+  const pay = page.getByTestId('sandbox-paypal-authorize-btn');
+  await expect(pay).toBeDisabled();
+  await page.getByTestId('deposit-consent').check();
+  await pay.click();
+
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  await expect(page.getByTestId('confirmed-deposit-card')).toContainText('$100 USD — Authorization Hold Active');
+  expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1']);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+});
+
+test('9+ group: Step 4 survives a refresh and Back asks before leaving', async ({ page }) => {
+  await mockBookingApi(page);
+  await reachGroupStep3(page, '25');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($200 USD)' }).click();
+  await expect(page.getByTestId('deposit-amount')).toHaveText('$200.00 USD');
+
+  await page.reload();
+  await expect(page.getByTestId('deposit-amount')).toHaveText('$200.00 USD');
+  await expect(page.getByText('WBJ-GRP1')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  const modal = page.getByTestId('leave-deposit-modal');
+  await expect(modal).toBeVisible();
+  await modal.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+});
+
+test('9+ group: browser Back on Step 4 confirms, and resubmitting uses a new Idempotency-Key', async ({ page }) => {
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' });
+  await submit.click();
+  await expect(page.getByTestId('deposit-timer')).toBeVisible();
+
+  await page.goBack();
+  const modal = page.getByTestId('leave-deposit-modal');
+  await modal.getByRole('button', { name: 'Stay and pay' }).click();
+  await expect(page.getByTestId('deposit-timer')).toBeVisible();
+
+  await page.goBack();
+  await modal.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  await submit.click();
+  await expect(page.getByTestId('deposit-timer')).toBeVisible();
+  expect(rec.reservationKeys).toHaveLength(2);
+  expect(rec.reservationKeys[1]).not.toBe(rec.reservationKeys[0]);
+});
+
+test('9+ group: D-1 visit shows the penalty-window warning on Step 4', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.locator('#pax-input').fill('10');
+  await page.getByTestId(`date-opt-${kstYmd(1)}`).click();
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: /Continue to Deposit Hold/ }).click();
+  await expect(page.getByTestId('penalty-window-warning')).toContainText('penalty window');
+});
+
+test('manage: deposit section, penalty branch hint, D-2 date lock and pax-decrease banner', async ({ page }) => {
+  await mockBookingApi(page, {
+    manageOverrides: {
+      reservedDate: kstYmd(1),
+      pax: 12,
+      depositStatus: 'AUTHORIZED',
+      totalAuthorizedAmountUsd: 200,
+      depositExpiresAt: new Date(Date.now() + 20 * 86_400_000).toISOString(),
+      cancellationPreview: { tier: 'D1', penaltyRate: 100, penaltyAmountUsd: 200, releaseAmountUsd: 0 },
+    },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+
+  const deposit = page.getByTestId('deposit-section');
+  await expect(page.getByTestId('deposit-status')).toHaveText('Hold Active');
+  await expect(page.getByTestId('deposit-total')).toHaveText('$200 USD');
+  await expect(deposit).toContainText('Hold valid until');
+  await expect(page.getByTestId('deposit-retained')).toContainText('$200 USD');
+
+  const hint = page.getByTestId('branch-hint').first();
+  await expect(hint).toContainText("please don't cancel");
+  await expect(hint.getByRole('link')).toHaveAttribute('href', /^mailto:wangbijib@gmail\.com\?subject=.*WBJ-E2E123/);
+
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await expect(page.getByTestId('date-lock-banner')).toBeVisible();
+  await expect(page.locator('#mod-date')).toBeDisabled();
+  await expect(page.getByTestId('pax-decrease-banner')).toHaveCount(0);
+  await page.locator('#mod-pax').fill('6');
+  await expect(page.getByTestId('pax-decrease-banner')).toContainText('$200 USD');
+
+  // Saving a decrease goes through the confirm modal first (booking-spec.md 4.2).
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const confirm = page.getByTestId('pax-decrease-modal');
+  await expect(confirm).toContainText('$200 USD');
+  await confirm.getByRole('button', { name: 'Back' }).click();
+  await expect(confirm).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await confirm.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
 });

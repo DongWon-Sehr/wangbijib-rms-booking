@@ -1,5 +1,5 @@
 import { Mail } from 'lucide-react';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
@@ -12,7 +12,7 @@ import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { getKstWeekdayIndex } from '../../utils/kst';
 import { isValidE164, toE164 } from '../../utils/phone';
-import { POLICY_VERSION } from '../../utils/policy';
+import { calcDepositUsd, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
 import type { PendingDepositData } from './Step4DepositPayPal';
 
 const ENGLISH_NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
@@ -22,6 +22,8 @@ interface Step3GuestFormProps {
   date: string;
   slotTime: string;
   pax: number;
+  /** Incremented when the user abandons Step 4: the next submit must use a new Idempotency-Key. */
+  idempotencyEpoch?: number;
   onBack: () => void;
   onSlotConflict: (message: string) => void;
   onActiveReservationExists: () => void;
@@ -46,6 +48,7 @@ export function Step3GuestForm({
   date,
   slotTime,
   pax,
+  idempotencyEpoch = 0,
   onBack,
   onSlotConflict,
   onActiveReservationExists,
@@ -59,12 +62,19 @@ export function Step3GuestForm({
   const [localPhone, setLocalPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [policyAgreed, setPolicyAgreed] = useState(false);
+  const [groupAgreed, setGroupAgreed] = useState(false);
+  const isGroup = pax >= DEPOSIT_MIN_PAX;
+  const depositEstimate = calcDepositUsd(pax);
+  const consentsOk = policyAgreed && (!isGroup || groupAgreed);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [resetSignal, setResetSignal] = useState(0);
   // Same key for retries of the same request; new key once the body changes or after a MISMATCH (booking-spec.md 6.4).
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const policyTitleId = useId();
+  useEffect(() => {
+    if (idempotencyEpoch > 0) idempotencyRef.current = null;
+  }, [idempotencyEpoch]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -105,7 +115,7 @@ export function Step3GuestForm({
       setSubmitError(t('errors:VALIDATION_ERROR'));
       return;
     }
-    if (!policyAgreed) {
+    if (!consentsOk) {
       setSubmitError(t('errors:VALIDATION_ERROR'));
       return;
     }
@@ -156,9 +166,11 @@ export function Step3GuestForm({
       if (data.status === 'PENDING_PAYMENT' && data.paypal && data.paymentExpiresAt) {
         onPendingDeposit({
           reservationCode: data.reservationCode,
+          branchSlug: branch.slug,
           depositAmountUsd: data.depositAmountUsd,
           paymentExpiresAt: data.paymentExpiresAt,
           orderId: data.paypal.orderId,
+          clockOffsetMs: data.clockOffsetMs,
           summary,
         });
         return;
@@ -204,6 +216,11 @@ export function Step3GuestForm({
               </span>{' '}
               · {t('common:guestCount', { count: pax })}
             </p>
+            {isGroup && (
+              <p data-testid="step3-deposit-estimate" className="mt-1 text-xs font-semibold text-amber-900">
+                {t('booking:depositEstimate', { amount: depositEstimate })}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -333,6 +350,26 @@ export function Step3GuestForm({
           </label>
         </div>
 
+        {isGroup && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                data-testid="group-deposit-consent"
+                checked={groupAgreed}
+                onChange={(e) => setGroupAgreed(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
+              />
+              <span className="space-y-1.5 text-xs leading-relaxed text-amber-950">
+                <span className="block font-semibold">{t('booking:groupConsentTitle', { amount: depositEstimate })}</span>
+                <span className="block">{t('booking:groupConsentRelease')}</span>
+                <span className="block">{t('booking:groupConsentPenalty')}</span>
+                <span className="block">{t('booking:groupConsentPaxDate')}</span>
+              </span>
+            </label>
+          </div>
+        )}
+
         <TurnstileBox onToken={setTurnstileToken} resetSignal={resetSignal} />
         {!session.ready && <TurnstileBox onToken={session.onToken} resetSignal={session.resetSignal} />}
 
@@ -351,10 +388,14 @@ export function Step3GuestForm({
 
         <button
           type="submit"
-          disabled={submitting || !policyAgreed || nameInvalid || phoneInvalid}
+          disabled={submitting || !consentsOk || nameInvalid || phoneInvalid}
           className="min-h-12 w-full rounded-xl bg-[#8B2635] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#711E2A] disabled:cursor-not-allowed disabled:bg-stone-300"
         >
-          {submitting ? t('booking:submitting') : t('booking:confirmReservation')}
+          {submitting
+            ? t('booking:submitting')
+            : isGroup
+              ? t('booking:continueToDeposit', { amount: depositEstimate })
+              : t('booking:confirmReservation')}
         </button>
       </form>
 
