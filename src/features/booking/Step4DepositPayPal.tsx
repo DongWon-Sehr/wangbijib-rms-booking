@@ -38,6 +38,21 @@ export function clearPendingPayment(): void {
   }
 }
 
+/** mm:ss for the Step 4 countdown; never negative. */
+export function formatCountdown(secondsLeft: number): string {
+  const s = Math.max(0, Math.floor(secondsLeft));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Screen-reader announcement key for the countdown: only at 5 / 2 / 1 minute thresholds, not every tick. */
+export function countdownAnnouncementKey(secondsLeft: number): string | null {
+  if (secondsLeft <= 0) return null; // expiry is announced by the expired alert itself
+  if (secondsLeft <= 60) return 'booking:timerOneMinute';
+  if (secondsLeft <= 120) return 'booking:timerTwoMinutes';
+  if (secondsLeft <= 300) return 'booking:timerFiveMinutes';
+  return null;
+}
+
 export function remainingMs(pending: Pick<PendingDepositData, 'paymentExpiresAt' | 'clockOffsetMs'>, now = Date.now()) {
   return Date.parse(pending.paymentExpiresAt) - (now + (pending.clockOffsetMs || 0));
 }
@@ -61,6 +76,7 @@ export function loadPendingPayment(now = Date.now()): PendingDepositData | null 
 interface Step4DepositPayPalProps {
   pending: PendingDepositData;
   onAuthorized: (summary: ConfirmedSummary) => void;
+  /** Called from the "start again" action shown after the payment time runs out. */
   onExpired: () => void;
   onBack: () => void;
   /** Overrides the authorize call (manage re-authorization uses `authorize-additional`). */
@@ -121,7 +137,7 @@ export function Step4DepositPayPal({
     const id = setInterval(() => {
       const left = Math.max(0, Math.floor(remainingMs(pending) / 1000));
       setSecondsLeft(left);
-      if (left === 0) onExpiredRef.current();
+      if (left === 0) clearInterval(id);
     }, 1000);
     return () => clearInterval(id);
   }, [pending]);
@@ -137,7 +153,7 @@ export function Step4DepositPayPal({
       onAuthorized(pending.summary);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'PAYMENT_TTL_EXPIRED') {
-        onExpiredRef.current();
+        setSecondsLeft(0);
         return;
       }
       if (onAuthorizeError?.(err)) return;
@@ -196,11 +212,9 @@ export function Step4DepositPayPal({
     };
   }, [paypalClientId, pending.orderId, sdkAttempt, t]);
 
-  const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
-  const secs = String(secondsLeft % 60).padStart(2, '0');
+  const expired = secondsLeft <= 0;
   // Announce only threshold warnings, not every tick (booking-spec.md 6.6).
-  const timerWarning =
-    secondsLeft <= 60 ? t('booking:timerOneMinute') : secondsLeft <= 300 ? t('booking:timerFiveMinutes') : '';
+  const announcementKey = countdownAnnouncementKey(secondsLeft);
   const penaltyRows = t('booking:penaltyTableRows', { returnObjects: true }) as Array<{
     tier: string;
     penalty: string;
@@ -225,16 +239,21 @@ export function Step4DepositPayPal({
             {t('booking:depositTitle')}
           </h2>
         </div>
-        <span
-          role="timer"
-          aria-label={t('booking:timerLabel')}
-          data-testid="deposit-timer"
-          className="rounded-full bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900"
-        >
-          {mins}:{secs}
+        <span className="flex items-center gap-1.5 text-xs text-stone-600">
+          <span aria-hidden="true">{t('booking:timerVisibleLabel')}</span>
+          <span
+            role="timer"
+            aria-label={t('booking:timerLabel')}
+            data-testid="deposit-timer"
+            className={`rounded-full px-2.5 py-1 font-mono text-xs font-bold ${
+              secondsLeft <= 60 ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-900'
+            }`}
+          >
+            {formatCountdown(secondsLeft)}
+          </span>
         </span>
-        <span aria-live="polite" className="sr-only">
-          {timerWarning}
+        <span aria-live="polite" className="sr-only" data-testid="deposit-timer-announcement">
+          {announcementKey ? t(announcementKey) : ''}
         </span>
       </div>
 
@@ -308,65 +327,86 @@ export function Step4DepositPayPal({
         </div>
       )}
 
-      <label htmlFor={consentId} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5">
-        <input
-          id={consentId}
-          type="checkbox"
-          data-testid="deposit-consent"
-          checked={consented}
-          onChange={(e) => setConsented(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
-        />
-        <span className="text-xs leading-relaxed text-stone-800">
-          {t('booking:depositConsentLabel', { amount })}
-        </span>
-      </label>
-
-      {notice && (
-        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
-          {notice}
+      {expired ? (
+        <div
+          role="alert"
+          data-testid="deposit-expired"
+          className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+        >
+          <p className="font-bold">{t('booking:timerExpiredTitle')}</p>
+          <p className="text-xs leading-relaxed">{t('booking:timerExpiredBody')}</p>
+          <button
+            type="button"
+            data-testid="deposit-restart-btn"
+            onClick={() => onExpiredRef.current()}
+            className="min-h-11 w-full rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A]"
+          >
+            {t('booking:timerRestart')}
+          </button>
         </div>
-      )}
-      {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
-          {error}
-        </div>
-      )}
+      ) : (
+        <>
+          <label htmlFor={consentId} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5">
+            <input
+              id={consentId}
+              type="checkbox"
+              data-testid="deposit-consent"
+              checked={consented}
+              onChange={(e) => setConsented(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
+            />
+            <span className="text-xs leading-relaxed text-stone-800">
+              {t('booking:depositConsentLabel', { amount })}
+            </span>
+          </label>
 
-      {paypalClientId ? (
-        sdkFailed ? (
-          <div role="alert" data-testid="paypal-sdk-error" className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
-            <p>{t('booking:paypalSdkLoadFailed')}</p>
+          {notice && (
+            <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+              {notice}
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+              {error}
+            </div>
+          )}
+
+          {paypalClientId ? (
+            sdkFailed ? (
+              <div role="alert" data-testid="paypal-sdk-error" className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
+                <p>{t('booking:paypalSdkLoadFailed')}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSdkFailed(false);
+                    setSdkAttempt((n) => n + 1);
+                  }}
+                  className="min-h-10 rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white"
+                >
+                  {t('booking:paypalSdkRetry')}
+                </button>
+              </div>
+            ) : (
+              // `inert` keeps the PayPal buttons unclickable until the penalty consent is checked.
+              <div
+                ref={containerRef}
+                inert={!consented}
+                aria-disabled={!consented}
+                className={`min-h-[48px] transition ${consented ? '' : 'opacity-40'}`}
+              />
+            )
+          ) : (
             <button
               type="button"
-              onClick={() => {
-                setSdkFailed(false);
-                setSdkAttempt((n) => n + 1);
-              }}
-              className="min-h-10 rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white"
+              disabled={authorizing || !consented}
+              onClick={() => void finalizeAuthorize(pending.orderId)}
+              data-testid="sandbox-paypal-authorize-btn"
+              className="min-h-12 w-full rounded-xl bg-[#0070BA] px-4 py-3 text-sm font-bold text-white hover:bg-[#005EA6] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {t('booking:paypalSdkRetry')}
+              {authorizing ? t('booking:authorizingHold') : t('booking:authorizeHoldButton', { amount })}
             </button>
-          </div>
-        ) : (
-          // `inert` keeps the PayPal buttons unclickable until the penalty consent is checked.
-          <div
-            ref={containerRef}
-            inert={!consented}
-            aria-disabled={!consented}
-            className={`min-h-[48px] transition ${consented ? '' : 'opacity-40'}`}
-          />
-        )
-      ) : (
-        <button
-          type="button"
-          disabled={authorizing || !consented}
-          onClick={() => void finalizeAuthorize(pending.orderId)}
-          data-testid="sandbox-paypal-authorize-btn"
-          className="min-h-12 w-full rounded-xl bg-[#0070BA] px-4 py-3 text-sm font-bold text-white hover:bg-[#005EA6] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {authorizing ? t('booking:authorizingHold') : t('booking:authorizeHoldButton', { amount })}
-        </button>
+          )}
+        </>
       )}
 
       <button

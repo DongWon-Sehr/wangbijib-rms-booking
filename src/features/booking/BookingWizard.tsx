@@ -29,7 +29,7 @@ export function BookingWizard() {
   const queryClient = useQueryClient();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  // Resume Step 4 after refresh / 3DS redirect while the 15-minute TTL is still running.
+  // Resume Step 4 after refresh / 3DS redirect while the payment window is still running.
   const [pendingDeposit, setPendingDeposit] = useState<PendingDepositData | null>(() => loadPendingPayment());
   const [showLeaveDeposit, setShowLeaveDeposit] = useState(false);
   const [idempotencyEpoch, setIdempotencyEpoch] = useState(0);
@@ -185,13 +185,8 @@ export function BookingWizard() {
             saveConfirmedSummary({ ...summary, depositAmountUsd: pendingDeposit.depositAmountUsd });
             navigate(`/confirmed/${summary.reservationCode}`);
           }}
-          onExpired={() => {
-            clearPendingPayment();
-            setPendingDeposit(null);
-            setStep2Banner(t('errors:PAYMENT_TTL_EXPIRED'));
-            setSlotTime(null);
-            goStep(2);
-          }}
+          // "Start again" after the payment time ran out: back to Step 3 with the entered details kept.
+          onExpired={leaveDeposit}
         />
       )}
 

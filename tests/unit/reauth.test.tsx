@@ -107,26 +107,28 @@ describe('AdditionalDepositModal', () => {
     expect(screen.getByTestId('reauth-summary')).toHaveTextContent('past the validity');
   });
 
-  it('routes PAYMENT_TTL_EXPIRED to onExpired and lets the caller handle other errors', async () => {
+  it('lets the caller handle errors; PAYMENT_TTL_EXPIRED shows the expired state, then onExpired', async () => {
     const spy = vi.spyOn(queries, 'authorizeAdditionalDeposit');
-    spy.mockRejectedValueOnce(new ApiError(409, 'PAYMENT_TTL_EXPIRED', 'expired'));
+    spy.mockRejectedValueOnce(new ApiError(502, 'PAYMENT_PROVIDER_ERROR', 'down'));
     const h = renderModal();
     fireEvent.click(screen.getByTestId('deposit-consent'));
     fireEvent.click(screen.getByTestId('sandbox-paypal-authorize-btn'));
-    await waitFor(() => expect(h.onExpired).toHaveBeenCalled());
-
-    spy.mockRejectedValueOnce(new ApiError(502, 'PAYMENT_PROVIDER_ERROR', 'down'));
-    fireEvent.click(screen.getByTestId('sandbox-paypal-authorize-btn'));
     await waitFor(() => expect(h.onAuthorizeError).toHaveBeenCalled());
     expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
+
+    spy.mockRejectedValueOnce(new ApiError(409, 'PAYMENT_TTL_EXPIRED', 'expired'));
+    fireEvent.click(screen.getByTestId('sandbox-paypal-authorize-btn'));
+    fireEvent.click(await screen.findByTestId('deposit-restart-btn'));
+    expect(h.onExpired).toHaveBeenCalled();
   });
 
-  it('expires at 00:00 and closes from the Close button', () => {
+  it('expires at 00:00 and closes from the Close button', async () => {
     const h = renderModal({
       pending: { token: 'tok-1', reauth: reauth({ paymentExpiresAt: new Date(Date.now() + 500).toISOString() }), clockOffsetMs: 0 },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(h.onClose).toHaveBeenCalled();
-    return waitFor(() => expect(h.onExpired).toHaveBeenCalled(), { timeout: 2500 });
+    fireEvent.click(await screen.findByTestId('deposit-restart-btn', {}, { timeout: 2500 }));
+    expect(h.onExpired).toHaveBeenCalled();
   });
 });
