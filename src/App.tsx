@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { BrandFooter } from './components/layout/BrandFooter';
 import { BrandHeader } from './components/layout/BrandHeader';
 import { BookingWizard } from './features/booking/BookingWizard';
 import { Step5Confirmed } from './features/booking/Step5Confirmed';
@@ -48,7 +49,7 @@ export function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <div className="min-h-screen bg-[#FAF8F5]">
+          <div className="min-h-screen bg-white">
             <BrandHeader />
             <Routes>
               <Route path="/" element={<BookingWizard />} />
@@ -57,6 +58,7 @@ export function App() {
               <Route path="/manage/find" element={<FindReservationPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            <BrandFooter />
           </div>
         </BrowserRouter>
       </QueryClientProvider>
