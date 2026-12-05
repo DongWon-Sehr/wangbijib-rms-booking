@@ -4,10 +4,14 @@ import { Trans, useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { useAvailability, type PublicBranch } from '../../api/queries';
 import { useBookingSession } from '../../api/useBookingSession';
+import { BackButton } from '../../components/ui/BackButton';
 import { LiveKstClock } from '../../components/ui/LiveKstClock';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { addDaysYmd, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
-import { CONTACT_EMAIL, DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX } from '../../utils/policy';
+import { CONTACT_EMAIL, DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
+
+const STEP_BTN =
+  'flex h-11 w-11 items-center justify-center rounded-full border border-stone-300 text-stone-800 transition hover:border-[#8B2635] hover:text-[#8B2635] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B2635] disabled:cursor-not-allowed disabled:border-stone-200 disabled:text-stone-300 disabled:hover:border-stone-200';
 
 interface Step2DateTimePaxProps {
   branch: PublicBranch;
@@ -84,8 +88,15 @@ export function Step2DateTimePax({
     return list;
   }, [todayKst, branch.maxAdvanceDays]);
 
-  const paxIssue = getPaxIssue(pax, branch.maxPax);
-  const paxValid = paxIssue === null;
+  const paxValid = getPaxIssue(pax, branch.maxPax) === null;
+  const atMax = pax >= effectiveMaxPax;
+  // Field text separate from pax so the field can be empty while retyping; pax keeps the last valid value.
+  const [paxText, setPaxText] = useState(String(pax));
+  useEffect(() => setPaxText(String(pax)), [pax]);
+  // A pax carried over from a branch with a higher max is pulled down to this branch's max.
+  useEffect(() => {
+    if (pax > effectiveMaxPax) onChangePax(effectiveMaxPax);
+  }, [pax, effectiveMaxPax, onChangePax]);
   const isGroup9Plus = pax >= DEPOSIT_MIN_PAX;
   const dateValid = date >= todayKst && date <= maxDateKst;
 
@@ -175,13 +186,7 @@ export function Step2DateTimePax({
               {branchName}
             </h1>
           </div>
-          <button
-            type="button"
-            onClick={onBack}
-            className="min-h-10 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
-          >
-            {t('common:back')}
-          </button>
+          <BackButton onClick={onBack} />
         </div>
 
         {opHours && (
@@ -279,78 +284,78 @@ export function Step2DateTimePax({
         </div>
       )}
 
-      {/* 1. Guests — compact row */}
+      {/* 1. Guests — stepper capped at the branch max (typing past it is clamped, not flagged) */}
       <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 sm:p-5">
-        <div className="flex items-center justify-between">
-          <label htmlFor="pax-input" className="flex items-center gap-2 text-sm font-bold text-stone-900">
-            <Users className="h-4 w-4 text-[#8B2635]" aria-hidden="true" />
-            {t('booking:guestsLabel')}
-          </label>
-          <span className="text-xs text-stone-500">
-            {t('booking:upToGuests', { maxPax: effectiveMaxPax })}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-            <button
-              key={n}
-              type="button"
-              disabled={n > effectiveMaxPax}
-              onClick={() => onChangePax(n)}
-              className={`h-10 min-w-10 flex-1 rounded-xl border text-sm font-semibold transition sm:flex-none sm:px-3.5 ${
-                pax === n
-                  ? 'border-[#8B2635] bg-[#8B2635] text-white'
-                  : 'border-stone-200 bg-white text-stone-700 hover:border-[#8B2635]/60'
-              }`}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <label htmlFor="pax-input" className="flex items-center gap-2 text-sm font-bold text-stone-900">
+              <Users className="h-4 w-4 shrink-0 text-[#8B2635]" aria-hidden="true" />
+              {t('booking:guestsLabel')}
+            </label>
+            <p
+              id="pax-hint"
+              data-testid="pax-max-hint"
+              className={`mt-0.5 pl-6 text-xs ${atMax ? 'font-semibold text-[#8B2635]' : 'text-stone-500'}`}
             >
-              {n}
-            </button>
-          ))}
-          <div className="ml-auto flex items-center gap-1.5">
+              {t('booking:upToGuests', { maxPax: effectiveMaxPax })}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               aria-label={t('booking:decreaseGuests')}
+              aria-controls="pax-input"
+              disabled={pax <= 1}
               onClick={() => onChangePax(Math.max(1, pax - 1))}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50"
+              className={STEP_BTN}
             >
-              <Minus className="h-3.5 w-3.5" />
+              <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
             <input
               id="pax-input"
-              type="number"
-              min={1}
-              max={99}
-              value={pax}
-              onChange={(e) => onChangePax(Number(e.target.value))}
-              className="h-10 w-14 rounded-xl border border-stone-200 text-center text-sm font-bold tabular-nums outline-none focus:border-[#8B2635]"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              aria-describedby="pax-hint"
+              value={paxText}
+              onChange={(e) => {
+                const next = sanitizePaxInput(e.target.value, effectiveMaxPax);
+                setPaxText(next);
+                if (next) onChangePax(Number(next));
+              }}
+              onBlur={() => setPaxText(String(pax))}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  onChangePax(Math.min(effectiveMaxPax, Math.max(1, pax + (e.key === 'ArrowUp' ? 1 : -1))));
+                }
+              }}
+              className="h-11 w-14 rounded-xl border border-stone-200 text-center text-lg font-bold text-stone-900 tabular-nums outline-none focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
             />
             <button
               type="button"
               aria-label={t('booking:increaseGuests')}
-              onClick={() => onChangePax(pax + 1)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50"
+              aria-controls="pax-input"
+              disabled={atMax}
+              onClick={() => onChangePax(Math.min(effectiveMaxPax, pax + 1))}
+              className={STEP_BTN}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {paxIssue && (
-          <div role="alert" data-testid="pax-error" className="space-y-1 text-xs font-medium text-red-700">
-            {paxIssue === 'INVALID' && <p>{t('booking:paxInvalid')}</p>}
-            {paxIssue === 'BRANCH_MAX' && <p>{t('booking:maxPaxForBranch', { maxPax: branch.maxPax })}</p>}
-            {paxIssue !== 'INVALID' && (
-              <p>
-                <Trans
-                  i18nKey="booking:groupContactNotice"
-                  components={{
-                    mail: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />,
-                  }}
-                />
-              </p>
-            )}
-          </div>
+        {atMax && (
+          <p data-testid="pax-group-contact" className="text-xs leading-relaxed text-stone-500">
+            <Trans
+              i18nKey="booking:groupContactNotice"
+              components={{
+                mail: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />,
+              }}
+            />
+          </p>
         )}
 
         {paxValid && isGroup9Plus && availabilityQuery.data && (

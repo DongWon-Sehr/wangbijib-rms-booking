@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.20  
-**최근작성일:** 2026.12.05 22:36:31  
+**버전:** Draft 0.21  
+**최근작성일:** 2026.12.05 23:07:46  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -44,7 +44,10 @@
 - [x] 변경 폼: 날짜 변경 시 슬롯 초기화, 브레이크타임·마감 슬롯 비활성 표시·빈 상태, 성공 토스트, `VERSION_CONFLICT` 재조회 후 폼 재입력
 - [x] 멱등키: 취소·Step 3·PayPal 승인 `IDEMPOTENCY_IN_PROGRESS` 같은 키 재시도, `IDEMPOTENCY_MISMATCH` 키 교체(Step 3는 본문이 바뀌면 새 키)
 - [x] `/r/:token` 조회 실패: `404`만 무효 링크 화면, 네트워크·`5xx`·`429`는 재시도 화면 / 이동된 예약 카드에 `/manage/find` 버튼
-- [x] Step 2 인원 오류 문구 분리(잘못된 값 / 지점 최대 인원 / 80인 이상 `mailto:`)
+- [x] Step 2 인원 오류 문구 분리(잘못된 값 / 지점 최대 인원 / 80인 이상 `mailto:`) → 스테퍼 1개로 교체, 지점 상한 초과·앞자리 `0`·음수·소수 입력 자체를 막음(사후 에러 문구 삭제, 상한 도달 시 대형 단체 `mailto:` 안내)
+- [x] 공통 드롭다운 `Combobox`(키보드·`aria-activedescendant`·바깥 클릭 닫기) — 언어 선택, Step 3 이메일 도메인(검색 필터, `직접 입력` 항상 맨 아래 고정), 전화 국가 번호에 적용
+- [x] Step 3 포커스 이동(진입 시 성명, 도메인 선택 후 다음 칸, `직접 입력` 선택 시 도메인 입력칸)
+- [x] Step 4 남은 시간 하단 고정 바(1분 이하 빨간색, iOS safe-area, 본문 하단 여백), `Back` 을 Step 2·3과 같은 우측 상단 공통 `BackButton` 으로 통일
 - [x] 누락 에러 코드 i18n(en·ko) + 설계서 6.4절 표의 모든 코드에 번역이 있는지 확인하는 단위 테스트
 - [x] 공통 `Modal`(ESC 닫기·포커스 트랩·초기 포커스·포커스 복귀·`aria-labelledby`), Step 4 타이머 `aria-live` 경고
 - [x] Step 3 `409 SLOT_FULL`·`BRANCH_CLOSED`·`CUTOFF_EXCEEDED` 후 Step 2 복귀 시 슬롯 재조회(가용성 캐시 무효화) — 실제 스택 QA에서 캐시(15초)가 방금 마감된 슬롯을 계속 선택 가능으로 보여 주던 버그 수정, 목 E2E로 회귀 방지

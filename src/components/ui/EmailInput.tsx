@@ -1,9 +1,10 @@
-import { ChevronDown } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EMAIL_DROPDOWN_DOMAINS } from '../../utils/emailTypo';
+import { Combobox } from './Combobox';
 
 const CUSTOM = '__custom__';
+const DOMAIN_OPTIONS = EMAIL_DROPDOWN_DOMAINS.map((d) => ({ value: d, label: d }));
 
 interface EmailInputProps {
   id: string;
@@ -18,8 +19,18 @@ function splitEmail(full: string): { local: string; domain: string } {
   return { local: full.slice(0, at), domain: full.slice(at + 1).toLowerCase() };
 }
 
+/** Focus without the browser's jump-scroll, then bring the field into view only if it is off-screen. */
+export function focusField(el: HTMLElement | null | undefined) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+}
+
 export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
   const { t } = useTranslation();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const customRef = useRef<HTMLInputElement>(null);
+  const focusCustomRef = useRef(false);
   const [localPart, setLocalPart] = useState(() => splitEmail(value).local);
   const [selectedDomain, setSelectedDomain] = useState<string>(() => {
     const d = splitEmail(value).domain;
@@ -57,6 +68,14 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
     }
   }, [value, localPart, selectedDomain, customDomain]);
 
+  // Focus the custom field only after the user picks "Custom" (not when a pasted/suggested address restores it).
+  useEffect(() => {
+    if (selectedDomain === CUSTOM && focusCustomRef.current) {
+      focusCustomRef.current = false;
+      focusField(customRef.current);
+    }
+  }, [selectedDomain]);
+
   const emit = (nextLocal: string, nextSelect: string, nextCustom: string) => {
     const cleanLocal = nextLocal.trim();
     const dom = (nextSelect === CUSTOM ? nextCustom : nextSelect).trim().toLowerCase();
@@ -83,8 +102,33 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
     emit(raw, selectedDomain, customDomain);
   };
 
+  // The next text field after this component in its form (Step 3: the phone dial code).
+  const focusNextField = () => {
+    const wrap = wrapRef.current;
+    const fields = wrap?.closest('form')?.querySelectorAll<HTMLElement>(
+      'input:not([type=hidden]):not([type=checkbox]):not([disabled]), textarea',
+    );
+    focusField(
+      Array.from(fields ?? []).find(
+        (el) => !wrap!.contains(el) && wrap!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    );
+  };
+
+  const chooseDomain = (next: string) => {
+    setSelectedDomain(next);
+    if (next === CUSTOM) {
+      focusCustomRef.current = true;
+      emit(localPart, CUSTOM, customDomain);
+      return;
+    }
+    setCustomDomain('');
+    emit(localPart, next, '');
+    focusNextField();
+  };
+
   return (
-    <div className="space-y-2">
+    <div ref={wrapRef} className="space-y-2">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <input
           id={id}
@@ -95,49 +139,32 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
           placeholder="jane.doe"
           value={localPart}
           onChange={(e) => handleLocalChange(e.target.value)}
-          className="h-11 min-w-0 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
+          className="h-11 min-w-0 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
         />
         <span className="font-mono text-sm font-bold text-stone-400">@</span>
-        <div className="relative min-w-0">
-          <select
-            aria-label={t('common:emailDomainLabel')}
-            data-testid="email-domain-select"
-            required={required}
-            value={selectedDomain}
-            onChange={(e) => {
-              const next = e.target.value;
-              setSelectedDomain(next);
-              if (next !== CUSTOM) {
-                setCustomDomain('');
-                emit(localPart, next, '');
-              } else {
-                emit(localPart, CUSTOM, customDomain);
-              }
-            }}
-            className="h-11 w-full appearance-none rounded-xl border border-stone-200 bg-white pr-9 pl-3 text-sm font-medium text-stone-800 outline-none focus:border-[#8B2635]"
-          >
-            <option value="" disabled>
-              {t('common:selectDomain')}
-            </option>
-            {EMAIL_DROPDOWN_DOMAINS.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-            <option value={CUSTOM}>{t('common:customDomain')}</option>
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-stone-400"
-          />
-        </div>
+        <Combobox
+          searchable
+          label={t('common:emailDomainLabel')}
+          testId="email-domain-select"
+          inputMode="email"
+          required={required}
+          placeholder={t('common:selectDomain')}
+          options={DOMAIN_OPTIONS}
+          pinnedOption={{ value: CUSTOM, label: t('common:customDomain') }}
+          value={selectedDomain}
+          onSelect={chooseDomain}
+          className="min-w-0"
+          listClassName="right-0 w-56 max-w-[calc(100vw-2rem)]"
+        />
       </div>
 
       {selectedDomain === CUSTOM && (
         <input
+          ref={customRef}
           type="text"
           inputMode="url"
           required={required}
+          aria-label={t('common:customDomainPlaceholder')}
           data-testid="email-custom-domain"
           placeholder={t('common:customDomainPlaceholder')}
           value={customDomain}
@@ -146,7 +173,7 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
             setCustomDomain(next);
             emit(localPart, CUSTOM, next);
           }}
-          className="h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
+          className="h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635] focus-visible:ring-2 focus-visible:ring-[#8B2635]/30"
         />
       )}
     </div>
