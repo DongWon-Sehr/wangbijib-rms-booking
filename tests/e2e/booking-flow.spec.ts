@@ -868,7 +868,7 @@ test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold ->
   await pay.click();
 
   await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
-  await expect(page.getByTestId('confirmed-deposit-card')).toContainText('$100 USD — Authorization Hold Active');
+  await expect(page.getByTestId('confirmed-deposit-card')).toContainText('$100 USD — Card Hold Active');
   expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1']);
   expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
 });
@@ -1056,7 +1056,7 @@ test('9+ modify: date past the hold validity shows the pre-notice and a DATE_EXP
   await page.getByRole('button', { name: 'Modify Reservation' }).click();
   await expect(page.getByTestId('date-reauth-notice')).toHaveCount(0);
   await page.locator('#mod-date').fill(kstYmd(7));
-  await expect(page.getByTestId('date-reauth-notice')).toContainText('new card authorization');
+  await expect(page.getByTestId('date-reauth-notice')).toContainText('new card hold');
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
   const modal = page.getByTestId('additional-deposit-modal');

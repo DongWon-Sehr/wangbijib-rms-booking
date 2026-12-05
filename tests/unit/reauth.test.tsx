@@ -87,7 +87,7 @@ describe('AdditionalDepositModal', () => {
   it('shows the safety banner, reason, current and new amounts, and authorizes the new order', async () => {
     const spy = vi.spyOn(queries, 'authorizeAdditionalDeposit').mockResolvedValue({} as never);
     const h = renderModal();
-    expect(screen.getByRole('dialog', { name: 'Group Deposit Authorization (PayPal)' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Group Deposit Hold (PayPal)' })).toBeInTheDocument();
     expect(screen.getByTestId('reauth-safety-banner')).toHaveTextContent('stays exactly as it is');
     expect(screen.getByTestId('reauth-summary')).toHaveTextContent('larger party');
     expect(screen.getByTestId('reauth-current')).toHaveTextContent('$100 USD');

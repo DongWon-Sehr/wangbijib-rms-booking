@@ -162,7 +162,7 @@ export async function bookGroup(page: Page, slug: string, g: Guest, pax: number,
   await page.getByRole('button', { name: /Continue to Deposit Hold/ }).click();
   await page.getByTestId('deposit-consent').check();
   await page.getByTestId('sandbox-paypal-authorize-btn').click();
-  await expect(page.getByTestId('confirmed-deposit-card')).toContainText('Authorization Hold Active');
+  await expect(page.getByTestId('confirmed-deposit-card')).toContainText('Card Hold Active');
   return (await page.getByTestId('confirmed-code').innerText()).trim();
 }
 
