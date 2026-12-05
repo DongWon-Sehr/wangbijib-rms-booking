@@ -1170,6 +1170,8 @@ test('cancel deposit D-2: red alert, branch-move mailto, required acknowledgemen
   await expect(page.getByTestId('cancel-retrying')).toHaveCount(0);
   await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
   await expect(page.getByTestId('deposit-status')).toHaveText('Charged');
+  // No misleading "$0 USD authorized" row once the hold is charged/released.
+  await expect(page.getByTestId('deposit-total')).toHaveCount(0);
   await page.screenshot({ path: `test-results/cancel-summary-${test.info().project.name}.png`, fullPage: true });
 });
 

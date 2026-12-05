@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.16  
-**최근작성일:** 2026.12.05 17:51:20  
+**버전:** Draft 0.17  
+**최근작성일:** 2026.12.05 17:55:07  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -48,6 +48,7 @@
 - [x] 누락 에러 코드 i18n(en·ko) + 설계서 6.4절 표의 모든 코드에 번역이 있는지 확인하는 단위 테스트
 - [x] 공통 `Modal`(ESC 닫기·포커스 트랩·초기 포커스·포커스 복귀·`aria-labelledby`), Step 4 타이머 `aria-live` 경고
 - [x] Step 3 `409 SLOT_FULL`·`BRANCH_CLOSED`·`CUTOFF_EXCEEDED` 후 Step 2 복귀 시 슬롯 재조회(가용성 캐시 무효화) — 실제 스택 QA에서 캐시(15초)가 방금 마감된 슬롯을 계속 선택 가능으로 보여 주던 버그 수정, 목 E2E로 회귀 방지
+- [x] 관리 페이지 보증금 카드: 해제·청구 후 "가승인 금액 $0 USD" 행 숨김(활성 `AUTHORIZED`일 때만 표시) — 콘솔 QA 실스택 교차 검증에서 발견, 목 E2E로 회귀 방지
 - [x] 하드코딩 문구 i18n 이전(Step 4, 404 페이지, 스텝바·인원 버튼 라벨, 입력 컴포넌트 등), `translate="no"`(전화번호·슬롯 시각·지점명·예약번호)
 - [x] 공식 홈페이지 브랜드 셸 미러링 (booking-spec 1.2절) — `BrandHeader`(공식 로고·`Menu`/`Branches`/`Reservations` 순서·1px 밑줄 활성 표시·Instagram, 공식 링크 모두 같은 탭, `Reservations` 활성), 모바일 전체 화면 메뉴(공통 `Modal`: ESC·포커스), `BrandFooter`(공식 3열 푸터·로고·영업시간 띠), 파비콘·apple-touch-icon, 제목 `Reservations | Wangbijib Seoul`, Barlow Semi Condensed(Acumin 대체), 흰 배경. 기존 `Official Site` 새 탭 링크 제거. 단위·목 E2E(데스크톱·모바일) 추가
 - [ ] 교차 도메인 분석(analytics): 보류 — 공식 사이트 제작자와 협의 후 결정
