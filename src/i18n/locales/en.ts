@@ -25,6 +25,7 @@ export const en = {
     step1Title: 'Select a Branch',
     step2Title: 'Guests, Date & Time',
     step3Title: 'Guest Details',
+    step4Title: 'Deposit Payment',
     step5Title: 'Confirmed',
     newlyOpened: 'Newly Opened',
     walkInOnly: 'Walk-in Only',
