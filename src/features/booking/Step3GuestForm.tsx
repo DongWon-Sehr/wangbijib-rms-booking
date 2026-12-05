@@ -9,6 +9,7 @@ import { EmailInput } from '../../components/ui/EmailInput';
 import { Modal } from '../../components/ui/Modal';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
+import { currentLocale } from '../../i18n';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { getKstWeekdayIndex } from '../../utils/kst';
 import { isValidE164, toE164 } from '../../utils/phone';
@@ -122,7 +123,7 @@ export function Step3GuestForm({
 
     setSubmitting(true);
     try {
-      const locale = i18n.language.startsWith('ko') ? 'ko' : 'en';
+      const locale = currentLocale();
       const body: Omit<CreateReservationBody, 'turnstileToken'> = {
         branchSlug: branch.slug,
         reservedDate: date,

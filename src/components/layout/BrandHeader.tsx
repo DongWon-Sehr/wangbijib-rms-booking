@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { OFFICIAL_INSTAGRAM_URL, OFFICIAL_SITE_URL } from '../../config/env';
-import { setAppLocale, type SupportedLocale } from '../../i18n';
 import { Modal } from '../ui/Modal';
 
 /** Official Squarespace GNB order (booking-spec.md 1.2). Same-tab links; Reservations is this app. */
@@ -18,10 +17,9 @@ const NAV_LINK = 'border-b border-transparent py-[1.5px] hover:border-current';
 const NAV_LINK_ACTIVE = 'border-b border-current py-[1.5px]';
 
 export function BrandHeader() {
-  const { t, i18n } = useTranslation('common');
+  const { t } = useTranslation('common');
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const currentLang: SupportedLocale = i18n.language.startsWith('ko') ? 'ko' : 'en';
 
   const goBookingHome = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -33,18 +31,6 @@ export function BrandHeader() {
     <a href={`${OFFICIAL_SITE_URL}/`} data-testid="brand-logo-link" className="shrink-0">
       <img src={LOGO_SRC} alt={t('brandName')} className={className} />
     </a>
-  );
-
-  const languageSelect = (
-    <select
-      aria-label={t('languageLabel')}
-      value={currentLang}
-      onChange={(e) => setAppLocale(e.target.value as SupportedLocale)}
-      className="min-h-10 cursor-pointer bg-transparent text-[15px] text-black outline-none"
-    >
-      <option value="en">EN</option>
-      <option value="ko">한국어</option>
-    </select>
   );
 
   const instagram = (size: string) => (
@@ -79,17 +65,10 @@ export function BrandHeader() {
               </Link>
             </li>
           </ul>
-          <div className="ml-9 flex items-center gap-5 border-l border-stone-300 pl-5 text-[16px]">
-            <Link to="/manage/find" className={NAV_LINK}>
-              {t('findReservation')}
-            </Link>
-            {languageSelect}
-            {instagram('h-6 w-6')}
-          </div>
+          <div className="ml-9 flex items-center">{instagram('h-6 w-6')}</div>
         </nav>
 
-        <div className="flex items-center gap-3 md:hidden">
-          {languageSelect}
+        <div className="flex items-center md:hidden">
           <button
             type="button"
             aria-label={t('openMenu')}
@@ -139,13 +118,6 @@ export function BrandHeader() {
                 </Link>
               </li>
             </ul>
-            <Link
-              to="/manage/find"
-              onClick={() => setMenuOpen(false)}
-              className="mt-4 text-[18px] text-stone-700 underline underline-offset-4"
-            >
-              {t('findReservation')}
-            </Link>
           </nav>
           <div className="flex justify-center pb-10">{instagram('h-6 w-6')}</div>
         </Modal>

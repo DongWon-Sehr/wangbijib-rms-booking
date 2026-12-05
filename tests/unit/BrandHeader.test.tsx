@@ -34,6 +34,9 @@ describe('BrandHeader', () => {
     }
     expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('target', '_blank');
     expect(document.title).toBe('Reservations | Wangbijib Seoul');
+    // Lookup + language live in LocaleBar, not the GNB (booking-spec.md 1.2).
+    expect(screen.queryByRole('link', { name: 'Find My Reservation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
   it('opens the mobile menu as a dialog and closes it on Escape', () => {
@@ -45,7 +48,8 @@ describe('BrandHeader', () => {
     const dialog = screen.getByRole('dialog', { name: 'Main menu' });
     expect(within(dialog).getByRole('button', { name: 'Close Menu' })).toHaveFocus();
     expect(within(dialog).getByRole('link', { name: 'Menu' })).toHaveAttribute('href', `${OFFICIAL}/menu`);
-    expect(within(dialog).getByRole('link', { name: 'Find My Reservation' })).toHaveAttribute('href', '/manage/find');
+    expect(within(dialog).queryByRole('link', { name: 'Find My Reservation' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(burger).toHaveFocus();

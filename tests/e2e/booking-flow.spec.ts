@@ -1214,7 +1214,7 @@ test('cancel deposit: depositProcessing RETRYING shows the automatic-retry notic
   await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
 });
 
-test('brand header mirrors the official GNB with same-tab links (desktop nav / mobile drawer)', async ({
+test('brand header mirrors the official GNB; lookup + language sit in the bar above the stepper', async ({
   page,
   isMobile,
 }) => {
@@ -1238,12 +1238,22 @@ test('brand header mirrors the official GNB with same-tab links (desktop nav / m
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Open Menu' })).toBeFocused();
-    await page.getByRole('button', { name: 'Open Menu' }).click();
-    await page.getByRole('dialog').getByRole('link', { name: 'Find My Reservation' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-  } else {
-    await page.locator('header').getByRole('link', { name: 'Find My Reservation' }).click();
   }
+  // Lookup + language sit in the bar under the header, above the stepper, not in the GNB.
+  await expect(page.locator('header').getByRole('link', { name: 'Find My Reservation' })).toHaveCount(0);
+  await expect(page.locator('header').getByRole('combobox')).toHaveCount(0);
+  const bar = page.getByTestId('locale-bar');
+  const barBox = (await bar.boundingBox())!;
+  const headerBox = (await page.locator('header').boundingBox())!;
+  const stepperBox = (await page.getByRole('list', { name: 'Booking progress' }).boundingBox())!;
+  expect(barBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 1);
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(stepperBox.y + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await bar.getByRole('combobox', { name: 'Language' }).selectOption('ko');
+  await expect(bar.getByRole('link', { name: '예약 조회' })).toBeVisible();
+  await bar.getByRole('combobox', { name: '언어' }).selectOption('en');
+  await bar.getByRole('link', { name: 'Find My Reservation' }).click();
   await expect(page).toHaveURL(/\/manage\/find$/);
+  await expect(page.getByTestId('locale-bar').getByRole('combobox', { name: 'Language' })).toBeVisible();
   await expect(page.locator('footer').getByRole('link', { name: 'INSTAGRAM' })).toHaveAttribute('target', '_blank');
 });
