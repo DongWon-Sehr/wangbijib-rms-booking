@@ -22,6 +22,7 @@ export type PatchManageBody =
   paths['/api/v1/public/manage/{token}']['patch']['requestBody']['content']['application/json'];
 export type PatchManageData =
   paths['/api/v1/public/manage/{token}']['patch']['responses'][200]['content']['application/json']['data'];
+export type ReauthorizationData = Extract<PatchManageData, { requiresAdditionalDeposit: true }>;
 export type CancelManageData =
   paths['/api/v1/public/manage/{token}/cancel']['post']['responses'][200]['content']['application/json']['data'];
 
@@ -125,11 +126,21 @@ export async function fetchManageDetail(token: string): Promise<ManageDetail> {
 export async function patchManageReservation(
   token: string,
   body: PatchManageBody,
-): Promise<PatchManageData> {
+): Promise<PatchManageData & { clockOffsetMs: number }> {
+  const res = await apiClient.PATCH('/api/v1/public/manage/{token}', {
+    params: { path: { token } },
+    body,
+  });
+  // Clock offset corrects the 15-minute re-authorization timer like Step 4.
+  return { ...unwrap(res), clockOffsetMs: clockOffsetFrom(res.response) };
+}
+
+export async function authorizeAdditionalDeposit(token: string, orderId: string, idempotencyKey: string) {
   return unwrap(
-    await apiClient.PATCH('/api/v1/public/manage/{token}', {
+    await apiClient.POST('/api/v1/public/manage/{token}/paypal/authorize-additional', {
       params: { path: { token } },
-      body,
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: { orderId },
     }),
   );
 }

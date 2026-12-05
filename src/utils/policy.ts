@@ -18,3 +18,14 @@ export function calcDepositUsd(pax: number): number {
   if (pax < DEPOSIT_MIN_PAX) return 0;
   return 100 + Math.ceil(Math.max(0, pax - 19) / 10) * 100;
 }
+
+/**
+ * Deposit date move needs a new card hold when (new date + 3 days) 04:00 KST is past the active hold expiry
+ * (booking-spec.md 4.2, reservation-api.md 4.6).
+ */
+export function needsDateReauth(newReservedDate: string, depositExpiresAt: string | null): boolean {
+  if (!depositExpiresAt) return false;
+  const [y, m, d] = newReservedDate.split('-').map(Number);
+  const checkAt = Date.UTC(y!, m! - 1, d! + 3, 4 - 9);
+  return checkAt > Date.parse(depositExpiresAt);
+}

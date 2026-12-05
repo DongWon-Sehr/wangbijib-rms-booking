@@ -1,5 +1,5 @@
 import { AlertTriangle, CreditCard, ShieldCheck } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
@@ -63,6 +63,14 @@ interface Step4DepositPayPalProps {
   onAuthorized: (summary: ConfirmedSummary) => void;
   onExpired: () => void;
   onBack: () => void;
+  /** Overrides the authorize call (manage re-authorization uses `authorize-additional`). */
+  authorize?: (orderId: string, idempotencyKey: string) => Promise<unknown>;
+  /** Return true when the caller handled the error (e.g. closed the modal); otherwise it is shown inline. */
+  onAuthorizeError?: (err: unknown) => boolean;
+  /** Set when rendered inside a Modal: heading id for aria-labelledby, and the card frame is dropped. */
+  modalTitleId?: string;
+  /** Extra notices shown under the header. */
+  children?: ReactNode;
 }
 
 declare global {
@@ -81,7 +89,16 @@ declare global {
 
 const PAYPAL_SDK_ID = 'paypal-js-sdk';
 
-export function Step4DepositPayPal({ pending, onAuthorized, onExpired, onBack }: Step4DepositPayPalProps) {
+export function Step4DepositPayPal({
+  pending,
+  onAuthorized,
+  onExpired,
+  onBack,
+  authorize,
+  onAuthorizeError,
+  modalTitleId,
+  children,
+}: Step4DepositPayPalProps) {
   const { t } = useTranslation(['booking', 'errors', 'common']);
   const paypalClientId = (import.meta.env.VITE_PAYPAL_CLIENT_ID as string | undefined)?.trim();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -114,13 +131,16 @@ export function Step4DepositPayPal({ pending, onAuthorized, onExpired, onBack }:
     setNotice(null);
     setAuthorizing(true);
     try {
-      await retryWhileInProgress(() => authorizePayPalDeposit(pending.reservationCode, orderId, idemKey));
+      await retryWhileInProgress(() =>
+        authorize ? authorize(orderId, idemKey) : authorizePayPalDeposit(pending.reservationCode, orderId, idemKey),
+      );
       onAuthorized(pending.summary);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'PAYMENT_TTL_EXPIRED') {
         onExpiredRef.current();
         return;
       }
+      if (onAuthorizeError?.(err)) return;
       setError(
         err instanceof ApiError
           ? t(`errors:${err.code}`, { defaultValue: t('errors:INTERNAL_ERROR') })
@@ -188,11 +208,22 @@ export function Step4DepositPayPal({ pending, onAuthorized, onExpired, onBack }:
   }>;
 
   return (
-    <section className="mx-auto max-w-xl space-y-5 rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-sm">
+    <section
+      className={
+        modalTitleId ? 'space-y-5' : 'mx-auto max-w-xl space-y-5 rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-sm'
+      }
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5 text-[#8B2635]" />
-          <h2 className="text-lg font-bold text-stone-900">{t('booking:depositTitle')}</h2>
+          <h2
+            id={modalTitleId}
+            tabIndex={modalTitleId ? -1 : undefined}
+            data-autofocus={modalTitleId ? true : undefined}
+            className="text-lg font-bold text-stone-900 outline-none"
+          >
+            {t('booking:depositTitle')}
+          </h2>
         </div>
         <span
           role="timer"
@@ -206,6 +237,8 @@ export function Step4DepositPayPal({ pending, onAuthorized, onExpired, onBack }:
           {timerWarning}
         </span>
       </div>
+
+      {children}
 
       <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
         <div className="flex justify-between py-1">
@@ -230,7 +263,8 @@ export function Step4DepositPayPal({ pending, onAuthorized, onExpired, onBack }:
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
           <span>{t('booking:holdReleaseNotice')}</span>
         </p>
-        <p className="pl-6">{t('booking:hold29DayNotice')}</p>
+        {/* The 21-day wording only fits new bookings; re-authorization explains the new 29 days itself. */}
+        {!modalTitleId && <p className="pl-6">{t('booking:hold29DayNotice')}</p>}
       </div>
 
       <div className="overflow-x-auto">
@@ -340,7 +374,7 @@ export function Step4DepositPayPal({ pending, onAuthorized, onExpired, onBack }:
         onClick={onBack}
         className="w-full py-2 text-xs font-medium text-stone-500 hover:text-stone-800"
       >
-        {t('common:back')}
+        {modalTitleId ? t('common:close') : t('common:back')}
       </button>
     </section>
   );
