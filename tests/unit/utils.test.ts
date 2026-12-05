@@ -8,6 +8,7 @@ import {
   groupSlotsLunchDinner,
 } from '../../src/utils/kst';
 import { isValidE164, toE164 } from '../../src/utils/phone';
+import { getPaxIssue } from '../../src/utils/policy';
 
 describe('kst utils', () => {
   it('computes KST date, advance range, days until visit, and Lunch/Dinner grouping', () => {
@@ -61,5 +62,19 @@ describe('ics generator', () => {
     expect(ics).toContain('DTSTART;TZID=Asia/Seoul:20261226T183000');
     expect(ics).toContain('DTEND;TZID=Asia/Seoul:20261226T200000');
     expect(ics).toContain('WBJ-A3F9KX');
+  });
+});
+
+describe('getPaxIssue', () => {
+  it('separates invalid, per-branch max and 80+ group cases', () => {
+    expect(getPaxIssue(0, 38)).toBe('INVALID');
+    expect(getPaxIssue(2.5, 38)).toBe('INVALID');
+    expect(getPaxIssue(Number.NaN, 38)).toBe('INVALID');
+    expect(getPaxIssue(1, 38)).toBeNull();
+    expect(getPaxIssue(38, 38)).toBeNull();
+    expect(getPaxIssue(39, 38)).toBe('BRANCH_MAX');
+    expect(getPaxIssue(79, 80)).toBeNull();
+    expect(getPaxIssue(80, 80)).toBe('GROUP_80_PLUS');
+    expect(getPaxIssue(120, 38)).toBe('GROUP_80_PLUS');
   });
 });

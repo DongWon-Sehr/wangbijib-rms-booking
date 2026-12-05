@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronRight, ChevronUp, Clock, MapPin, Sparkles, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import type { PublicBranch } from '../../api/queries';
 import { getTodayKst } from '../../utils/kst';
+import { CONTACT_EMAIL } from '../../utils/policy';
 
 interface Step1BranchProps {
   branches: PublicBranch[];
@@ -52,7 +53,6 @@ function resolveMapEmbedUrl(
 export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchProps) {
   const { t, i18n } = useTranslation(['booking', 'common']);
   const lang = i18n.language;
-  const isKo = lang.startsWith('ko');
   const days = t('common:days', { returnObjects: true }) as string[];
   const todayDow = getTodayDowKst();
   const [expandedMapId, setExpandedMapId] = useState<string | null>(null);
@@ -108,7 +108,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                 <div className="min-w-0 flex-1 space-y-2">
                   {/* Title + badges */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-stone-900 sm:text-lg">{name}</h2>
+                    <h2 className="text-base font-bold text-stone-900 sm:text-lg" translate="no">
+                      {name}
+                    </h2>
                     {branch.isNew && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
@@ -139,7 +141,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                         >
                           <Clock className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
                           <span className="font-medium">
-                            {isKo ? `오늘(${days[todayDow]})` : `Today (${days[todayDow]})`} ·{' '}
+                            {t('common:todayWithDay', { day: days[todayDow] })} ·{' '}
                             {todayHours.isClosed ? (
                               <span className="text-rose-700">{t('booking:closedDay')}</span>
                             ) : (
@@ -280,7 +282,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-bold text-stone-700">{name}</h2>
+                    <h2 className="text-sm font-bold text-stone-700" translate="no">
+                      {name}
+                    </h2>
                     <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
                       {t('booking:walkInOnly')}
                     </span>
@@ -302,10 +306,12 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
       )}
 
       <div className="rounded-xl border border-[#E7E2DA] bg-white p-4 text-xs leading-relaxed text-stone-600">
-        {t('booking:groupContactNotice')}{' '}
-        <a href="mailto:wangbijib@gmail.com" className="font-semibold text-[#8B2635] underline">
-          wangbijib@gmail.com
-        </a>
+        <Trans
+          i18nKey="booking:groupContactNotice"
+          components={{
+            mail: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-[#8B2635] underline" translate="no" />,
+          }}
+        />
       </div>
     </section>
   );

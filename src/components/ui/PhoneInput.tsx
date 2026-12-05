@@ -22,7 +22,7 @@ export function PhoneInput({
   required,
   placeholder = '4155550199',
 }: PhoneInputProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isKo = i18n.language.startsWith('ko');
   const [open, setOpen] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
@@ -90,7 +90,8 @@ export function PhoneInput({
         <input
           type="text"
           inputMode="tel"
-          aria-label="Country dial code"
+          aria-label={t('common:dialCodeLabel')}
+          translate="no"
           data-testid="dial-code-input"
           value={search}
           placeholder="+1"
@@ -101,7 +102,7 @@ export function PhoneInput({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Toggle country codes"
+          aria-label={t('common:toggleDialCodes')}
           data-testid="dial-code-toggle"
           onClick={() => setOpen((v) => !v)}
           className="absolute inset-y-0 right-0 flex w-8 items-center justify-center text-stone-400 hover:text-stone-700"
@@ -117,7 +118,7 @@ export function PhoneInput({
           >
             {filtered.length === 0 ? (
               <li className="px-3 py-2 text-xs text-stone-500">
-                Use typed code: <span className="font-mono font-bold text-stone-800">{dialCode}</span>
+                {t('common:useTypedDialCode')} <span className="font-mono font-bold text-stone-800">{dialCode}</span>
               </li>
             ) : (
               filtered.map((c) => (
@@ -152,6 +153,7 @@ export function PhoneInput({
       <input
         id={id}
         type="tel"
+        translate="no"
         required={required}
         placeholder={placeholder}
         value={localPhone}

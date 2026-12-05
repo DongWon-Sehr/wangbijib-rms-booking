@@ -26,7 +26,7 @@ export function Stepper({ currentStep, requiresDeposit = false }: StepperProps) 
 
   return (
     <ol
-      aria-label="Booking progress"
+      aria-label={t('bookingProgress')}
       className={`grid gap-2 ${requiresDeposit ? 'grid-cols-5' : 'grid-cols-4'}`}
     >
       {steps.map((step, idx) => {

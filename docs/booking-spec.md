@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.19  
-**최근작성일:** 2026.12.05 00:29:20  
+**버전:** Draft 0.20  
+**최근작성일:** 2026.12.05 15:55:29  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -100,7 +100,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - Step 2에 처음 진입할 때 Cloudflare Turnstile을 보이지 않는 모드(필요 시에만 체크박스 노출)로 실행하고, 통과 토큰으로 `POST /public/booking-session`을 호출해 **30분짜리 예약 세션 토큰** 을 받는다.
 - 토큰은 `sessionStorage`(`wbj_booking_session`)에 보관하고, 이후 슬롯 조회(`availability`)와 예약 제출 요청에 `X-Booking-Session` 헤더로 첨부한다.
 - `401 BOOKING_SESSION_REQUIRED`(만료·누락) 응답 시 사용자 안내 없이 Turnstile을 다시 실행해 토큰을 재발급하고 원래 요청을 1회 재시도한다. 재검증에서 Turnstile이 체크박스를 요구하면 Step 2 상단에 위젯을 노출한다.
-- `/r/:token`의 변경 폼을 열 때도 같은 방식으로 예약 세션 토큰을 받는다(변경 대상 슬롯 조회용).
+- `/r/:token`의 변경 폼을 열 때도 같은 방식으로 예약 세션 토큰을 받는다(변경 대상 슬롯 조회용). 메일 링크·새 탭으로 직접 진입해 세션이 없으면 변경 폼 안에서 실제 Turnstile 위젯을 실행해 그 토큰으로만 세션을 만든다(임의 문자열 토큰 사용 금지). Step 3 제출 중 `401`도 같은 방식으로 Turnstile을 재실행한다(공통 훅 `useBookingSession`).
 
 #### 2) 날짜(`reservedDate`) 선택
 - 모든 날짜 계산은 **KST(`Asia/Seoul`) 자정** 기준으로 수행한다.
@@ -227,7 +227,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 ### 4.1 전용 관리 링크 조회 (`/r/:token`)
 - 진입 시 `GET /public/manage/:token` 호출.
-- `404 INVALID_MANAGE_TOKEN`: "유효하지 않거나 만료된 링크입니다. 이메일 주소가 수정된 경우 새 주소로 받은 최신 이메일의 링크를 이용하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요." 화면 + `/manage/find` 이동 버튼.
+- `404 INVALID_MANAGE_TOKEN`: "유효하지 않거나 만료된 링크입니다. 이메일 주소가 수정된 경우 새 주소로 받은 최신 이메일의 링크를 이용하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요." 화면 + `/manage/find` 이동 버튼. 이 화면은 `404` 응답에만 표시하고, 네트워크 오류·`5xx`·`429 RATE_LIMITED`는 링크를 무효로 단정하지 않고 "예약 정보를 불러올 수 없습니다" 안내와 `다시 시도` 버튼을 표시한다.
 - **표시 항목:**
   - **예약 상태 배지:**
     - `PENDING_PAYMENT`: 노랑 (`Payment Pending`)
@@ -331,7 +331,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **구조:** `react-i18next` 네임스페이스 분리 (`common`, `booking`, `manage`, `errors`, `policy`).
 - **해석 기준:** 다국어 약관·정책 표현 간 해석 차이가 있을 경우 영문(`en`) 원문을 우선 기준으로 한다.
 - **API 연동:** 지점명·설명·프로모션은 API의 통합 다국어 JSONB 맵(`nameI18n`, `descriptionI18n`, `promoTextI18n`에서 `field[locale] ?? field.en` 폴백)을 사용하고, `operatingHours` 요일별 운영시간·브레이크타임 포맷 및 `BREAK_TIME` 상태 라벨(`Break Time` / `브레이크타임` / `休憩時間` / `休息时间`)은 프론트엔드 `i18n` 리소스로 현지화한다. 또한 `POST /public/reservations` 요청에 현재 `locale`을 전달해 확인·변경·취소 이메일 언어를 화면 언어와 일치시킨다.
-- **브라우저 번역 충돌 방지:** React 상태 기반으로 데이터를 직접 관리하므로 브라우저 자동 번역 시에도 UI 동작이나 데이터 파싱 오류가 발생하지 않는다.
+- **브라우저 번역 충돌 방지:** React 상태 기반으로 데이터를 직접 관리하므로 브라우저 자동 번역 시에도 UI 동작이나 데이터 파싱 오류가 발생하지 않는다. 다만 번역기가 바꾸면 안 되는 값(전화번호 입력, 슬롯 시각, 지점명, 예약번호)에는 `translate="no"` 를 붙인다(기존 Elfsight `CustomJs.js` 패치와 같은 대상).
 
 ### 5.2 타임존 정책 (`Asia/Seoul, KST`)
 - 모든 예약 날짜(`reservedDate`), 시간 슬롯(`slotTime`), 변경·취소 마감 시각(`modifyCutoffAt`, `cancelCutoffAt`), 사전 예약 가능 기간(`todayKST ~ todayKST + 21일`), **9인 이상 단체 보증금 4단계 취소 위약금 및 변경 제한 D-Day 달력 일수(`daysUntilVisit = reserved_date_kst - today_kst`)** 는 **항상 `Asia/Seoul (KST, UTC+9)` 기준** 으로 계산·표시한다.
@@ -438,10 +438,14 @@ wangbijib-rms-booking/
 | `409` | `IDEMPOTENCY_IN_PROGRESS` | 동일 `Idempotency-Key` 최초 요청 처리 중 — 사용자 안내 없이 잠시 대기 후 **같은 키** 로 자동 재시도 (키 교체 금지) |
 | `409` | `MODIFY_RESTRICTED_PENALTY_WINDOW` | 보증금 예약 위약금 구간(`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`) **날짜 변경(연기)** 셀프 불가 안내(동일 날짜 시간·인원 증감·요청사항은 변경 마감 30분 전까지 수정 가능) + `wangbijib@gmail.com` 문의 링크 |
 | `409` | `PAYMENT_TTL_EXPIRED` | 15분 결제 대기 만료(지연 승인 시 자동 `Void`) 모달 — 신규 9인+ 예약은 Step 2 재예약 유도, 인원 증원 재가승인은 기존 확정 예약(원래 인원·원래 가승인) 무변경 안전 유지 안내 후 변경 폼 복귀 |
+| `409` | `RESERVATION_NOT_MODIFIABLE` | `CONFIRMED`가 아닌 예약(취소·노쇼·만료 등)의 셀프 변경 시도 — 온라인 변경 불가 안내 + `wangbijib@gmail.com` 문의, 예약 재조회 |
+| `409` | `RESERVATION_NOT_CANCELLABLE` | 셀프 취소할 수 없는 상태의 예약 — 온라인 취소 불가 안내 + `wangbijib@gmail.com` 문의, 예약 재조회 |
+| `409` | `ALREADY_CANCELLED` | 이미 취소된 예약 안내 + 예약 재조회(취소 상태 표시) |
 | `409` | `CONFLICT` | (예비 처리 — 고객 API는 반환하지 않음) 상태 충돌 안내 + 최신 상태 자동 재조회 |
 | `422` | `PAYMENT_AUTHORIZATION_FAILED` | 카드 승인 거절 안내 + 다른 카드 재시도(남은 TTL 내) |
 | `429` | `RATE_LIMITED` | 요청 횟수 초과 안내 + 잠시 후 재시도 유도 |
 | `500` | `INTERNAL_ERROR` | 일시적 서버 오류 안내 + 재시도 및 `wangbijib@gmail.com` 문의 안내 |
+| `501` | `NOT_IMPLEMENTED` | 아직 지원하지 않는 셀프 처리(현재 9인+ 셀프 변경·가승인 보증금 셀프 취소) 안내 + `wangbijib@gmail.com` 문의 |
 | `502` | `PAYMENT_PROVIDER_ERROR` | 결제 대행사(PayPal) 일시 장애 안내 + 남은 TTL 내 재시도 유도(Step 3 9인 이상 제출 시 PayPal 주문 생성 실패는 잠시 후 다시 제출) |
 
 ### 6.5 공개 API 통신 보안 및 보안 헤더(`public/_headers`)

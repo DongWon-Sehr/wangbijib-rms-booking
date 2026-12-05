@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.7  
-**최근작성일:** 2026.12.05 15:26:41  
+**버전:** Draft 0.8  
+**최근작성일:** 2026.12.05 15:55:29  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 단, 1단계에 미해결 버그가 있다: 관리 페이지(`/r/:token`)를 메일 링크·새 탭으로 직접 열면(세션 미보유) 가짜 Turnstile 토큰으로 슬롯 조회가 `422 TURNSTILE_FAILED` 로 실패한다(8인 이하 포함). 남은 작업: 위 Turnstile 세션 오류 수정, 9인+ 단체 예약 셀프 수정(1–8 제한 해제 · 증원 재승인 모달 `authorize-additional`) 및 6단계 운영(`prod`) 배포·컷오버. 재승인 모달·9인+ 셀프 수정은 api 작업에 의존한다 — api는 9인+ 셀프 수정과 가승인(`AUTHORIZED`) 보증금 셀프 취소에 아직 `501` 을 반환한다(`authorize-additional` 엔드포인트 자체는 존재). 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 남은 작업: 9인+ 단체 보증금 UI 보강(Step 3 동의·Step 4 위약금 표·`wbj_pending_payment` 복구 등, 다음 PR), 9인+ 단체 예약 셀프 수정(1–8 제한 해제 · 증원 재승인 모달 `authorize-additional`) 및 6단계 운영(`prod`) 배포·컷오버. 재승인 모달·9인+ 셀프 수정은 api 작업에 의존한다 — api는 9인+ 셀프 수정과 가승인(`AUTHORIZED`) 보증금 셀프 취소에 아직 `501` 을 반환한다(`authorize-additional` 엔드포인트 자체는 존재). 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -37,8 +37,16 @@
 - [x] 이메일 주소 셀프 수정
 - [x] 예약 조회 `/manage/find` (4.4절)
 - [x] UX 견고성·접근성·테스트 (6.6절)
-- [ ] 관리 링크(`/r/:token`) 직접 진입(메일 링크·새 탭, 세션 미보유) 시 슬롯 조회 Turnstile 세션 오류 수정 — 현재 가짜 토큰(`manage-...`)으로 `422 TURNSTILE_FAILED` (8인 이하 포함)
-- [ ] E2E 테스트: 세션 없이 `/r/:token` 직접 진입 → 슬롯 조회·셀프 변경 성공 확인
+- [x] 관리 링크(`/r/:token`) 직접 진입(메일 링크·새 탭, 세션 미보유) 시 슬롯 조회 Turnstile 세션 오류 수정 — 공통 훅 `useBookingSession`(실제 Turnstile 토큰으로만 세션 생성, Step 2·3 `401` 시 Turnstile 재실행 후 1회 재시도)
+- [x] E2E 테스트: 세션 없이 `/r/:token` 직접 진입 → 슬롯 조회·셀프 변경 성공 확인 (목은 `manage-`·`refresh-` 토큰을 `422` 로 거부)
+- [x] 마감 경과 시 변경·취소 버튼 비활성 표시 + 정책 문구 (4.3절)
+- [x] 변경 폼: 날짜 변경 시 슬롯 초기화, 브레이크타임·마감 슬롯 비활성 표시·빈 상태, 성공 토스트, `VERSION_CONFLICT` 재조회 후 폼 재입력
+- [x] 멱등키: 취소·Step 3·PayPal 승인 `IDEMPOTENCY_IN_PROGRESS` 같은 키 재시도, `IDEMPOTENCY_MISMATCH` 키 교체(Step 3는 본문이 바뀌면 새 키)
+- [x] `/r/:token` 조회 실패: `404`만 무효 링크 화면, 네트워크·`5xx`·`429`는 재시도 화면 / 이동된 예약 카드에 `/manage/find` 버튼
+- [x] Step 2 인원 오류 문구 분리(잘못된 값 / 지점 최대 인원 / 80인 이상 `mailto:`)
+- [x] 누락 에러 코드 i18n(en·ko) + 설계서 6.4절 표의 모든 코드에 번역이 있는지 확인하는 단위 테스트
+- [x] 공통 `Modal`(ESC 닫기·포커스 트랩·초기 포커스·포커스 복귀·`aria-labelledby`), Step 4 타이머 `aria-live` 경고
+- [x] 하드코딩 문구 i18n 이전(Step 4, 404 페이지, 스텝바·인원 버튼 라벨, 입력 컴포넌트 등), `translate="no"`(전화번호·슬롯 시각·지점명·예약번호)
 
 ## 4. 9인 이상 보증금 (PayPal)
 
