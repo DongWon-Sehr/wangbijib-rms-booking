@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.26  
-**최근작성일:** 2026.12.05 17:51:20  
+**버전:** Draft 0.27  
+**최근작성일:** 2026.12.05 17:55:07  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -256,6 +256,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
     - `PARTIALLY_REFUNDED`: 하늘 (`Partially Refunded` — 매입 완료 보증금에 대한 관리자 50% 부분 환불 완료, 실제 환불·잔여 청구 금액 병기)
     - `REFUNDED`: 파랑 (`Refunded` — 매입 완료 보증금 전액 환불)
     - `EXPIRED`: 노랑 (`Hold Expired`)
+  - **가승인 금액 행 (`totalAuthorizedAmountUsd`):** 활성 홀드가 있는 `AUTHORIZED` 상태에서만 표시한다. 해제·청구·환불·만료 후에는 `$0 USD` 행을 숨기고 배지와 결제 이력(`payments[]`)의 실제 금액으로 안내한다(QA 실스택에서 해제 후 "가승인 금액 $0 USD"가 남던 문제).
     - `CAPTURE_DECLINED`: 회색 (`No Charge` — 위약금 매입이 카드사에서 거절되어 청구되지 않음)
     - `TRANSFERRED`: 회색 (`Moved to new booking` — 지점 이동으로 보증금 홀드가 새 예약으로 그대로 옮겨짐, 청구·해제 없음)
   - **보증금 가승인액(`totalAuthorizedAmountUsd`) 및 만료일(`depositExpiresAt`) 표시:**

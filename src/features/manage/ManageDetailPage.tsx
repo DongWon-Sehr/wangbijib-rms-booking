@@ -561,12 +561,14 @@ export function ManageDetailPage() {
               {t(`manage:depositStatusLabels.${detail.depositStatus}`)}
             </span>
           </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-stone-600">{t('manage:depositAuthorizedTotal')}</span>
-            <span data-testid="deposit-total" className="font-mono font-bold text-[#8B2635]">
-              ${detail.totalAuthorizedAmountUsd} USD
-            </span>
-          </div>
+          {holdActive && (
+            <div className="flex justify-between gap-4">
+              <span className="text-stone-600">{t('manage:depositAuthorizedTotal')}</span>
+              <span data-testid="deposit-total" className="font-mono font-bold text-[#8B2635]">
+                ${detail.totalAuthorizedAmountUsd} USD
+              </span>
+            </div>
+          )}
           {detail.depositExpiresAt && holdActive && (
             <div className="flex justify-between gap-4 text-xs">
               <span className="text-stone-600">{t('manage:depositExpiresAt')}</span>
