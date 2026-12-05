@@ -1211,3 +1211,37 @@ test('cancel deposit: depositProcessing RETRYING shows the automatic-retry notic
   await expect(page.getByTestId('cancel-retrying')).toContainText('retried automatically');
   await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
 });
+
+test('brand header mirrors the official GNB with same-tab links (desktop nav / mobile drawer)', async ({
+  page,
+  isMobile,
+}) => {
+  await mockBookingApi(page);
+  await page.goto('/?lang=en');
+  await expect(page).toHaveTitle('Reservations | Wangbijib Seoul');
+  const official = 'https://www.wangbijib-restaurant.com';
+  let scope = page.locator('header');
+  if (isMobile) {
+    const burger = page.getByRole('button', { name: 'Open Menu' });
+    await burger.click();
+    scope = page.getByRole('dialog', { name: 'Main menu' });
+    await expect(scope.getByRole('button', { name: 'Close Menu' })).toBeFocused();
+  }
+  const nav = scope.getByRole('navigation', { name: 'Main menu' });
+  await expect(nav.getByRole('link', { name: 'Menu', exact: true })).toHaveAttribute('href', `${official}/menu`);
+  await expect(nav.getByRole('link', { name: 'Branches' })).toHaveAttribute('href', `${official}/branches`);
+  await expect(nav.getByRole('link', { name: 'Reservations' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator(`a[href^="${official}"][target]`)).toHaveCount(0);
+  if (isMobile) {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open Menu' })).toBeFocused();
+    await page.getByRole('button', { name: 'Open Menu' }).click();
+    await page.getByRole('dialog').getByRole('link', { name: 'Find My Reservation' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  } else {
+    await page.locator('header').getByRole('link', { name: 'Find My Reservation' }).click();
+  }
+  await expect(page).toHaveURL(/\/manage\/find$/);
+  await expect(page.locator('footer').getByRole('link', { name: 'INSTAGRAM' })).toHaveAttribute('target', '_blank');
+});

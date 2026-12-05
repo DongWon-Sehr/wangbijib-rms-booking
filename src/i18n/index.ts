@@ -51,4 +51,11 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
+// Official-site title pattern: "<Page> | <Site>" (booking-spec.md 1.2).
+const syncDocumentTitle = () => {
+  if (typeof document !== 'undefined') document.title = i18n.t('common:pageTitle');
+};
+i18n.on('languageChanged', syncDocumentTitle);
+syncDocumentTitle();
+
 export default i18n;

@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.15  
-**최근작성일:** 2026.12.05 17:24:52  
+**버전:** Draft 0.16  
+**최근작성일:** 2026.12.05 17:51:20  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 보증금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 보증금 카드, `/r/:token` 보증금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. api CORS `Access-Control-Expose-Headers: Date` 는 반영되어 시계 보정이 실제로 동작한다(2026.12.05 로컬 실제 스택에서 응답 헤더 확인). 9인+ 단체 셀프 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 가승인 보증금 셀프 취소 모달(`cancellationPreview` 위약금 경고·확인 체크·청구/해제 요약, api #40)도 반영했다. 남은 작업: 6단계 운영(`prod`) 배포·컷오버. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 보증금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 보증금 카드, `/r/:token` 보증금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. api CORS `Access-Control-Expose-Headers: Date` 는 반영되어 시계 보정이 실제로 동작한다(2026.12.05 로컬 실제 스택에서 응답 헤더 확인). 9인+ 단체 셀프 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 가승인 보증금 셀프 취소 모달(`cancellationPreview` 위약금 경고·확인 체크·청구/해제 요약, api #40)도 반영했다. 공식 홈페이지 GNB·푸터·파비콘·글꼴 미러링(브랜드 셸, 공식 링크 같은 탭)도 반영했다. 교차 도메인 분석은 보류(공식 사이트 제작자 협의). 남은 작업: 6단계 운영(`prod`) 배포·컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기 포함). 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -49,6 +49,9 @@
 - [x] 공통 `Modal`(ESC 닫기·포커스 트랩·초기 포커스·포커스 복귀·`aria-labelledby`), Step 4 타이머 `aria-live` 경고
 - [x] Step 3 `409 SLOT_FULL`·`BRANCH_CLOSED`·`CUTOFF_EXCEEDED` 후 Step 2 복귀 시 슬롯 재조회(가용성 캐시 무효화) — 실제 스택 QA에서 캐시(15초)가 방금 마감된 슬롯을 계속 선택 가능으로 보여 주던 버그 수정, 목 E2E로 회귀 방지
 - [x] 하드코딩 문구 i18n 이전(Step 4, 404 페이지, 스텝바·인원 버튼 라벨, 입력 컴포넌트 등), `translate="no"`(전화번호·슬롯 시각·지점명·예약번호)
+- [x] 공식 홈페이지 브랜드 셸 미러링 (booking-spec 1.2절) — `BrandHeader`(공식 로고·`Menu`/`Branches`/`Reservations` 순서·1px 밑줄 활성 표시·Instagram, 공식 링크 모두 같은 탭, `Reservations` 활성), 모바일 전체 화면 메뉴(공통 `Modal`: ESC·포커스), `BrandFooter`(공식 3열 푸터·로고·영업시간 띠), 파비콘·apple-touch-icon, 제목 `Reservations | Wangbijib Seoul`, Barlow Semi Condensed(Acumin 대체), 흰 배경. 기존 `Official Site` 새 탭 링크 제거. 단위·목 E2E(데스크톱·모바일) 추가
+- [ ] 교차 도메인 분석(analytics): 보류 — 공식 사이트 제작자와 협의 후 결정
+- [ ] 공식 사이트 문구 정리 요청: 헤더 Instagram 아이콘이 `instagram.com/squarespace`(기본값)로 연결됨, 푸터 영업시간 `11AM` vs 하단 띠 `11:30AM` 불일치, 페이지 제목 끝 `— Your Site Title`(사이트 제목 미설정)
 
 ## 4. 9인 이상 보증금 (PayPal)
 
@@ -90,3 +93,4 @@
 
 - [ ] prod Pages 배포, `booking.` CNAME
 - [ ] Squarespace `/reservations`에서 Elfsight 제거 → 새 예약 페이지로 교체 (7절 대체 매핑표 확인)
+- [ ] Squarespace 내비게이션 `Reservations` 링크를 `https://booking.wangbijib-restaurant.com` 으로 변경하고 **새 탭에서 열기 끄기**. 모바일 메뉴 헤더 버튼 `Reservations`(현재 `dev-booking.`)도 운영 주소·같은 탭으로 변경 (booking-spec 1.2절)

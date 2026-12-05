@@ -7,3 +7,5 @@ export const APP_ENV = (import.meta.env.VITE_APP_ENV || 'local') as 'local' | 'd
 export const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
 export const OFFICIAL_SITE_URL =
   (import.meta.env.VITE_OFFICIAL_SITE_URL || 'https://www.wangbijib-restaurant.com').replace(/\/$/, '');
+export const OFFICIAL_INSTAGRAM_URL = 'https://www.instagram.com/wangbijib_official/';
+export const OFFICIAL_FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61557264915169';
