@@ -680,6 +680,25 @@ test('Step 3: 401 re-runs Turnstile, IDEMPOTENCY_IN_PROGRESS retries with the sa
   expect(new Set(rec.reservationKeys).size).toBe(1);
 });
 
+test('Step 3: SLOT_FULL returns to Step 2 and re-fetches that date\'s slots (cache would still show it free)', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { reservationErrors: ['SLOT_FULL'] });
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').check();
+  const before = rec.availabilitySessions.length;
+  await page.getByRole('button', { name: 'Confirm Reservation' }).click();
+  await expect(page.getByText('That time slot is no longer available')).toBeVisible();
+  await expect(page.locator('#pax-input')).toBeVisible();
+  await expect.poll(() => rec.availabilitySessions.length).toBeGreaterThan(before);
+});
+
 test('Step 2: separate pax errors for invalid, per-branch max and 80+ groups', async ({ page }) => {
   await mockBookingApi(page);
   await page.goto('/?store=myeongdong-central&lang=en');

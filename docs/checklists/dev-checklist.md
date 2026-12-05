@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.13  
-**최근작성일:** 2026.12.05 17:10:11  
+**버전:** Draft 0.14  
+**최근작성일:** 2026.12.05 17:22:47  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -47,6 +47,7 @@
 - [x] Step 2 인원 오류 문구 분리(잘못된 값 / 지점 최대 인원 / 80인 이상 `mailto:`)
 - [x] 누락 에러 코드 i18n(en·ko) + 설계서 6.4절 표의 모든 코드에 번역이 있는지 확인하는 단위 테스트
 - [x] 공통 `Modal`(ESC 닫기·포커스 트랩·초기 포커스·포커스 복귀·`aria-labelledby`), Step 4 타이머 `aria-live` 경고
+- [x] Step 3 `409 SLOT_FULL`·`BRANCH_CLOSED`·`CUTOFF_EXCEEDED` 후 Step 2 복귀 시 슬롯 재조회(가용성 캐시 무효화) — 실제 스택 QA에서 캐시(15초)가 방금 마감된 슬롯을 계속 선택 가능으로 보여 주던 버그 수정, 목 E2E로 회귀 방지
 - [x] 하드코딩 문구 i18n 이전(Step 4, 404 페이지, 스텝바·인원 버튼 라벨, 입력 컴포넌트 등), `translate="no"`(전화번호·슬롯 시각·지점명·예약번호)
 
 ## 4. 9인 이상 보증금 (PayPal)

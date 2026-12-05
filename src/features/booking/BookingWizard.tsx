@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -25,6 +26,7 @@ export function BookingWizard() {
   const location = useLocation();
   const navigate = useNavigate();
   const branchesQuery = useBranches();
+  const queryClient = useQueryClient();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   // Resume Step 4 after refresh / 3DS redirect while the 15-minute TTL is still running.
@@ -206,6 +208,8 @@ export function BookingWizard() {
             onSlotConflict={(msg) => {
               setStep2Banner(msg);
               setSlotTime(null);
+              // booking-spec.md Step 3 errors: re-fetch the date's slots, the cached list still shows the taken slot.
+              void queryClient.invalidateQueries({ queryKey: ['public-availability'] });
               goStep(2);
             }}
             onActiveReservationExists={() => setShowActiveModal(true)}
