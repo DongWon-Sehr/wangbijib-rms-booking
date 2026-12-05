@@ -1,5 +1,5 @@
 import { ExternalLink, Mail, Pencil, XCircle } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -14,7 +14,14 @@ import {
 import { useBookingSession } from '../../api/useBookingSession';
 import { Modal } from '../../components/ui/Modal';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
-import { calcDepositUsd, CONTACT_EMAIL } from '../../utils/policy';
+import { calcDepositUsd, CONTACT_EMAIL, MAX_PUBLIC_PAX, needsDateReauth } from '../../utils/policy';
+import {
+  AdditionalDepositModal,
+  clearPendingReauth,
+  loadPendingReauth,
+  savePendingReauth,
+  type PendingReauth,
+} from './AdditionalDepositModal';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { addDaysYmd, calcDaysUntilVisit, formatKstDateTime, getKstWeekdayIndex, getTodayKst } from '../../utils/kst';
 
@@ -39,6 +46,8 @@ const DEPOSIT_BADGE: Record<string, string> = {
   TRANSFERRED: 'bg-stone-200 text-stone-700',
 };
 
+const contactMailLink = <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />;
+
 export function ManageDetailPage() {
   const { token } = useParams();
   const navigate = useNavigate();
@@ -52,7 +61,12 @@ export function ManageDetailPage() {
   const [modPax, setModPax] = useState(2);
   const [modNotes, setModNotes] = useState('');
   const [modSaving, setModSaving] = useState(false);
-  const [actionBanner, setActionBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [actionBanner, setActionBanner] = useState<{ type: 'ok' | 'err' | 'info'; text: ReactNode } | null>(null);
+  // 9+ re-authorization (booking-spec.md 4.2): restored from sessionStorage after a refresh / 3DS redirect.
+  const [pendingReauth, setPendingReauth] = useState<PendingReauth | null>(() =>
+    token ? loadPendingReauth(token) : null,
+  );
+  const [reauthDone, setReauthDone] = useState(false);
 
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [newEmail, setNewEmail] = useState('');
@@ -117,13 +131,19 @@ export function ManageDetailPage() {
     setModSaving(true);
     setActionBanner(null);
     try {
-      await patchManageReservation(token, {
+      const result = await patchManageReservation(token, {
         version: detail.version,
         reservedDate: modDate,
         slotTime: modSlot,
         pax: modPax,
         notes: modNotes.trim() ? modNotes.trim() : null,
       });
+      if (result.requiresAdditionalDeposit) {
+        const next = { token, reauth: result, clockOffsetMs: result.clockOffsetMs };
+        savePendingReauth(next);
+        setPendingReauth(next);
+        return;
+      }
       setShowModify(false);
       await query.refetch();
       setActionBanner({ type: 'ok', text: t('manage:modifySuccess') });
@@ -137,6 +157,13 @@ export function ManageDetailPage() {
         } else if (err.code === 'CUTOFF_EXCEEDED' || err.code === 'RESERVATION_NOT_MODIFIABLE') {
           setShowModify(false);
           void query.refetch();
+        } else if (err.code === 'MODIFY_RESTRICTED_PENALTY_WINDOW') {
+          // Same guidance + contact link as the date-lock banner (booking-spec.md 4.2).
+          setModDate(detail.reservedDate);
+          setModSlot(detail.slotTime);
+          void query.refetch();
+          setActionBanner({ type: 'err', text: <Trans i18nKey="manage:dateLockedBanner" components={{ mail: contactMailLink }} /> });
+          return;
         }
         setActionBanner({
           type: 'err',
@@ -150,6 +177,48 @@ export function ManageDetailPage() {
     }
   };
 
+  const closeReauth = (banner: { type: 'ok' | 'err' | 'info'; text: ReactNode }) => {
+    clearPendingReauth();
+    setPendingReauth(null);
+    setActionBanner(banner);
+  };
+
+  const handleReauthorized = async () => {
+    closeReauth({ type: 'ok', text: t('manage:reauthSuccess') });
+    setShowModify(false);
+    setReauthDone(true);
+    await query.refetch();
+  };
+
+  // Errors that end this re-authorization; the rest stay inline in the modal (booking-spec.md 4.2 / 6.4).
+  const handleReauthError = (err: unknown): boolean => {
+    if (!(err instanceof ApiError)) return false;
+    const text = t(`errors:${err.code}`, { defaultValue: err.message });
+    if (err.code === 'VERSION_CONFLICT') {
+      closeReauth({ type: 'err', text });
+      void query.refetch().then((latest) => latest.data && fillModifyForm(latest.data));
+      return true;
+    }
+    if (err.code === 'SLOT_FULL') {
+      closeReauth({ type: 'err', text: `${text} ${t('manage:reauthKeptNotice')}` });
+      setModSlot('');
+      void availQuery.refetch();
+      return true;
+    }
+    if (err.code === 'PAYMENT_AUTHORIZATION_FAILED') {
+      // The order is marked FAILED; saving again creates a new one.
+      closeReauth({ type: 'err', text: `${text} ${t('manage:reauthKeptNotice')}` });
+      return true;
+    }
+    if (err.code === 'CUTOFF_EXCEEDED' || err.code === 'INVALID_MANAGE_TOKEN' || err.code === 'NOT_FOUND') {
+      closeReauth({ type: 'err', text });
+      setShowModify(false);
+      void query.refetch();
+      return true;
+    }
+    return false;
+  };
+
   const handleSaveEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !detail) return;
@@ -161,7 +230,7 @@ export function ManageDetailPage() {
         guestEmail: newEmail.trim().toLowerCase(),
       });
       setShowEmailModal(false);
-      if (updated.manageToken) {
+      if ('manageToken' in updated && updated.manageToken) {
         navigate(`/r/${updated.manageToken}`, { replace: true });
       } else {
         await query.refetch();
@@ -278,13 +347,22 @@ export function ManageDetailPage() {
   const isOwnSlot = (slotTime: string) => modDate === detail.reservedDate && slotTime === detail.slotTime;
   const modifySlots = (availQuery.data?.slots ?? []).filter((s) => s.status !== 'CLOSED' || isOwnSlot(s.slotTime));
   const hasSelectableSlot = modifySlots.some((s) => s.status === 'AVAILABLE' || isOwnSlot(s.slotTime));
-  const mailLink = <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />;
+  const mailLink = contactMailLink;
   const holdActive = detail.depositStatus === 'AUTHORIZED';
   // D-2 00:00 KST onward: date changes are locked for deposit reservations (booking-spec.md 4.2).
   const dateLocked = holdActive && calcDaysUntilVisit(detail.reservedDate) <= 2;
   const penaltyNow = (detail.cancellationPreview?.penaltyAmountUsd ?? 0) > 0;
   const capturedUsd = detail.payments.reduce((sum, p) => sum + (p.capturedAmountUsd ?? 0), 0);
   const holdRetained = holdActive && calcDepositUsd(detail.pax) < detail.totalAuthorizedAmountUsd;
+  const paxMax = Math.min(detail.branch.maxPax, MAX_PUBLIC_PAX);
+  // Pre-save notices for a new card hold (booking-spec.md 4.2): pax tier increase and date past the hold expiry.
+  const paxReauthUsd =
+    modPax > detail.pax && calcDepositUsd(modPax) > (holdActive ? detail.totalAuthorizedAmountUsd : 0)
+      ? calcDepositUsd(modPax)
+      : 0;
+  const dateReauth = holdActive && modDate !== detail.reservedDate && needsDateReauth(modDate, detail.depositExpiresAt);
+  // Right after a re-authorization the old hold is still being voided (VOID_PENDING) and may show on the card.
+  const twoHolds = reauthDone || detail.payments.some((p) => p.status === 'VOID_PENDING');
   const branchMailHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
     t('manage:branchChangeMailSubject', { code: detail.reservationCode }),
   )}`;
@@ -321,10 +399,13 @@ export function ManageDetailPage() {
       {actionBanner && (
         <div
           role={actionBanner.type === 'err' ? 'alert' : 'status'}
+          data-testid="action-banner"
           className={`rounded-xl border px-4 py-3 text-sm ${
             actionBanner.type === 'err'
               ? 'border-red-200 bg-red-50 text-red-800'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : actionBanner.type === 'info'
+                ? 'border-amber-200 bg-amber-50 text-amber-950'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
           }`}
         >
           {actionBanner.text}
@@ -457,6 +538,11 @@ export function ManageDetailPage() {
           {detail.depositStatus === 'VOIDED' && (
             <p className="text-xs leading-relaxed text-stone-700">{t('manage:depositVoidedNotice')}</p>
           )}
+          {twoHolds && (
+            <p data-testid="two-holds-notice" className="text-xs leading-relaxed text-stone-700">
+              {t('manage:twoHoldsNotice')}
+            </p>
+          )}
           {holdRetained && (
             <p data-testid="deposit-retained" className="text-xs leading-relaxed text-stone-700">
               {t('manage:depositRetainedNotice', { amount: detail.totalAuthorizedAmountUsd })}
@@ -572,13 +658,13 @@ export function ManageDetailPage() {
             </div>
             <div>
               <label htmlFor="mod-pax" className="block text-xs font-semibold text-stone-700">
-                {t('booking:guestsLabel')} (1–8)
+                {t('booking:guestsLabel')} (1–{paxMax})
               </label>
               <input
                 id="mod-pax"
                 type="number"
                 min={1}
-                max={Math.min(8, detail.branch.maxPax)}
+                max={paxMax}
                 value={modPax}
                 onChange={(e) => setModPax(Number(e.target.value))}
                 className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
@@ -589,6 +675,17 @@ export function ManageDetailPage() {
           {holdActive && modPax < detail.pax && (
             <p role="note" data-testid="pax-decrease-banner" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
               {t('manage:paxDecreaseBanner', { amount: detail.totalAuthorizedAmountUsd })}
+            </p>
+          )}
+
+          {paxReauthUsd > 0 && (
+            <p role="note" data-testid="pax-reauth-notice" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              {t('manage:reauthPaxNotice', { amount: paxReauthUsd })}
+            </p>
+          )}
+          {dateReauth && (
+            <p role="note" data-testid="date-reauth-notice" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              {t('manage:reauthDateNotice')}
             </p>
           )}
 
@@ -663,6 +760,18 @@ export function ManageDetailPage() {
             </button>
           </div>
         </form>
+      )}
+
+      {pendingReauth && (
+        <AdditionalDepositModal
+          pending={pendingReauth}
+          detail={detail}
+          branchName={branchName}
+          onAuthorized={() => void handleReauthorized()}
+          onExpired={() => closeReauth({ type: 'info', text: t('manage:reauthExpired') })}
+          onClose={() => closeReauth({ type: 'info', text: t('manage:reauthCancelled') })}
+          onAuthorizeError={handleReauthError}
+        />
       )}
 
       {showEmailModal && (

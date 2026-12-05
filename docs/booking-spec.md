@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.22  
-**최근작성일:** 2026.12.05 16:12:20  
+**버전:** Draft 0.23  
+**최근작성일:** 2026.12.05 16:21:26  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -288,6 +288,10 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
        3. PayPal 승인 콜백(`onApprove`) 시 **`Idempotency-Key` 헤더** 와 함께 `POST /public/manage/:token/paypal/authorize-additional`을 호출한다. 새로고침·3DS 복구 후 다시 호출했는데 Webhook이 먼저 재가승인을 완료한 경우에도 서버가 확정 결과로 `200 OK`를 반환하므로, 성공으로 처리하고 예약을 재조회해 화면을 갱신한다.
        4. 완료(`200 OK`) 시 서버는 같은 트랜잭션에서 새 가승인을 활성화하고 예약 변경을 반영하며, 기존 가승인은 해제 대기열로 넘긴다. 프론트엔드는 `sessionStorage`의 임시 결제 상태를 정리하고, 갱신된 새 인원·보증금(`totalAuthorizedAmountUsd` = 새 가승인액)·만료일(`depositExpiresAt`, 새 29일 기준)을 `/r/:token` 화면에 즉시 반영하며 이전 홀드 해제 안내(영업일 3~7일)와 변경 확인 메일 발송 토스트를 표시한다.
        5. 재가승인 15분 TTL 만료(`00:00` 또는 `409 PAYMENT_TTL_EXPIRED`) 시 지연 승인이 자동 `Void`되었음과 함께 **기존 확정 예약이 원래대로 유지됨** 을 안내하고 변경 폼으로 안전하게 복귀한다.
+       - 구체화: 변경 폼 인원 입력 범위는 `1..min(branch.maxPax, 79)`이며 라벨에 `(1–{상한})`을 표시한다. 인원이 현재보다 늘고 `calcDeposit(새 인원)`이 현재 활성 가승인액(활성 가승인이 없으면 `0`)보다 크면 폼 안에 새 전체 보증금 사전 안내를, 보증금 예약에서 날짜를 바꿔 `(새 방문일 + 3일) 04:00 KST > depositExpiresAt`이면 날짜 재승인 사전 안내를 표시한다(판정은 서버가 최종).
+       - 구체화: `AdditionalDepositModal`은 Step 4 화면 컴포넌트(위약금 표·동의 체크·`D-2` 경고(새 방문일 기준)·타이머·PayPal/스텁 버튼·SDK 재시도)를 그대로 재사용하고, 상단에 안전 유지 배너·사유(`reauthorizationReason`)·변경 예정 일시/인원·`currentAuthorizedTotalUsd`(승인 후 해제)·`newDepositAmountUsd`(새 전체 가승인액)를 표시한다. 타이머는 `PATCH` 응답 `Date` 헤더 시계 보정값을 쓰며, 대기 상태는 `sessionStorage`(`wbj_pending_reauth`, 관리 토큰 일치·TTL 내만 복구)에 저장해 새로고침 시 모달을 다시 연다. `Idempotency-Key`는 모달 1회 표시당 1개로, `IDEMPOTENCY_IN_PROGRESS`·`502 PAYMENT_PROVIDER_ERROR` 재시도 시 같은 키를 쓴다.
+       - 구체화(오류): 모달 닫기·15분 만료·`PAYMENT_TTL_EXPIRED`는 "기존 예약·보증금 유지" 안내 후 변경 폼으로 복귀, `SLOT_FULL`(슬롯 재조회)·`PAYMENT_AUTHORIZATION_FAILED`(주문 실패 — 다시 저장하면 새 주문)도 모달을 닫고 유지 안내를 붙인다. `VERSION_CONFLICT`는 재조회 후 폼을 다시 채우고, `CUTOFF_EXCEEDED`·`INVALID_MANAGE_TOKEN`·`NOT_FOUND`는 폼까지 닫고 재조회한다. `PAYMENT_PROVIDER_ERROR` 등 그 밖의 오류는 모달 안에 표시하고 재시도할 수 있다. `PATCH`의 `409 MODIFY_RESTRICTED_PENALTY_WINDOW`는 날짜 잠금 배너와 같은 문구·`mailto:` 링크를 표시하고 폼 날짜를 원래 값으로 되돌린다.
+       - 구체화: "두 건의 홀드" 안내(4.1절)는 재가승인 성공 직후, 그리고 `payments[]`에 `VOID_PENDING` 건이 남아 있는 동안 보증금 영역에 표시한다. 이메일 변경은 별도 버튼·요청으로만 보내므로 재가승인 요청과 섞이지 않는다(`400 VALIDATION_ERROR` `details.field = "guestEmail"` 방지).
   2. **인원 축소 (9인+ 구간 내 축소 및 9인+→8인 이하 축소 모두, 예: 25인 `$200`→12인 / 12인 `$100`→6인) — 보증금 변동 없이 원래 가승인 유지:**
      - **보증금 감액 없음, 자동 `Void` 없음.** `D-2` 이후 위약금 구간에서도 변경 마감(30분 전)까지 셀프 인원 축소를 허용한다.
      - 인원 축소 저장 전 확인 모달에 아래 안내 배너를 필수로 표시한다:

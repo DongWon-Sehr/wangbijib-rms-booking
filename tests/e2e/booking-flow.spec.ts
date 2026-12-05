@@ -73,6 +73,16 @@ interface MockOptions {
   patchConflictOnce?: boolean;
   /** Server clock ahead of the device by this many ms (sent as the Date header). */
   serverClockAheadMs?: number;
+  /** Initial reservation fields (e.g. pax, reservedDate). */
+  initial?: Record<string, unknown>;
+  /** Initial deposit fields of GET /manage (depositStatus, totalAuthorizedAmountUsd, ...). */
+  deposit?: Record<string, unknown>;
+  /** PATCH answers requiresAdditionalDeposit: true with this reason (amount from the requested pax). */
+  patchReauth?: 'PAX_INCREASE' | 'DATE_EXPIRY' | 'BOTH';
+  /** Error codes returned (in order) by PATCH before it succeeds. */
+  patchErrors?: string[];
+  /** Error codes returned (in order) by authorize-additional before it succeeds. */
+  reauthErrors?: string[];
 }
 
 const apiError = (code: string, message = code) => ({ error: { code, message } });
@@ -84,7 +94,13 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     reservationKeys: [] as string[],
     cancelKeys: [] as string[],
     authorizeOrders: [] as string[],
+    reauthOrders: [] as string[],
+    reauthKeys: [] as string[],
   };
+  const patchErrors = [...(opts.patchErrors ?? [])];
+  const reauthErrors = [...(opts.reauthErrors ?? [])];
+  let pendingChanges: Record<string, unknown> | null = null;
+  let reauthAmount = 0;
   const issuedSessions = new Set<string>();
   let revokeFirstSession = Boolean(opts.availability401Once);
   let reservation401 = Boolean(opts.reservation401Once);
@@ -105,6 +121,15 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     guestPhone: '+14155550199',
     notes: 'Window seat',
     status: 'CONFIRMED',
+    ...opts.initial,
+  };
+  const deposit: Record<string, unknown> = {
+    depositStatus: 'NA',
+    totalAuthorizedAmountUsd: 0,
+    depositExpiresAt: null,
+    payments: [],
+    cancellationPreview: null,
+    ...opts.deposit,
   };
 
   await page.route('**/api/v1/public/branches', async (route) => {
@@ -268,11 +293,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
             notes: state.notes,
             locale: 'en',
             status: state.status,
-            depositStatus: 'NA',
-            totalAuthorizedAmountUsd: 0,
-            depositExpiresAt: null,
-            payments: [],
-            cancellationPreview: null,
+            ...deposit,
             transferredTo: null,
             canModify: state.status === 'CONFIRMED',
             canCancel: state.status === 'CONFIRMED',
@@ -297,6 +318,34 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
       }
       if (body.version !== state.version) {
         await route.fulfill({ status: 409, json: apiError('VERSION_CONFLICT') });
+        return;
+      }
+      const patchError = patchErrors.shift();
+      if (patchError) {
+        await route.fulfill({ status: 409, json: apiError(patchError) });
+        return;
+      }
+      if (opts.patchReauth && !body.guestEmail) {
+        const current = Number(deposit.totalAuthorizedAmountUsd);
+        const tier = body.pax >= 9 ? 100 + Math.ceil(Math.max(0, body.pax - 19) / 10) * 100 : 0;
+        reauthAmount = Math.max(tier, current);
+        pendingChanges = { reservedDate: body.reservedDate, slotTime: body.slotTime, pax: body.pax, notes: body.notes };
+        const serverNow = Date.now() + (opts.serverClockAheadMs ?? 0);
+        await route.fulfill({
+          headers: { date: new Date(serverNow).toUTCString(), 'access-control-expose-headers': 'Date' },
+          json: {
+            data: {
+              requiresAdditionalDeposit: true,
+              reauthorizationReason: opts.patchReauth,
+              reservationCode: state.code,
+              currentAuthorizedTotalUsd: current,
+              newDepositAmountUsd: reauthAmount,
+              paymentExpiresAt: new Date(serverNow + 15 * 60_000).toISOString(),
+              pendingChanges,
+              paypal: { orderId: `ORDER-RE${rec.reauthOrders.length + 1}`, currency: 'USD', amount: `${reauthAmount}.00` },
+            },
+          },
+        });
         return;
       }
       let rotated: string | null = null;
@@ -388,6 +437,50 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
           releasedAmountUsd: 0,
           depositProcessing: 'COMPLETED',
           cancelledAt: new Date().toISOString(),
+        },
+      },
+    });
+  });
+
+  await page.route('**/api/v1/public/manage/*/paypal/authorize-additional', async (route) => {
+    rec.reauthOrders.push((route.request().postDataJSON() as { orderId: string }).orderId);
+    rec.reauthKeys.push(route.request().headers()['idempotency-key'] ?? '');
+    const nextError = reauthErrors.shift();
+    if (nextError) {
+      const status = nextError === 'PAYMENT_AUTHORIZATION_FAILED' ? 422 : nextError === 'PAYMENT_PROVIDER_ERROR' ? 502 : 409;
+      if (nextError === 'VERSION_CONFLICT') {
+        state.notes = 'Changed in another tab';
+        state.version += 1;
+      }
+      await route.fulfill({ status, json: apiError(nextError) });
+      return;
+    }
+    Object.assign(state, pendingChanges);
+    state.version += 1;
+    const old = Number(deposit.totalAuthorizedAmountUsd);
+    const expiresAt = new Date(Date.now() + 29 * 86_400_000).toISOString();
+    Object.assign(deposit, {
+      depositStatus: 'AUTHORIZED',
+      totalAuthorizedAmountUsd: reauthAmount,
+      depositExpiresAt: expiresAt,
+      payments: [
+        ...(old > 0
+          ? [{ id: 'p1', paymentKind: 'INITIAL', currency: 'USD', authorizedAmountUsd: old, capturedAmountUsd: null, status: 'VOID_PENDING', expiresAt: null }]
+          : []),
+        { id: 'p2', paymentKind: 'INCREMENTAL', currency: 'USD', authorizedAmountUsd: reauthAmount, capturedAmountUsd: null, status: 'AUTHORIZED', expiresAt },
+      ],
+    });
+    await route.fulfill({
+      json: {
+        data: {
+          reservationCode: state.code,
+          status: 'CONFIRMED',
+          reservedDate: state.reservedDate,
+          slotTime: state.slotTime,
+          pax: state.pax,
+          depositStatus: 'AUTHORIZED',
+          totalAuthorizedAmountUsd: reauthAmount,
+          depositExpiresAt: expiresAt,
         },
       },
     });
@@ -849,4 +942,155 @@ test('manage: deposit section, penalty branch hint, D-2 date lock and pax-decrea
   await page.getByRole('button', { name: 'Save' }).click();
   await confirm.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
+});
+
+const groupHold = (days: number, amount: number, expiresInDays = 25) => ({
+  initial: { pax: 12, reservedDate: kstYmd(days) },
+  deposit: {
+    depositStatus: 'AUTHORIZED',
+    totalAuthorizedAmountUsd: amount,
+    depositExpiresAt: new Date(Date.now() + expiresInDays * 86_400_000).toISOString(),
+    payments: [
+      { id: 'p0', paymentKind: 'INITIAL', currency: 'USD', authorizedAmountUsd: amount, capturedAmountUsd: null, status: 'AUTHORIZED', expiresAt: null },
+    ],
+    cancellationPreview: { tier: 'D3_OR_EARLIER', penaltyRate: 0, penaltyAmountUsd: 0, releaseAmountUsd: amount },
+  },
+});
+
+async function saveModify(page: Page, pax: string) {
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill(pax);
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+}
+
+test('9+ modify: pax increase -> AdditionalDepositModal -> stub PayPal re-authorization -> two-holds notice', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { ...groupHold(6, 100), patchReauth: 'PAX_INCREASE', serverClockAheadMs: 10 * 60_000 });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await expect(page.getByText('Guests (1–38)')).toBeVisible();
+  await expect(page.locator('#mod-pax')).toHaveAttribute('max', '38');
+  await page.locator('#mod-pax').fill('22');
+  await expect(page.getByTestId('pax-reauth-notice')).toContainText('$200 USD');
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  const modal = page.getByTestId('additional-deposit-modal');
+  await expect(modal).toBeVisible();
+  await expect(modal.getByTestId('reauth-safety-banner')).toBeVisible();
+  await expect(modal.getByTestId('reauth-current')).toHaveText('$100 USD');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$200 USD');
+  // Clock offset from the PATCH Date header: server 10 min ahead still shows ~15:00.
+  await expect(modal.getByTestId('deposit-timer')).toHaveText(/^1[45]:\d\d$/);
+  await page.screenshot({ path: `test-results/reauth-modal-${test.info().project.name}.png` });
+
+  const pay = modal.getByTestId('sandbox-paypal-authorize-btn');
+  await expect(pay).toBeDisabled();
+  await modal.getByTestId('deposit-consent').check();
+  await pay.click();
+
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('action-banner')).toContainText('new deposit hold');
+  await expect(page.getByTestId('manage-pax')).toHaveText('22');
+  await expect(page.getByTestId('deposit-total')).toHaveText('$200 USD');
+  await expect(page.getByTestId('two-holds-notice')).toContainText('two holds may show');
+  expect(rec.reauthOrders).toEqual(['ORDER-RE1']);
+  expect(rec.reauthKeys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_reauth'))).toBeNull();
+  await page.screenshot({ path: `test-results/reauth-done-${test.info().project.name}.png`, fullPage: true });
+});
+
+test('9+ modify: re-authorization survives a refresh; closing keeps the original reservation', async ({ page }) => {
+  const rec = await mockBookingApi(page, { ...groupHold(6, 100), patchReauth: 'PAX_INCREASE' });
+  await page.goto('/r/tok-v1?lang=en');
+  await saveModify(page, '22');
+  const modal = page.getByTestId('additional-deposit-modal');
+  await expect(modal).toBeVisible();
+
+  await page.reload();
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$200 USD');
+  await modal.getByRole('button', { name: 'Close' }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('action-banner')).toContainText('original reservation and deposit hold are unchanged');
+  await expect(page.getByTestId('manage-pax')).toHaveText('12');
+  expect(rec.reauthOrders).toEqual([]);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_reauth'))).toBeNull();
+});
+
+test('9+ modify: date past the hold validity shows the pre-notice and a DATE_EXPIRY modal', async ({ page }) => {
+  await mockBookingApi(page, { ...groupHold(6, 100, 8), patchReauth: 'DATE_EXPIRY' });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await expect(page.getByTestId('date-reauth-notice')).toHaveCount(0);
+  await page.locator('#mod-date').fill(kstYmd(7));
+  await expect(page.getByTestId('date-reauth-notice')).toContainText('new card authorization');
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const modal = page.getByTestId('additional-deposit-modal');
+  await expect(modal.getByTestId('reauth-summary')).toContainText('past the validity');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$100 USD');
+});
+
+for (const [code, expected, formOpen] of [
+  ['PAYMENT_TTL_EXPIRED', 'window expired', true],
+  ['SLOT_FULL', 'no longer available', true],
+  ['PAYMENT_AUTHORIZATION_FAILED', 'declined', true],
+  ['VERSION_CONFLICT', 'updated elsewhere', true],
+  ['CUTOFF_EXCEEDED', 'deadline', false],
+] as const) {
+  test(`9+ modify: authorize-additional ${code} closes the modal and keeps the reservation`, async ({ page }) => {
+    await mockBookingApi(page, { ...groupHold(6, 100), patchReauth: 'PAX_INCREASE', reauthErrors: [code] });
+    await page.goto('/r/tok-v1?lang=en');
+    await saveModify(page, '22');
+    const modal = page.getByTestId('additional-deposit-modal');
+    await modal.getByTestId('deposit-consent').check();
+    await modal.getByTestId('sandbox-paypal-authorize-btn').click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByTestId('action-banner')).toContainText(expected);
+    await expect(page.getByTestId('manage-pax')).toHaveText('12');
+    await expect(page.locator('#mod-pax')).toHaveCount(formOpen ? 1 : 0);
+    if (code === 'VERSION_CONFLICT') await expect(page.locator('#mod-notes')).toHaveValue('Changed in another tab');
+  });
+}
+
+test('9+ modify: PAYMENT_PROVIDER_ERROR stays in the modal and the retry reuses the Idempotency-Key', async ({ page }) => {
+  const rec = await mockBookingApi(page, { ...groupHold(6, 100), patchReauth: 'PAX_INCREASE', reauthErrors: ['PAYMENT_PROVIDER_ERROR'] });
+  await page.goto('/r/tok-v1?lang=en');
+  await saveModify(page, '22');
+  const modal = page.getByTestId('additional-deposit-modal');
+  await modal.getByTestId('deposit-consent').check();
+  await modal.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(modal.getByRole('alert')).toContainText('temporarily unavailable');
+  await modal.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('manage-pax')).toHaveText('22');
+  expect(rec.reauthKeys).toHaveLength(2);
+  expect(rec.reauthKeys[1]).toBe(rec.reauthKeys[0]);
+});
+
+test('modify: MODIFY_RESTRICTED_PENALTY_WINDOW resets the date and shows the contact link', async ({
+  page,
+}) => {
+  await mockBookingApi(page, { ...groupHold(6, 100), patchErrors: ['MODIFY_RESTRICTED_PENALTY_WINDOW'] });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-date').fill(kstYmd(5));
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const banner = page.getByTestId('action-banner');
+  await expect(banner).toContainText('cannot be changed online');
+  await expect(banner.getByRole('link')).toHaveAttribute('href', 'mailto:wangbijib@gmail.com');
+  await expect(page.locator('#mod-date')).toHaveValue(kstYmd(6));
+});
+
+test('modify: a 1–8 booking increased to 9+ is told about the first deposit hold', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill('8');
+  await expect(page.getByTestId('pax-reauth-notice')).toHaveCount(0);
+  await page.locator('#mod-pax').fill('12');
+  await expect(page.getByTestId('pax-reauth-notice')).toContainText('$100 USD');
 });
