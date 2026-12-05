@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.28  
-**최근작성일:** 2026.12.05 19:06:16  
+**버전:** Draft 0.29  
+**최근작성일:** 2026.12.05 22:05:22  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -199,7 +199,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 #### 화면 구성 및 안내
 - **보증금 요약:**
-  - 금액: `${depositAmountUsd}.00 USD` (`Authorization Hold — Not Charged Now`)
+  - 금액: `${depositAmountUsd}.00 USD` (`Temporary Card Hold — Not Charged Now`)
 - **4단계 취소·노쇼 위약금 표 (Step 4 동의 체크박스 상단 필수 노출):**
   - KST 달력 일수 기준(`daysUntilVisit = reserved_date_kst - today_kst`)의 4단계 취소·노쇼 정책 표를 **보증금 가승인 동의 체크박스 바로 위** 에 명확히 노출한다.
 
@@ -229,7 +229,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **헤더:** 체크 아이콘 + `Reservation Confirmed` + 예약번호(`reservationCode`, 예: `WBJ-8K3P2M`, 원클릭 복사 버튼).
 - **예약번호 보관 강조:** 예약번호를 큰 글꼴·강조 박스로 표시하고 "예약번호를 꼭 보관해 주세요. 예약 조회(`/manage/find`)에서 예약번호와 이메일 또는 전화번호로 언제든 예약을 확인·변경·취소할 수 있습니다." 안내를 함께 노출한다.
 - **예약 상세 카드:** 지점명, 주소 + `Google Maps` 링크, 방문 일시(`YYYY-MM-DD HH:mm KST`), 인원, 예약자명·이메일·연락처, 요청사항.
-- **단체 보증금 카드 (9인 이상):** `${depositAmountUsd} USD — Authorization Hold Active` + "정상 방문 시 매장에서 수동 즉시 해제(`Void`)하거나, **방문 예정일 후 3일 이내 노쇼 처리가 없으면 시스템이 자동 해제(`Auto-Void`, 청구 `$0`)** 합니다. 방문 3일 전(`D-3 23:59 KST`) 이전 취소 시에도 100% 해제(`Void`, 수수료 `$0`)되며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일 소요될 수 있습니다. `D-2` 취소 시 50% 청구(`Partial Capture`), `D-1`·당일 취소 및 노쇼 시 100% 청구(`Full Capture`). `D-2` 이후 날짜 변경은 셀프 불가(인원 축소 시 기존 보증금 변동 없이 유지, 인원 증가로 구간 상승 시 새 전체 보증금으로 재가승인 가능)." 안내.
+- **단체 보증금 카드 (9인 이상):** `${depositAmountUsd} USD — Card Hold Active` + "정상 방문 시 매장에서 수동 즉시 해제(`Void`)하거나, **방문 예정일 후 3일 이내 노쇼 처리가 없으면 시스템이 자동 해제(`Auto-Void`, 청구 `$0`)** 합니다. 방문 3일 전(`D-3 23:59 KST`) 이전 취소 시에도 100% 해제(`Void`, 수수료 `$0`)되며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일 소요될 수 있습니다. `D-2` 취소 시 50% 청구(`Partial Capture`), `D-1`·당일 취소 및 노쇼 시 100% 청구(`Full Capture`). `D-2` 이후 날짜 변경은 셀프 불가(인원 축소 시 기존 보증금 변동 없이 유지, 인원 증가로 구간 상승 시 새 전체 보증금으로 재가승인 가능)." 안내.
 - **관리 링크 이메일 안내:** "`{guestEmail}`로 예약 확인 메일(`noreply@wangbijib-restaurant.com`)을 발송했습니다. 메일 내 **Manage Reservation** 링크를 통해 회원가입 없이 예약을 조회·변경·취소할 수 있습니다. 메일이 보이지 않으면 스팸함을 확인하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요. 이메일 주소가 틀렸다면 조회 후 직접 수정할 수 있습니다."
 - **하단 액션:** 캘린더 추가(`.ics` 파일 다운로드, `TZID=Asia/Seoul`), `View My Reservation`(`/manage/find` 예약 조회로 이동, 확인 메일의 **Manage Reservation** 링크로도 관리 가능 안내), `Back to Official Website`. *(고객당 방문 예정 예약 1건 제한 때문에 추가 예약 버튼은 두지 않는다.)*
 
