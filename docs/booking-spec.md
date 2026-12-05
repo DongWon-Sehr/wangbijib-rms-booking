@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.21  
-**최근작성일:** 2026.12.05 16:02:54  
+**버전:** Draft 0.22  
+**최근작성일:** 2026.12.05 16:12:20  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -461,11 +461,12 @@ wangbijib-rms-booking/
 ```text
 # public/_headers
 /*
+  Strict-Transport-Security: max-age=31536000
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com; frame-src https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com; connect-src 'self' https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com https://www.paypal.com https://www.sandbox.paypal.com https://challenges.cloudflare.com; img-src 'self' data: https://www.paypalobjects.com; style-src 'self' 'unsafe-inline';
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com; frame-src https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com https://maps.google.com https://www.google.com; connect-src 'self' https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com https://www.paypal.com https://www.sandbox.paypal.com https://challenges.cloudflare.com; img-src 'self' data: https://www.paypalobjects.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
 ```
 
 | 대상 구간 | 방어 방식 | 목적 / 구현 원칙 |
