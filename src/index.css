@@ -15,3 +15,16 @@ body {
   background-color: var(--brand-bg);
   color: #1C1917;
 }
+
+/* Shared text fields and Combobox: blue focus; red border + glow while aria-invalid (stays after blur). Unlayered, so it beats utility border colors. */
+.wbj-field {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.wbj-field:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.25);
+}
+.wbj-field[aria-invalid='true'] {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgb(239 68 68 / 0.3);
+}

@@ -9,10 +9,10 @@ import { BackButton } from '../../components/ui/BackButton';
 import { EmailInput, focusField } from '../../components/ui/EmailInput';
 import { Modal } from '../../components/ui/Modal';
 import { PhoneInput } from '../../components/ui/PhoneInput';
+import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { currentLocale } from '../../i18n';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
-import { getKstWeekdayIndex } from '../../utils/kst';
 import { isValidE164, toE164 } from '../../utils/phone';
 import { calcDepositUsd, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
 import type { PendingDepositData } from './Step4DepositPayPal';
@@ -83,10 +83,17 @@ export function Step3GuestForm({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Invalid styling shows once a field was typed in or left (blur), never on an untouched empty field.
+  const [touched, setTouched] = useState({ name: false, email: false, phone: false });
+  const touchOnLeave = (field: keyof typeof touched) => (e: React.FocusEvent<HTMLElement>) => {
+    // Moving between parts of one field (email local part -> domain) is not leaving it.
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTouched((p) => ({ ...p, [field]: true }));
+  };
+
   const normalizedName = guestName.trim().replace(/\s+/g, ' ');
-  const nameInvalid =
-    guestName.length > 0 &&
-    (normalizedName.length < 2 || normalizedName.length > 50 || !ENGLISH_NAME_RE.test(normalizedName));
+  const nameValid =
+    normalizedName.length >= 2 && normalizedName.length <= 50 && ENGLISH_NAME_RE.test(normalizedName);
+  const nameInvalid = (touched.name || guestName.length > 0) && !nameValid;
 
   const emailSuggestion = useMemo(() => suggestEmailCorrection(guestEmail), [guestEmail]);
   const normalizedEmailPreview = useMemo(() => {
@@ -94,11 +101,13 @@ export function Step3GuestForm({
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : null;
   }, [guestEmail]);
   const e164Phone = useMemo(() => toE164(dialCode, localPhone), [dialCode, localPhone]);
-  const phoneInvalid = localPhone.length > 0 && !isValidE164(e164Phone);
+  const phoneValid = isValidE164(e164Phone);
+  const phoneInvalid = (touched.phone || localPhone.length > 0) && !phoneValid;
+  // Email: only after leaving the field, since it is incomplete until a domain is picked.
+  const emailInvalid = touched.email && !normalizedEmailPreview;
+  const formId = useId();
 
   const isKo = i18n.language.startsWith('ko');
-  const days = t('common:days', { returnObjects: true }) as string[];
-  const weekday = days[getKstWeekdayIndex(date)] ?? '';
   const branchName = isKo ? branch.nameI18n.ko : branch.nameI18n.en;
 
   // Session normally comes from Step 2; on 401 it re-runs Turnstile and the request is retried once.
@@ -209,30 +218,11 @@ export function Step3GuestForm({
 
   return (
     <section className="mx-auto max-w-2xl space-y-5">
-      <div className="rounded-2xl border border-[#E7E2DA] bg-white p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="text-base font-bold text-stone-900" translate="no">
-              {branchName}
-            </h1>
-            <p className="mt-1 text-sm font-medium text-[#8B2635]" data-testid="step3-summary-datetime">
-              <span translate="no">
-                {date} ({weekday}) · {slotTime} KST
-              </span>{' '}
-              · {t('common:guestCount', { count: pax })}
-            </p>
-            {isGroup && (
-              <p data-testid="step3-deposit-estimate" className="mt-1 text-xs font-semibold text-amber-900">
-                {t('booking:depositEstimate', { amount: depositEstimate })}
-              </p>
-            )}
-          </div>
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-stone-900">{t('booking:step3Title')}</h2>
           <BackButton onClick={onBack} />
         </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-5">
-        <h2 className="text-lg font-bold text-stone-900">{t('booking:step3Title')}</h2>
 
         {submitError && (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -251,12 +241,15 @@ export function Step3GuestForm({
             required
             placeholder="John Smith"
             value={guestName}
+            aria-invalid={nameInvalid}
+            aria-describedby="guest-name-hint guest-name-error"
             onChange={(e) => setGuestName(e.target.value)}
-            className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
+            onBlur={touchOnLeave('name')}
+            className="wbj-field mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
           />
-          <p className="mt-1 text-xs text-stone-500">{t('booking:guestNameHint')}</p>
+          <p id="guest-name-hint" className="mt-1 text-xs text-stone-500">{t('booking:guestNameHint')}</p>
           {nameInvalid && (
-            <p role="alert" className="mt-1 text-xs font-medium text-red-700">
+            <p id="guest-name-error" role="alert" className="mt-1 text-xs font-medium text-red-700">
               {t('booking:guestNameError')}
             </p>
           )}
@@ -266,14 +259,21 @@ export function Step3GuestForm({
           <label htmlFor="guest-email" className="block text-sm font-semibold text-stone-800">
             {t('booking:guestEmailLabel')} *
           </label>
-          <div className="mt-1">
+          <div className="mt-1" onBlur={touchOnLeave('email')}>
             <EmailInput
               id="guest-email"
               required
+              invalid={emailInvalid}
+              describedBy="guest-email-error"
               value={guestEmail}
               onChange={setGuestEmail}
             />
           </div>
+          {emailInvalid && (
+            <p id="guest-email-error" role="alert" className="mt-1 text-xs font-medium text-red-700">
+              {t('booking:guestEmailError')}
+            </p>
+          )}
           {emailSuggestion && (
             <button
               type="button"
@@ -289,19 +289,21 @@ export function Step3GuestForm({
           <label htmlFor="guest-phone" className="block text-sm font-semibold text-stone-800">
             {t('booking:guestPhoneLabel')} *
           </label>
-          <div className="mt-1">
+          <div className="mt-1" onBlur={touchOnLeave('phone')}>
             <PhoneInput
               id="guest-phone"
               required
+              invalid={phoneInvalid}
+              describedBy="guest-phone-hint guest-phone-error"
               dialCode={dialCode}
               localPhone={localPhone}
               onChangeDialCode={setDialCode}
               onChangeLocalPhone={setLocalPhone}
             />
           </div>
-          <p className="mt-1 text-xs text-stone-500">{t('booking:guestPhoneHint')}</p>
+          <p id="guest-phone-hint" className="mt-1 text-xs text-stone-500">{t('booking:guestPhoneHint')}</p>
           {phoneInvalid && (
-            <p role="alert" className="mt-1 text-xs font-medium text-red-700">
+            <p id="guest-phone-error" role="alert" className="mt-1 text-xs font-medium text-red-700">
               {t('errors:VALIDATION_ERROR')}
             </p>
           )}
@@ -318,7 +320,7 @@ export function Step3GuestForm({
             placeholder={t('booking:notesPlaceholder')}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-stone-200 p-3 text-sm outline-none focus:border-[#8B2635]"
+            className="wbj-field mt-1 w-full rounded-xl border border-stone-200 p-3 text-sm"
           />
         </div>
 
@@ -386,10 +388,14 @@ export function Step3GuestForm({
           </p>
         )}
 
+      </form>
+
+      <SelectionBar branchName={branchName} date={date} slotTime={slotTime} pax={pax}>
         <button
           type="submit"
-          disabled={submitting || !consentsOk || nameInvalid || phoneInvalid}
-          className="min-h-12 w-full rounded-xl bg-[#8B2635] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#711E2A] disabled:cursor-not-allowed disabled:bg-stone-300"
+          form={formId}
+          disabled={submitting || !nameValid || !normalizedEmailPreview || !phoneValid || !consentsOk}
+          className={CTA_BTN}
         >
           {submitting
             ? t('booking:submitting')
@@ -397,7 +403,7 @@ export function Step3GuestForm({
               ? t('booking:continueToDeposit', { amount: depositEstimate })
               : t('booking:confirmReservation')}
         </button>
-      </form>
+      </SelectionBar>
 
       {showPolicyModal && (
         <Modal

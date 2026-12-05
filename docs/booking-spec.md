@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.33  
-**최근작성일:** 2026.12.05 23:07:46  
+**버전:** Draft 0.34  
+**최근작성일:** 2026.12.06 01:36:39  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -96,6 +96,8 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 선택한 지점 요약 바(지점 변경 버튼 포함) 아래에 **인원 → 날짜 → 시간 슬롯** 순으로 배치한다.
 
+- **하단 선택 요약 바(공통 `SelectionBar`, Step 2·3·4):** Step 2부터 화면 하단에 떠 있는(sticky) 같은 바 1개를 둔다. 왼쪽에 선택한 **지점명(브랜드색)·KST 날짜(요일)·시작 시각** 을 크게(날짜·시각 18~20px 굵게) 표시하고 그 아래 인원을 표시한다. 오른쪽(모바일은 아래 전체 폭)에는 단계별 주요 버튼 또는 카운트다운을 둔다: Step 2 `Continue`, Step 3 제출 버튼, Step 4 결제 남은 시간. sticky 이므로 페이지 끝에서는 본문 흐름 안에 자리 잡아 버튼·푸터를 가리지 않는다(별도 하단 여백 불필요).
+
 #### 1) 인원(`pax`) 선택
 - **스테퍼 1개:** `−` 버튼 · 숫자 입력칸 · `+` 버튼(각 44px, 원형 버튼)과 라벨 아래 `Up to {maxPax} guests` 안내만 둔다(이전의 `1`~`8` 빠른 선택 버튼은 제거). 허용 범위는 `1` ~ `min(branch.maxPax, 79)`.
 - **초과 입력 자체를 막는다(사후 에러 없음):** 상한보다 큰 값을 입력·붙여넣기하면 즉시 상한으로 고정하고, 상한에서는 `+` 버튼, `1`에서는 `−` 버튼을 비활성화한다. 입력칸은 `type="text"` + `inputMode="numeric"`이며 숫자 외 문자(`-`, `.`, `e` 등)는 지우고 앞자리 `0`도 지운다(`012` → `12`, `0` 단독 입력 불가). 입력칸을 비우면 직전 인원을 유지하다가 포커스를 벗어날 때 직전 값으로 되돌린다. 키보드 `↑`/`↓`로도 1씩 조절한다. 다른 지점에서 넘어온 인원이 이 지점 상한보다 크면 상한으로 맞춘다.
@@ -137,7 +139,10 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 ### Step 3: 고객 정보 입력 & 확인
 
-선택 요약 카드(지점, KST 날짜·시간, 인원, 9인 이상 시 예상 보증금, 우측 상단 `Back` 버튼) 아래에 최소 개인정보 폼을 배치한다.
+폼 카드 제목(`Guest Details`) 줄 우측 상단에 공통 `Back` 버튼을 두고, 그 아래 최소 개인정보 폼을 배치한다. 상단 선택 요약 카드는 제거했고, 선택 정보(지점·KST 날짜·시각·인원)는 **하단 선택 요약 바** 에 표시한다(Step 2 참조).
+
+- **주요 버튼은 하단 바에만 있다:** 1~8인 `Confirm Reservation`, 9인 이상 `Continue to Deposit Hold ($XXX USD)`(보증금 규칙 `pax >= 9`). 본문에는 제출 버튼을 두지 않는다. 이름·이메일·전화번호가 모두 유효하고 필수 동의(9인 이상은 단체 동의 포함)를 모두 체크할 때까지 비활성이다.
+- **입력칸 검증 표시(공통 텍스트 입력·`Combobox`, `.wbj-field`):** 포커스 시 파란 테두리(`#2563eb`) + 파란 링, 잘못된 값은 밝은 빨간 테두리(`#ef4444`) + 빨간 그림자(glow)이며 포커스를 벗어나도 유지한다. 잘못된 상태는 입력했거나 칸을 벗어난(blur) 뒤에만 표시하고, 손대지 않은 빈 칸은 빨갛게 하지 않는다. 이메일은 도메인을 고르기 전까지 미완성이므로 이메일 묶음(아이디·도메인)을 벗어난 뒤에만 표시한다. 잘못된 칸에는 `aria-invalid="true"` 와 `aria-describedby` 로 연결된 오류 문구(`role="alert"`)를 둔다.
 
 #### 포커스 이동(구체화)
 - Step 3에 들어오면(슬롯 선택 후 `Continue`) **성명(`Full Name`) 입력칸에 자동 포커스** 한다.
@@ -189,10 +194,10 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 3. **서버 `Date` 헤더 기반 10분 카운트다운 타이머 오차 보정:**
    - 해외 여행객 단말기의 로컬 시계 오차(Clock Skew)로 남은 시간이 잘못 계산되는 문제를 막기 위해, `POST /public/reservations` 응답의 HTTP `Date` 헤더와 `Date.now()`의 차분(`clockOffsetMs`)을 저장해 `remainingMs = Date.parse(paymentExpiresAt) - (Date.now() + clockOffsetMs)`로 보정 표시한다.
    - **API 전제(구체화):** 예약 페이지와 API가 다른 출처(origin)이므로 브라우저는 `Date` 헤더를 기본적으로 읽을 수 없다. API는 CORS 응답에 `Access-Control-Expose-Headers: Date`를 포함해야 하며, 헤더를 읽지 못하면 `clockOffsetMs = 0`(단말기 시계 기준)으로 표시한다.
-   - 결제 대기 시간은 10분(API 상수)이며, 화면은 생성 응답의 `paymentExpiresAt` 기준 남은 시간을 **화면 하단에 고정된 카운트다운 바** 로 표시한다(모든 화면 폭, Step 4 진행 중이고 만료·완료 전일 때만). 바는 브랜드색(`#8B2635`) 배경에 타이머 아이콘·"남은 시간"·보조 문구("시간 안에 보증금 가승인을 완료해 주세요.")·큰 `mm:ss`를 두고, 1분 이하에서는 빨간 배경(`red-600`) + 흰 바탕 빨간 숫자 + 아이콘 깜빡임으로 바뀐다. iOS 홈 인디케이터 영역은 `env(safe-area-inset-bottom)` 만큼 아래 여백을 두고, 바가 보이는 동안 `body`에 바 높이만큼 아래 여백을 넣어 PayPal 버튼·푸터를 가리지 않는다. 헤더의 작은 타이머는 제거했다. 재승인 모달(`AdditionalDepositModal`)은 고정 바 대신 모달 헤더 우측에 작은 타이머를 유지한다.
+   - 결제 대기 시간은 10분(API 상수)이며, 화면은 생성 응답의 `paymentExpiresAt` 기준 남은 시간을 **Step 2·3과 같은 하단 선택 요약 바(`SelectionBar`) 안의 카운트다운** 으로 표시한다(모든 화면 폭, Step 4 진행 중이고 만료·완료 전일 때만, 바를 두 개 쌓지 않음). 바 왼쪽은 선택 요약(지점·날짜·시각·인원), 오른쪽은 브랜드색(`#8B2635`) 칸에 타이머 아이콘·"남은 시간"·큰 `mm:ss`이며, 1분 이하에서는 빨간 칸(`red-600`) + 아이콘 깜빡임으로 바뀐다. sticky 바라 페이지 끝에서는 PayPal 버튼 아래·푸터 위에 자리 잡아 둘 다 가리지 않는다. PayPal 버튼은 본문에 둔다. 헤더의 작은 타이머는 제거했다. 재승인 모달(`AdditionalDepositModal`)은 고정 바 대신 모달 헤더 우측에 작은 타이머를 유지한다.
    - `00:00` 도달(또는 승인 요청이 `409 PAYMENT_TTL_EXPIRED`) 시 위약금 동의 체크와 PayPal/스텁 버튼을 숨기고 `role="alert"` 안내(제목 "결제 시간이 지났습니다", 본문: 예약 미완료·좌석 해제·청구 없음·입력 정보 유지)와 **다시 시작하기** 버튼을 표시한다. 버튼은 입력 정보를 유지한 채 Step 3으로 돌아가며(새 `Idempotency-Key`), 다시 제출하면 새 예약·주문이 생성된다. 자동 화면 전환은 하지 않는다.
 4. **뒤로가기(Step 4 → Step 3) 재제출 처리:**
-   - `Back` 버튼은 Step 2·3과 같은 공통 `BackButton` 으로 Step 4 카드 제목 줄 우측 상단에 둔다(이전에는 카드 맨 아래). 재승인 모달에서는 모달 맨 아래 `Close` 를 유지한다. Step 5(완료)에는 뒤로가기가 없다.
+   - `Back` 버튼은 Step 2·3과 같은 공통 `BackButton` 으로 Step 4 카드 제목 줄 우측 상단에 둔다(이전에는 카드 맨 아래). 화면 제목은 `Group Deposit Hold`/`단체 예약 보증금 가승인` 이다(PayPal 표기 없음). 재승인 모달에서는 모달 맨 아래 `Close` 를 유지한다. Step 5(완료)에는 뒤로가기가 없다.
    - Step 4에서 뒤로가기 시 "결제를 중단하고 이전 단계로 돌아가시겠습니까? 정보를 수정해 다시 제출하면 새 보증금 결제가 생성되고 이전 결제 대기는 자동 취소됩니다." 확인 모달을 노출한다.
    - Step 3로 복귀해 정보를 수정·재제출할 때는 **기존 `Idempotency-Key`를 새 UUID로 교체** 하고 이전 `wbj_pending_payment` 세션을 폐기해 `409 IDEMPOTENCY_MISMATCH`를 방지한다.
    - 재제출 시 서버는 같은 고객의 충돌 예약이 이전 `PENDING_PAYMENT` 1건뿐이면 그 예약을 자동 만료 처리(슬롯 반환, 카드 홀드 없음)하고 새 제출을 받으므로 `409 ACTIVE_RESERVATION_EXISTS`가 발생하지 않는다. 방문 예정 `CONFIRMED` 예약이 있으면 기존대로 `409 ACTIVE_RESERVATION_EXISTS`가 반환된다.
@@ -211,7 +216,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **4단계 취소·노쇼 위약금 표 (Step 4 동의 체크박스 상단 필수 노출):**
   - KST 달력 일수 기준(`daysUntilVisit = reserved_date_kst - today_kst`)의 4단계 취소·노쇼 정책 표를 **보증금 가승인 동의 체크박스 바로 위** 에 명확히 노출한다.
 
-  | 구간 (`Asia/Seoul, KST` 달력 일수) | 위약금 | 해제 | PayPal 처리 | 표준 영문 고지 문구 (`en`) |
+  | 구간 (`Asia/Seoul, KST` 달력 일수) | 청구 | 해제 (청구 안 됨) | PayPal 처리 | 표준 영문 고지 문구 (`en`) |
   |---|---:|---:|---|---|
   | 방문 3일 전 이전 (`D-3 23:59 KST`까지) | **0%** | **100%** | `Void` (`$0` 청구) | `Cancellation 3+ days before reservation (KST): 100% release (No charge)` |
   | 방문 2일 전 (`D-2 00:00~23:59 KST`) | **50%** | **50%** | `Partial Capture` (`50%` + `final_capture: true`) | `Cancellation 2 days before reservation (KST): 50% charge / 50% release` |
@@ -219,11 +224,12 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   | 방문 당일 (`방문 1분 전`까지) 또는 노쇼 (`NO_SHOW`) | **100%** | **0%** | `Full Capture` (`100%` 승인) | `Cancellation on the reservation day or No-show: 100% charge (No refund)` |
   | 정상 방문 | **0%** | **100%** | `Void` / `D+3` `Auto-Void` (`$0` 청구) | `Normal visit: Released by the restaurant or automatically voided within 3 days after the visit date ($0 charge; card issuer release may take 3–7 business days)` |
 
+  - **화면 표 머리글(구체화):** en `When`·`Charged`·`Released (not charged)`, ko `구간`·`청구`·`해제 (청구 안 됨)`. 고객에게 보이는 문구에는 `Void` 를 쓰지 않고 `해제`/`released` 로 쓴다(위 `PayPal 처리` 열은 내부 처리 설명).
   - **`D-2` ~ 방문 당일 신규 예약 즉시 위약금 적용 강조 배너:** 현재 KST 기준 `daysUntilVisit <= 2`에 해당하는 날짜로 신규 예약하는 경우, 4단계 위약금 표와 동의 체크박스 사이에 빨간/주황 경고 배너를 띄워 **"현재 예약일은 위약금 구간(`D-2`~당일, KST)에 해당하여 확정 즉시 취소 시 `50%` 또는 `100%` 위약금이 적용되며, 날짜 변경은 온라인으로 불가합니다(인원 증감은 변경 마감 30분 전까지 가능하나 인원 축소 시 보증금은 감액되지 않습니다)."** 를 강조 고지한다.
   - **보증금 위약금 최종 동의 체크박스:** 4단계 위약금 표 바로 아래에 필수 확인 체크박스를 배치하고, 체크 완료 시에만 PayPal 카드 가승인 버튼을 활성화한다.
     - 체크 전에는 스텁 버튼(`VITE_PAYPAL_CLIENT_ID` 미설정)을 비활성화하고, PayPal 버튼 영역은 `inert` + 흐림 처리로 클릭할 수 없게 한다(구체화). `onCancel` 시 비차단 안내 배너, SDK 스크립트 로드 실패 시 `Retry Loading Payment Form` 버튼으로 스크립트를 다시 로드한다.
 - **카드사 한도 반영 및 해제(`Void` · `D+3` 자동 릴리즈) 고지:** "가승인은 실제 청구가 아니나 카드사 정책에 따라 이용 한도에 일시 반영될 수 있습니다. 정상 방문한 경우 매장에서 수동으로 즉시 해제(`Void`)하거나, **방문 예정일 후 3일 이내 노쇼 처리가 없으면 시스템이 정상 방문으로 판단해 자동으로 전액 해제(`Auto-Void`, 청구 `$0`)** 합니다. 정상 방문 또는 `D-3` 이전 취소로 해제 시 당사·PayPal 수수료는 `$0`이며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 **영업일 기준 3~7일(최대 7일)** 이 소요될 수 있습니다."
-- **29일 유효기간 안내:** "PayPal 카드 가승인은 최대 29일간 유지되며, 신규 예약은 방문일 기준 최대 21일 이내만 접수하므로 별도 재승인이 필요 없습니다."
+- **29일 유효기간 안내:** "카드 가승인은 최대 29일간 유지되며, 신규 예약은 방문일 기준 최대 21일 이내만 접수하므로 별도 재승인이 필요 없습니다."
 - **주요 API 에러 처리:**
   - `409 PAYMENT_TTL_EXPIRED`: 만료 후 승인 요청이면 서버가 PayPal authorize를 호출하지 않아 카드 홀드가 생기지 않는다. Step 4는 `00:00` 도달과 같은 만료 안내(청구 없음) + **다시 시작하기** (Step 3, 입력 유지)를 표시한다.
   - `409 IDEMPOTENCY_IN_PROGRESS`: 이중 콜백 등으로 같은 키의 승인 요청이 처리 중인 경우 잠시 대기 후 같은 `Idempotency-Key`로 재시도.

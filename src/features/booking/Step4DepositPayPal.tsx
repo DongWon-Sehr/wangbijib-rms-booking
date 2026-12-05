@@ -6,6 +6,7 @@ import { retryWhileInProgress } from '../../api/idempotency';
 import { authorizePayPalDeposit } from '../../api/queries';
 import { BackButton } from '../../components/ui/BackButton';
 import { Modal } from '../../components/ui/Modal';
+import { SelectionBar } from '../../components/ui/SelectionBar';
 import { calcDaysUntilVisit } from '../../utils/kst';
 import type { ConfirmedSummary } from './Step5Confirmed';
 
@@ -216,14 +217,6 @@ export function Step4DepositPayPal({
   const expired = secondsLeft <= 0;
   const urgent = secondsLeft <= 60;
   const showBar = !modalTitleId && !expired;
-  // Keep the fixed bar from covering the PayPal button / footer at the end of the page.
-  useEffect(() => {
-    if (!showBar) return;
-    document.body.style.paddingBottom = 'calc(4.5rem + env(safe-area-inset-bottom))';
-    return () => {
-      document.body.style.paddingBottom = '';
-    };
-  }, [showBar]);
   // Announce only threshold warnings, not every tick (booking-spec.md 6.6).
   const announcementKey = countdownAnnouncementKey(secondsLeft);
   const penaltyRows = t('booking:penaltyTableRows', { returnObjects: true }) as Array<{
@@ -271,37 +264,6 @@ export function Step4DepositPayPal({
           {announcementKey ? t(announcementKey) : ''}
         </span>
       </div>
-
-      {/* Booking flow: the countdown is a bar fixed to the bottom of the viewport (booking-spec.md Step 4). */}
-      {showBar && (
-        <div
-          data-testid="deposit-timer-bar"
-          data-urgent={urgent || undefined}
-          className={`fixed inset-x-0 bottom-0 z-30 m-0 pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-4px_16px_rgba(0,0,0,0.15)] ${
-            urgent ? 'bg-red-600' : 'bg-[#8B2635]'
-          }`}
-        >
-          <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-2.5">
-            <span className="flex min-w-0 items-center gap-2.5">
-              <Timer className={`h-5 w-5 shrink-0 ${urgent ? 'animate-pulse' : ''}`} aria-hidden="true" />
-              <span className="min-w-0 leading-tight">
-                <span className="block text-sm font-bold">{t('booking:timerVisibleLabel')}</span>
-                <span className="block text-[11px] text-white/85">{t('booking:timerBarHint')}</span>
-              </span>
-            </span>
-            <span
-              role="timer"
-              aria-label={t('booking:timerLabel')}
-              data-testid="deposit-timer"
-              className={`shrink-0 rounded-lg px-2 font-mono text-2xl font-bold tabular-nums ${
-                urgent ? 'bg-white text-red-600' : ''
-              }`}
-            >
-              {formatCountdown(secondsLeft)}
-            </span>
-          </div>
-        </div>
-      )}
 
       {children}
 
@@ -453,6 +415,37 @@ export function Step4DepositPayPal({
             </button>
           )}
         </>
+      )}
+
+      {/* Booking flow: the countdown sits in the shared bottom selection bar (booking-spec.md Step 4). */}
+      {showBar && (
+        <SelectionBar
+          data-testid="deposit-timer-bar"
+          data-urgent={urgent || undefined}
+          branchName={pending.summary.branchName}
+          date={pending.summary.reservedDate}
+          slotTime={pending.summary.slotTime}
+          pax={pending.summary.pax}
+        >
+          <div
+            className={`flex shrink-0 items-center justify-between gap-4 rounded-xl px-4 py-2 text-white ${
+              urgent ? 'bg-red-600' : 'bg-[#8B2635]'
+            }`}
+          >
+            <span className="flex items-center gap-2 text-sm font-bold">
+              <Timer className={`h-5 w-5 shrink-0 ${urgent ? 'animate-pulse' : ''}`} aria-hidden="true" />
+              {t('booking:timerVisibleLabel')}
+            </span>
+            <span
+              role="timer"
+              aria-label={t('booking:timerLabel')}
+              data-testid="deposit-timer"
+              className="font-mono text-2xl font-bold tabular-nums"
+            >
+              {formatCountdown(secondsLeft)}
+            </span>
+          </div>
+        </SelectionBar>
       )}
 
       {modalTitleId && (
