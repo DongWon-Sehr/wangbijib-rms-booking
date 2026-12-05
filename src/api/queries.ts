@@ -162,6 +162,20 @@ export async function resendManageLinks(body: { guestEmail: string; turnstileTok
   );
 }
 
+export async function authorizePayPalDeposit(
+  reservationCode: string,
+  orderId: string,
+  idempotencyKey: string,
+) {
+  return unwrap(
+    await apiClient.POST('/api/v1/public/reservations/{code}/paypal/authorize', {
+      params: { path: { code: reservationCode } },
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: { orderId },
+    }),
+  );
+}
+
 export function useBranches() {
   return useQuery({
     queryKey: ['public-branches'],

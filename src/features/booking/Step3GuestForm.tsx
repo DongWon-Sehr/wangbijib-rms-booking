@@ -14,6 +14,7 @@ import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { getKstWeekdayIndex } from '../../utils/kst';
 import { isValidE164, toE164 } from '../../utils/phone';
 import { POLICY_VERSION } from '../../utils/policy';
+import type { PendingDepositData } from './Step4DepositPayPal';
 
 const ENGLISH_NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
 
@@ -25,6 +26,7 @@ interface Step3GuestFormProps {
   onBack: () => void;
   onSlotConflict: (message: string) => void;
   onActiveReservationExists: () => void;
+  onPendingDeposit: (pending: PendingDepositData) => void;
   onConfirmed: (summary: {
     reservationCode: string;
     branchName: string;
@@ -48,6 +50,7 @@ export function Step3GuestForm({
   onBack,
   onSlotConflict,
   onActiveReservationExists,
+  onPendingDeposit,
   onConfirmed,
 }: Step3GuestFormProps) {
   const { t, i18n } = useTranslation(['booking', 'common', 'errors']);
@@ -129,7 +132,7 @@ export function Step3GuestForm({
         refreshSession,
       );
 
-      onConfirmed({
+      const summary = {
         reservationCode: data.reservationCode,
         branchName,
         address: branch.address,
@@ -141,7 +144,20 @@ export function Step3GuestForm({
         guestEmail: guestEmail.trim().toLowerCase(),
         guestPhone: e164Phone,
         notes: notes.trim() ? notes.trim() : null,
-      });
+      };
+
+      if (data.status === 'PENDING_PAYMENT' && data.paypal && data.paymentExpiresAt) {
+        onPendingDeposit({
+          reservationCode: data.reservationCode,
+          depositAmountUsd: data.depositAmountUsd,
+          paymentExpiresAt: data.paymentExpiresAt,
+          orderId: data.paypal.orderId,
+          summary,
+        });
+        return;
+      }
+
+      onConfirmed(summary);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === 'ACTIVE_RESERVATION_EXISTS') {

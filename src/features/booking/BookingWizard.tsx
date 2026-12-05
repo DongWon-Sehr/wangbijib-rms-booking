@@ -7,6 +7,7 @@ import { addDaysYmd, getTodayKst } from '../../utils/kst';
 import { Step1Branch } from './Step1Branch';
 import { Step2DateTimePax } from './Step2DateTimePax';
 import { Step3GuestForm } from './Step3GuestForm';
+import { Step4DepositPayPal, type PendingDepositData } from './Step4DepositPayPal';
 import { saveConfirmedSummary } from './Step5Confirmed';
 
 export function BookingWizard() {
@@ -17,6 +18,7 @@ export function BookingWizard() {
   const branchesQuery = useBranches();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [pendingDeposit, setPendingDeposit] = useState<PendingDepositData | null>(null);
   const [selectedBranch, setSelectedBranch] = useState<PublicBranch | null>(null);
   const [pax, setPax] = useState(2);
   const [date, setDate] = useState(() => addDaysYmd(getTodayKst(), 1));
@@ -37,6 +39,7 @@ export function BookingWizard() {
   useEffect(() => {
     if (!resetToken) return;
     setStep(1);
+    setPendingDeposit(null);
     setSelectedBranch(null);
     setSlotTime(null);
     setDeeplinkNotice(null);
@@ -121,6 +124,21 @@ export function BookingWizard() {
           onBack={() => goStep(1)}
           onContinue={() => goStep(3)}
         />
+      ) : pendingDeposit ? (
+        <Step4DepositPayPal
+          pending={pendingDeposit}
+          onAuthorized={(summary) => {
+            setPendingDeposit(null);
+            saveConfirmedSummary(summary);
+            navigate(`/confirmed/${summary.reservationCode}`);
+          }}
+          onExpired={() => {
+            setPendingDeposit(null);
+            setStep2Banner(t('errors:PAYMENT_TTL_EXPIRED', { defaultValue: 'Checkout window expired. Please select a slot again.' }));
+            setSlotTime(null);
+            goStep(2);
+          }}
+        />
       ) : step === 3 && selectedBranch && slotTime ? (
         <Step3GuestForm
           branch={selectedBranch}
@@ -134,6 +152,7 @@ export function BookingWizard() {
             goStep(2);
           }}
           onActiveReservationExists={() => setShowActiveModal(true)}
+          onPendingDeposit={(pending) => setPendingDeposit(pending)}
           onConfirmed={(summary) => {
             saveConfirmedSummary(summary);
             navigate(`/confirmed/${summary.reservationCode}`);

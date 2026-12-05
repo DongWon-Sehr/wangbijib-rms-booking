@@ -711,6 +711,1748 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/auth/oauth/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Issue OAuth CSRF state and authorization URL (Google or Kakao) */
+        get: {
+            parameters: {
+                query: {
+                    redirectUri: string;
+                };
+                header?: never;
+                path: {
+                    provider: "google" | "kakao";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @enum {string} */
+                                provider: "google" | "kakao";
+                                state: string;
+                                /** Format: uri */
+                                authorizeUrl: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete google OAuth login or pending registration */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** Format: uri */
+                        redirectUri: string;
+                        state: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                name: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "MANAGER" | "VIEWER";
+                                /** @enum {string} */
+                                approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                                providers: ("google" | "kakao")[];
+                                branchIds: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/kakao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete kakao OAuth login or pending registration */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** Format: uri */
+                        redirectUri: string;
+                        state: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                name: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "MANAGER" | "VIEWER";
+                                /** @enum {string} */
+                                approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                                providers: ("google" | "kakao")[];
+                                branchIds: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get authenticated admin profile, role, and permitted branch IDs */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                name: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "MANAGER" | "VIEWER";
+                                /** @enum {string} */
+                                approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                                providers: ("google" | "kakao")[];
+                                branchIds: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke current admin session and clear session cookie */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @enum {boolean} */
+                                loggedOut: true;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get month/week/day reservation calendar aggregates and slot chips */
+        get: {
+            parameters: {
+                query: {
+                    view?: "month" | "week" | "day";
+                    dateFrom: string;
+                    dateTo: string;
+                    branchIds?: string;
+                    branchId?: string;
+                    status?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @enum {string} */
+                                view: "month" | "week" | "day";
+                                dateFrom: string;
+                                dateTo: string;
+                                days: {
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List reservations with filters, search, sorting, pagination, and per-user read state */
+        get: {
+            parameters: {
+                query?: {
+                    branchIds?: string;
+                    branchId?: string;
+                    dateType?: "reserved" | "created";
+                    dateFrom?: string;
+                    dateTo?: string;
+                    status?: string;
+                    depositStatus?: string;
+                    search?: string;
+                    unreadOnly?: "true" | "false";
+                    duplicatesOnly?: "true" | "false";
+                    emailBounceStatus?: "BOUNCED" | "CORRECTED" | "NONE";
+                    sortBy?: "reservedAt" | "createdAt" | "pax";
+                    sortOrder?: "asc" | "desc";
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reservationCode: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                guestName: string;
+                                guestEmail: string;
+                                guestPhone: string;
+                                guestCountryCode: string;
+                                locale: string;
+                                /** @enum {string} */
+                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                                isRead: boolean;
+                                isDuplicateSuspect: boolean;
+                                /** @enum {string} */
+                                emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                version: number;
+                                notes: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                            }[];
+                            meta: {
+                                page: number;
+                                pageSize: number;
+                                total: number;
+                                totalPages: number;
+                                duplicateCount: number;
+                                bouncedCount: number;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a manual CONFIRMED reservation (MANAGER+) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        branchId: string;
+                        reservedDate: string;
+                        slotTime: string;
+                        pax: number;
+                        guestName: string;
+                        /** Format: email */
+                        guestEmail: string;
+                        guestPhone: string;
+                        /**
+                         * @default en
+                         * @enum {string}
+                         */
+                        locale?: "en" | "ko" | "ja" | "zh";
+                        internalNotes?: string | null;
+                        privateNotes?: string | null;
+                        /** @default false */
+                        allowOverbooking?: boolean;
+                        reason?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reservationCode: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                guestName: string;
+                                guestEmail: string;
+                                guestPhone: string;
+                                guestCountryCode: string;
+                                locale: string;
+                                /** @enum {string} */
+                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                                isRead: boolean;
+                                isDuplicateSuspect: boolean;
+                                /** @enum {string} */
+                                emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                version: number;
+                                notes: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                suggestedEmail: string | null;
+                                transferredFrom: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                transferredTo: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                payments: {
+                                    [key: string]: unknown;
+                                }[];
+                                emailLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                                telegramLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get full reservation detail for admin console */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reservationCode: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                guestName: string;
+                                guestEmail: string;
+                                guestPhone: string;
+                                guestCountryCode: string;
+                                locale: string;
+                                /** @enum {string} */
+                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                                isRead: boolean;
+                                isDuplicateSuspect: boolean;
+                                /** @enum {string} */
+                                emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                version: number;
+                                notes: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                suggestedEmail: string | null;
+                                transferredFrom: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                transferredTo: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                payments: {
+                                    [key: string]: unknown;
+                                }[];
+                                emailLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                                telegramLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update reservation details with optimistic locking (MANAGER+) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reservedDate?: string;
+                        slotTime?: string;
+                        pax?: number;
+                        guestName?: string;
+                        guestPhone?: string;
+                        internalNotes?: string | null;
+                        privateNotes?: string | null;
+                        /** @default false */
+                        allowOverbooking?: boolean;
+                        reason?: string | null;
+                        branchId?: unknown;
+                        notes?: unknown;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reservationCode: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                guestName: string;
+                                guestEmail: string;
+                                guestPhone: string;
+                                guestCountryCode: string;
+                                locale: string;
+                                /** @enum {string} */
+                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                                isRead: boolean;
+                                isDuplicateSuspect: boolean;
+                                /** @enum {string} */
+                                emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                version: number;
+                                notes: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                suggestedEmail: string | null;
+                                transferredFrom: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                transferredTo: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                payments: {
+                                    [key: string]: unknown;
+                                }[];
+                                emailLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                                telegramLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Idempotently mark reservation as read for current admin user */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                /** @enum {boolean} */
+                                isRead: true;
+                                readAt: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change reservation status (CONFIRMED/NO_SHOW/CANCELLED) with optimistic locking */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                        /** @enum {string} */
+                        depositAction?: "VOID" | "CAPTURE_50" | "CAPTURE_100";
+                        reason?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reservationCode: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                guestName: string;
+                                guestEmail: string;
+                                guestPhone: string;
+                                guestCountryCode: string;
+                                locale: string;
+                                /** @enum {string} */
+                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                                isRead: boolean;
+                                isDuplicateSuspect: boolean;
+                                /** @enum {string} */
+                                emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                version: number;
+                                notes: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                suggestedEmail: string | null;
+                                transferredFrom: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                transferredTo: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                payments: {
+                                    [key: string]: unknown;
+                                }[];
+                                emailLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                                telegramLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                                /** @enum {string} */
+                                depositProcessing?: "COMPLETED" | "RETRYING";
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transfer a CONFIRMED reservation to another branch atomically (MANAGER+) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** Format: uuid */
+                        targetBranchId: string;
+                        reservedDate?: string;
+                        slotTime?: string;
+                        pax?: number;
+                        /** @default false */
+                        allowOverbooking?: boolean;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reservationCode: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                guestName: string;
+                                guestEmail: string;
+                                guestPhone: string;
+                                guestCountryCode: string;
+                                locale: string;
+                                /** @enum {string} */
+                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                                isRead: boolean;
+                                isDuplicateSuspect: boolean;
+                                /** @enum {string} */
+                                emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                version: number;
+                                notes: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                suggestedEmail: string | null;
+                                transferredFrom: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                transferredTo: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                payments: {
+                                    [key: string]: unknown;
+                                }[];
+                                emailLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                                telegramLogs: {
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Real-time SSE event stream scoped to admin branch permissions */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notifications/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GNB Bell notification badge counts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                totalBadgeCount: number;
+                                counts: {
+                                    bouncedEmails: number;
+                                    failedTelegram: number;
+                                    upcomingVisits: number;
+                                    pendingApprovalUsers: number;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notifications/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GNB Bell notification items */
+        get: {
+            parameters: {
+                query?: {
+                    category?: "bouncedEmails" | "failedTelegram" | "upcomingVisits" | "pendingApprovalUsers";
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                items: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    category: "bouncedEmails" | "failedTelegram" | "upcomingVisits" | "pendingApprovalUsers";
+                                    reservationId: string | null;
+                                    reservationCode: string | null;
+                                    branchId: string | null;
+                                    branchNameKo: string | null;
+                                    summary: string;
+                                    occurredAt: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notifications/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Header reservation activity feed */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    before?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                unreadCount: number;
+                                items: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    changeType: "CREATED" | "UPDATED" | "CANCELLED";
+                                    action: string;
+                                    actorType: string;
+                                    reservationId: string | null;
+                                    reservationCode: string | null;
+                                    branchId: string | null;
+                                    branchNameKo: string | null;
+                                    summary: string;
+                                    occurredAt: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notifications/activity/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark reservation activity feed as seen for current admin */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/notify/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manually resend Telegram alert for reservation (60s cooldown) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default [
+                         *       "BRANCH",
+                         *       "HQ"
+                         *     ]
+                         */
+                        targets?: ("BRANCH" | "HQ")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                results: {
+                                    /** Format: uuid */
+                                    logId: string;
+                                    /** @enum {string} */
+                                    target: "BRANCH" | "HQ";
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/email/correct-and-resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct guest email, rotate manage token, and resend confirmation email */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        newEmail: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                guestEmail: string;
+                                /** @enum {boolean} */
+                                manageTokenRotated: true;
+                                /** Format: uuid */
+                                emailLogId: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/email/send-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send manual DB template or resend BOOKING_CONFIRMED email */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        templateId?: string;
+                        /** @enum {string} */
+                        systemTemplate?: "BOOKING_CONFIRMED";
+                        /** Format: uuid */
+                        altBranchId?: string;
+                        variables?: {
+                            customNote?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                /** Format: uuid */
+                                emailLogId: string;
+                                recipientEmail: string;
+                                /** @enum {string} */
+                                status: "SENT";
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/brevo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Brevo delivery and bounce webhook */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                            duplicate: boolean;
+                            processed: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/reservations/{code}/paypal/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Authorize PayPal deposit order and confirm 9+ guest reservation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        orderId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                reservationCode: string;
+                                /** @enum {string} */
+                                status: "CONFIRMED";
+                                /** @enum {string} */
+                                depositStatus: "AUTHORIZED";
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/manage/{token}/paypal/authorize-additional": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Authorize replacement deposit order for pax increase or date extension */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        orderId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                reservationCode: string;
+                                pax: number;
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/deposit/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void active PayPal deposit authorization (MANAGER+) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                /** Format: uuid */
+                                paymentId: string;
+                                /** @enum {string} */
+                                depositProcessing: "COMPLETED" | "RETRYING";
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/deposit/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refund 50% or 100% of a captured deposit (MANAGER+) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        refundRate: 50 | 100;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                /** Format: uuid */
+                                paymentId: string;
+                                refundAmountUsd: number;
+                                /** @enum {string} */
+                                depositProcessing: "COMPLETED" | "RETRYING";
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/deposit/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-queue DEAD PayPal outbox jobs for a reservation (MANAGER+) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                retriedCount: number;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/paypal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PayPal webhook receiver with signature verification and idempotency */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                            duplicate: boolean;
+                            processed: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
