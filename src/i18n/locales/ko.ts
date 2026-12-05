@@ -250,7 +250,7 @@ export const ko = {
     cancelSummaryTitle: '보증금 처리 결과',
     cancelSummaryCharged: '청구 금액 (위약금 {{rate}}%)',
     cancelSummaryReleased: '해제 금액',
-    cancelDeclinedNotice: '위약금 매입이 카드사에서 거절되어 청구되지 않았습니다.',
+    cancelDeclinedNotice: '위약금 승인이 카드사에서 거절되어 청구되지 않았습니다.',
     cancelRetryingNotice: '취소가 완료되었습니다. 카드 보증금 처리(해제/청구)는 결제사 응답 지연으로 자동 재시도 중이며 완료되면 이메일로 안내합니다.',
     reauthSafetyBanner: '새 보증금 승인을 취소하거나 창을 닫거나 15분 내에 완료하지 않더라도, 기존 확정 예약(원래 인원 및 원래 보증금 가승인)은 전혀 변경되지 않고 안전하게 유지됩니다.',
     reauthReason: {

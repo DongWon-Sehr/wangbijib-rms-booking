@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.27  
-**최근작성일:** 2026.12.05 17:55:07  
+**버전:** Draft 0.28  
+**최근작성일:** 2026.12.05 19:06:16  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -207,8 +207,8 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   |---|---:|---:|---|---|
   | 방문 3일 전 이전 (`D-3 23:59 KST`까지) | **0%** | **100%** | `Void` (`$0` 청구) | `Cancellation 3+ days before reservation (KST): 100% release (No charge)` |
   | 방문 2일 전 (`D-2 00:00~23:59 KST`) | **50%** | **50%** | `Partial Capture` (`50%` + `final_capture: true`) | `Cancellation 2 days before reservation (KST): 50% charge / 50% release` |
-  | 방문 1일 전 (`D-1 00:00~23:59 KST`) | **100%** | **0%** | `Full Capture` (`100%` 매입) | `Cancellation 1 day before reservation (KST): 100% charge (No refund)` |
-  | 방문 당일 (`방문 1분 전`까지) 또는 노쇼 (`NO_SHOW`) | **100%** | **0%** | `Full Capture` (`100%` 매입) | `Cancellation on the reservation day or No-show: 100% charge (No refund)` |
+  | 방문 1일 전 (`D-1 00:00~23:59 KST`) | **100%** | **0%** | `Full Capture` (`100%` 승인) | `Cancellation 1 day before reservation (KST): 100% charge (No refund)` |
+  | 방문 당일 (`방문 1분 전`까지) 또는 노쇼 (`NO_SHOW`) | **100%** | **0%** | `Full Capture` (`100%` 승인) | `Cancellation on the reservation day or No-show: 100% charge (No refund)` |
   | 정상 방문 | **0%** | **100%** | `Void` / `D+3` `Auto-Void` (`$0` 청구) | `Normal visit: Released by the restaurant or automatically voided within 3 days after the visit date ($0 charge; card issuer release may take 3–7 business days)` |
 
   - **`D-2` ~ 방문 당일 신규 예약 즉시 위약금 적용 강조 배너:** 현재 KST 기준 `daysUntilVisit <= 2`에 해당하는 날짜로 신규 예약하는 경우, 4단계 위약금 표와 동의 체크박스 사이에 빨간/주황 경고 배너를 띄워 **"현재 예약일은 위약금 구간(`D-2`~당일, KST)에 해당하여 확정 즉시 취소 시 `50%` 또는 `100%` 위약금이 적용되며, 날짜 변경은 온라인으로 불가합니다(인원 증감은 변경 마감 30분 전까지 가능하나 인원 축소 시 보증금은 감액되지 않습니다)."** 를 강조 고지한다.
@@ -252,12 +252,12 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
     - `PENDING`: 노랑 (`Payment Pending` — 결제 대기 중)
     - `AUTHORIZED`: 주황 (`Hold Active`)
     - `VOIDED`: 회색 (`Hold Released`)
-    - `CAPTURED`: 빨강 (`Charged` — 50% 부분 매입 / 100% 전액 매입 모두 포함하며 실제 매입·해제 금액 병기)
-    - `PARTIALLY_REFUNDED`: 하늘 (`Partially Refunded` — 매입 완료 보증금에 대한 관리자 50% 부분 환불 완료, 실제 환불·잔여 청구 금액 병기)
-    - `REFUNDED`: 파랑 (`Refunded` — 매입 완료 보증금 전액 환불)
+    - `CAPTURED`: 빨강 (`Charged` — 50% 부분 승인 / 100% 전액 승인 모두 포함하며 실제 승인·해제 금액 병기)
+    - `PARTIALLY_REFUNDED`: 하늘 (`Partially Refunded` — 승인 완료 보증금에 대한 관리자 50% 부분 환불 완료, 실제 환불·잔여 청구 금액 병기)
+    - `REFUNDED`: 파랑 (`Refunded` — 승인 완료 보증금 전액 환불)
     - `EXPIRED`: 노랑 (`Hold Expired`)
   - **가승인 금액 행 (`totalAuthorizedAmountUsd`):** 활성 홀드가 있는 `AUTHORIZED` 상태에서만 표시한다. 해제·청구·환불·만료 후에는 `$0 USD` 행을 숨기고 배지와 결제 이력(`payments[]`)의 실제 금액으로 안내한다(QA 실스택에서 해제 후 "가승인 금액 $0 USD"가 남던 문제).
-    - `CAPTURE_DECLINED`: 회색 (`No Charge` — 위약금 매입이 카드사에서 거절되어 청구되지 않음)
+    - `CAPTURE_DECLINED`: 회색 (`No Charge` — 위약금 승인이 카드사에서 거절되어 청구되지 않음)
     - `TRANSFERRED`: 회색 (`Moved to new booking` — 지점 이동으로 보증금 홀드가 새 예약으로 그대로 옮겨짐, 청구·해제 없음)
   - **보증금 가승인액(`totalAuthorizedAmountUsd`) 및 만료일(`depositExpiresAt`) 표시:**
     - 구체화: `depositStatus !== "NA"`이면 상세 카드 아래에 보증금 영역(상태 배지, 가승인액, `AUTHORIZED`일 때 만료일 KST, `payments[].capturedAmountUsd` 합계가 0보다 크면 청구 금액)을 표시한다. 인원 축소 유지 안내는 `depositStatus === "AUTHORIZED"`이고 현재 인원 기준 보증금(차등 공식)이 `totalAuthorizedAmountUsd`보다 작을 때 표시한다.
@@ -315,11 +315,11 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - `GET /public/manage/:token` 응답(및 취소 모달 오픈 시 최신 상태 재조회)의 `cancellationPreview` (`tier`, `penaltyRate`, `penaltyAmountUsd`, `releaseAmountUsd`)를 읽어 현재 `Asia/Seoul (KST)` 달력 일수 기준 위약금과 해제 금액을 명확히 표시한다. *(위약금·해제 금액은 인원 축소 여부와 무관하게 **현재 활성 가승인액 `totalAuthorizedAmountUsd`** 기준으로 산출된다.)*
   - **1~8인(보증금 없음) 또는 무료 취소 구간 (`D-3 23:59 KST`까지, `penaltyRate === 0`):** 선택 사유 입력(선택) + `depositStatus === "AUTHORIZED"`인 경우 **"방문 3일 전 이전 취소로 위약금은 `$0`이며, 총 `${releaseAmountUsd} USD` 카드 가승인 홀드가 즉시 자동 해제(`Void`)됩니다. 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일이 소요될 수 있습니다."** 안내.
   - **위약금 구간 (`D-2`: `50%` / `D-1`·당일: `100%`, `penaltyRate > 0`):**
-    - **빨간 경고 배너(`role="alert"`)** 로 적용 구간(`tier`), 원래 총 가승인액(`totalAuthorizedAmountUsd`) 기준 **실제 청구될 위약금(`${penaltyAmountUsd} USD`, 예: `$50` / `$100` 등)**, **해제될 금액(`${releaseAmountUsd} USD`, 예: `$50` / `$0`)** 을 강조 표시한다(`D-2`: PayPal `Partial Capture` + `final_capture: true`로 50% 매입 및 잔여 50% 자동 해제 / `D-1`·당일: `Full Capture` 100% 매입, 환불 불가).
+    - **빨간 경고 배너(`role="alert"`)** 로 적용 구간(`tier`), 원래 총 가승인액(`totalAuthorizedAmountUsd`) 기준 **실제 청구될 위약금(`${penaltyAmountUsd} USD`, 예: `$50` / `$100` 등)**, **해제될 금액(`${releaseAmountUsd} USD`, 예: `$50` / `$0`)** 을 강조 표시한다(`D-2`: PayPal `Partial Capture` + `final_capture: true`로 50% 승인 및 잔여 50% 자동 해제 / `D-1`·당일: `Full Capture` 100% 승인, 환불 불가).
     - **지점 변경 안내 (위약금 구간 전용):** 경고 배너 바로 아래에 *"Want to move to a different branch instead of cancelling? Please don't cancel — email us at wangbijib@gmail.com with your reservation code. Our staff can move your booking without a cancellation penalty."* 안내와 `mailto:` 링크(제목에 예약번호 자동 입력)를 표시한다. (고객은 지점을 직접 변경할 수 없으며, 위약금 구간에서 취소 후 재예약하면 위약금이 발생하므로 매장 처리로 유도한다.)
     - **필수 확인 체크박스** (예: *"I acknowledge that `${penaltyAmountUsd} USD` will be charged as a cancellation penalty and `${releaseAmountUsd} USD` will be released."*)를 체크해야만 최종 취소 실행 버튼이 활성화된다.
-- 성공 시 예약 상태를 `CANCELLED`로 갱신하고, 보증금 상태를 위약금 구간에 따라 `VOIDED`(0% 무료 해제) 또는 `CAPTURED`(50% 부분 매입 / 100% 전액 매입)로 반영하며 청구/해제 금액 요약을 표시한다. 취소는 응답 시점에 이미 확정되며, 응답의 `depositProcessing === "RETRYING"`이면 "취소가 완료되었습니다. 카드 보증금 처리(해제/청구)는 결제사 응답 지연으로 자동 재시도 중이며 완료되면 이메일로 안내합니다." 안내를 함께 표시한다(고객 재시도 불필요).
-- 구체화: 취소 모달은 열 때마다 예약을 재조회하고 확인 체크를 해제한다. 보증금 영역·위약금 표시는 `depositStatus === "AUTHORIZED"`이고 `cancellationPreview`가 있을 때만 나타나며(1~8인·`null`이면 기존 단순 확인 모달), `penaltyRate === 0`이면 무료 해제 안내(`releaseAmountUsd`), `penaltyRate > 0`이면 빨간 `role="alert"` 배너(구간·비율, 가승인액, 청구 위약금, 해제 금액) + 지점 이동 `mailto:`(제목에 예약번호) + 필수 확인 체크박스(체크 전 `Confirm Cancellation` 비활성)를 표시한다. 취소 응답의 `depositStatus !== "NA"`이면 화면 상단에 보증금 처리 결과(청구 `capturedAmountUsd`·위약금 비율, 해제 `releasedAmountUsd`)를 표시하고, `depositProcessing === "RETRYING"`이면 자동 재시도 안내만(이때 응답 `depositStatus`는 아직 `AUTHORIZED`), `CAPTURE_DECLINED`이면 미청구 안내, 해제 금액이 있으면 카드 한도 복구 안내를 덧붙인다. 이 안내는 청구 금액이 있으면(`D-2` 50% 부분 매입) *"취소 위약금 `${capturedAmountUsd} USD`가 청구되었고, 나머지 가승인 `${releasedAmountUsd} USD`는 해제되었습니다."* (en: *"`${charged} USD` was charged as the cancellation penalty and the remaining `${released} USD` of the hold has been released."*)로, 청구 금액이 `0`이면(무료 해제) *"가승인이 해제되었습니다."* 로 표시한다(부분 매입 후 전액 해제로 오해하지 않도록 구분).
+- 성공 시 예약 상태를 `CANCELLED`로 갱신하고, 보증금 상태를 위약금 구간에 따라 `VOIDED`(0% 무료 해제) 또는 `CAPTURED`(50% 부분 승인 / 100% 전액 승인)로 반영하며 청구/해제 금액 요약을 표시한다. 취소는 응답 시점에 이미 확정되며, 응답의 `depositProcessing === "RETRYING"`이면 "취소가 완료되었습니다. 카드 보증금 처리(해제/청구)는 결제사 응답 지연으로 자동 재시도 중이며 완료되면 이메일로 안내합니다." 안내를 함께 표시한다(고객 재시도 불필요).
+- 구체화: 취소 모달은 열 때마다 예약을 재조회하고 확인 체크를 해제한다. 보증금 영역·위약금 표시는 `depositStatus === "AUTHORIZED"`이고 `cancellationPreview`가 있을 때만 나타나며(1~8인·`null`이면 기존 단순 확인 모달), `penaltyRate === 0`이면 무료 해제 안내(`releaseAmountUsd`), `penaltyRate > 0`이면 빨간 `role="alert"` 배너(구간·비율, 가승인액, 청구 위약금, 해제 금액) + 지점 이동 `mailto:`(제목에 예약번호) + 필수 확인 체크박스(체크 전 `Confirm Cancellation` 비활성)를 표시한다. 취소 응답의 `depositStatus !== "NA"`이면 화면 상단에 보증금 처리 결과(청구 `capturedAmountUsd`·위약금 비율, 해제 `releasedAmountUsd`)를 표시하고, `depositProcessing === "RETRYING"`이면 자동 재시도 안내만(이때 응답 `depositStatus`는 아직 `AUTHORIZED`), `CAPTURE_DECLINED`이면 미청구 안내, 해제 금액이 있으면 카드 한도 복구 안내를 덧붙인다. 이 안내는 청구 금액이 있으면(`D-2` 50% 부분 승인) *"취소 위약금 `${capturedAmountUsd} USD`가 청구되었고, 나머지 가승인 `${releasedAmountUsd} USD`는 해제되었습니다."* (en: *"`${charged} USD` was charged as the cancellation penalty and the remaining `${released} USD` of the hold has been released."*)로, 청구 금액이 `0`이면(무료 해제) *"가승인이 해제되었습니다."* 로 표시한다(부분 승인 후 전액 해제로 오해하지 않도록 구분).
 - 마감 경과(`canModify === false` / `canCancel === false` 또는 `409 CUTOFF_EXCEEDED`): 해당 버튼을 개별 비활성화하고, 변경 마감(방문 30분 전) 경과 시 "셀프 변경 마감 시간(방문 30분 전)이 지났습니다(취소는 방문 1분 전까지 가능).", 취소 마감(방문 1분 전) 경과 시 "셀프 변경·취소 마감 시간이 지났습니다. 매장으로 직접 문의해 주세요 (`wangbijib@gmail.com`)." 문구를 표시한다.
 
 ### 4.4 예약 조회 (`/manage/find`)
