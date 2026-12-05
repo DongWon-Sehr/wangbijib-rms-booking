@@ -699,28 +699,43 @@ test('Step 3: SLOT_FULL returns to Step 2 and re-fetches that date\'s slots (cac
   await expect.poll(() => rec.availabilitySessions.length).toBeGreaterThan(before);
 });
 
-test('Step 2: separate pax errors for invalid, per-branch max and 80+ groups', async ({ page }) => {
+test('Step 2: pax field is clamped to the branch max and accepts digits only (no leading 0 / minus)', async ({
+  page,
+}) => {
   await mockBookingApi(page);
   await page.goto('/?store=myeongdong-central&lang=en');
   const paxInput = page.locator('#pax-input');
-  const paxError = page.getByTestId('pax-error');
+  const plus = page.getByRole('button', { name: 'Increase guests' });
+  const minus = page.getByRole('button', { name: 'Decrease guests' });
+  await expect(paxInput).toHaveAttribute('inputmode', 'numeric');
 
+  // Typing past the branch max (38) is capped, never flagged afterwards.
   await paxInput.fill('50');
-  await expect(paxError).toContainText('Max 38 guests for this branch');
-  await expect(paxError.getByRole('link', { name: 'wangbijib@gmail.com' })).toHaveAttribute(
+  await expect(paxInput).toHaveValue('38');
+  await expect(plus).toBeDisabled();
+  await expect(page.getByTestId('pax-error')).toHaveCount(0);
+  await expect(page.getByTestId('pax-group-contact').getByRole('link', { name: 'wangbijib@gmail.com' })).toHaveAttribute(
     'href',
     'mailto:wangbijib@gmail.com',
   );
-  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
 
-  await paxInput.fill('85');
-  await expect(paxError).not.toContainText('Max 38');
-  await expect(paxError).toContainText('groups of 80+');
-  await expect(paxError.getByRole('link', { name: 'wangbijib@gmail.com' })).toBeVisible();
+  await paxInput.fill('');
+  await paxInput.pressSequentially('012');
+  await expect(paxInput).toHaveValue('12');
+  await paxInput.fill('');
+  await paxInput.pressSequentially('-3');
+  await expect(paxInput).toHaveValue('3');
+  await paxInput.fill('2.5e');
+  await expect(paxInput).toHaveValue('25');
 
-  await paxInput.fill('0');
-  await expect(paxError).toContainText('valid number of guests');
-  await expect(paxError.getByRole('link')).toHaveCount(0);
+  // Emptied field falls back to the last valid count on blur; minus stops at 1.
+  await paxInput.fill('');
+  await paxInput.blur();
+  await expect(paxInput).toHaveValue('25');
+  await paxInput.fill('1');
+  await expect(minus).toBeDisabled();
+  await plus.click();
+  await expect(paxInput).toHaveValue('2');
 });
 
 test('manage: after the cutoff the buttons stay visible but disabled with the policy text', async ({ page }) => {
@@ -924,15 +939,33 @@ test('9+ group: Step 4 countdown; at 00:00 the PayPal step is replaced by start 
   await page.getByTestId('group-deposit-consent').check();
   await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
 
+  const bar = page.getByTestId('deposit-timer-bar');
   const timer = page.getByTestId('deposit-timer');
   await expect(timer).toHaveText(/^(10:00|09:\d\d)$/);
-  await expect(page.getByText('Time left')).toBeVisible();
+  await expect(bar).toContainText('Time left');
+  // Sticky: pinned to the viewport bottom wherever the page is scrolled.
+  const vh = page.viewportSize()!.height;
+  for (const y of [0, 100_000]) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    const box = (await bar.boundingBox())!;
+    expect(Math.abs(box.y + box.height - vh)).toBeLessThanOrEqual(1);
+  }
+  // At the page end the pay button and footer are above the bar (body padding), not under it.
+  const barTop = (await bar.boundingBox())!.y;
+  const payBox = (await page.getByTestId('sandbox-paypal-authorize-btn').boundingBox())!;
+  const footerBox = (await page.locator('footer').boundingBox())!;
+  expect(payBox.y + payBox.height).toBeLessThanOrEqual(barTop);
+  expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(barTop + 1);
+  await expect(bar).not.toHaveAttribute('data-urgent');
+
   await page.clock.fastForward('05:00');
   await expect(timer).toHaveText(/^0[45]:\d\d$/);
   await expect(page.getByTestId('deposit-timer-announcement')).toHaveText('5 minutes left to complete the deposit hold.');
+  await page.clock.fastForward('04:10');
+  await expect(bar).toHaveAttribute('data-urgent', 'true');
 
-  await page.clock.fastForward('05:05');
-  await expect(timer).toHaveText('00:00');
+  await page.clock.fastForward('00:55');
+  await expect(bar).toHaveCount(0);
   await expect(page.getByTestId('deposit-expired')).toContainText('Nothing was charged');
   await expect(page.getByTestId('sandbox-paypal-authorize-btn')).toHaveCount(0);
   await expect(page.getByTestId('deposit-consent')).toHaveCount(0);
@@ -1283,13 +1316,71 @@ test('brand header mirrors the official GNB; lookup + language sit in the bar ab
   expect(findBox.x + findBox.width).toBeLessThanOrEqual(langBox.x);
   expect(findBox.x).toBeGreaterThan(barBox.x + barBox.width / 3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await bar.getByRole('combobox', { name: 'Language' }).selectOption('ko');
+  // Custom listbox (no native <select>): click to open, pick an option; keyboard works too.
+  await bar.getByRole('combobox', { name: 'Language' }).click();
+  await bar.getByRole('option', { name: '한국어' }).click();
   await expect(bar.getByRole('link', { name: '예약 조회' })).toBeVisible();
-  await bar.getByRole('combobox', { name: '언어' }).selectOption('en');
+  const langKo = bar.getByRole('combobox', { name: '언어' });
+  await expect(langKo).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
   await bar.getByRole('link', { name: 'Find My Reservation' }).click();
   await expect(page).toHaveURL(/\/manage\/find$/);
   await expect(page.getByTestId('locale-bar').getByRole('combobox', { name: 'Language' })).toBeVisible();
   // Footer is logo only (no links, no ticker).
   await expect(page.locator('footer').getByRole('img', { name: 'Wangbijib' })).toBeVisible();
   await expect(page.locator('footer a')).toHaveCount(0);
+});
+
+test('Step 3 focus: Full Name on arrival, domain pick jumps to the next field, Custom focuses its input', async ({
+  page,
+}) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel(/Full Name/i)).toBeFocused();
+
+  await page.getByLabel(/Email Address/i).fill('jane');
+  const domain = page.getByRole('combobox', { name: 'Email domain' });
+  await domain.click();
+  await domain.pressSequentially('gm');
+  const list = page.getByTestId('email-domain-select-listbox');
+  await expect(list.getByRole('option')).toHaveText(['gmail.com', 'Custom domain']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(domain).toHaveValue('gmail.com');
+  await expect(page.getByRole('combobox', { name: 'Country dial code' })).toBeFocused();
+  await expect(page.getByTestId('email-submit-preview')).toContainText('jane@gmail.com');
+
+  // Custom is pinned at the bottom even when the filter matches nothing.
+  await domain.click();
+  await domain.pressSequentially('nomatch');
+  await expect(list.getByRole('option')).toHaveText(['Custom domain']);
+  await list.getByRole('option', { name: 'Custom domain' }).click();
+  const custom = page.getByTestId('email-custom-domain');
+  await expect(custom).toBeFocused();
+  await custom.fill('company.com');
+  await expect(page.getByTestId('email-submit-preview')).toContainText('jane@company.com');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('Back sits top-right in the step header on Steps 2, 3 and 4', async ({ page }) => {
+  await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  const guestHeading = page.getByRole('heading', { name: 'Guest Details' });
+  expect((await back.boundingBox())!.y).toBeLessThan((await guestHeading.boundingBox())!.y);
+
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  await expect(back).toHaveCount(1);
+  // Above the reservation summary and the PayPal button, like Steps 2/3.
+  const backBox = (await back.boundingBox())!;
+  expect(backBox.y).toBeLessThan((await page.getByTestId('deposit-amount').boundingBox())!.y);
+  expect(backBox.y).toBeLessThan((await page.getByTestId('sandbox-paypal-authorize-btn').boundingBox())!.y);
 });

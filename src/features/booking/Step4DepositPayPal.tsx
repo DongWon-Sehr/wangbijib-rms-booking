@@ -1,9 +1,10 @@
-import { AlertTriangle, CreditCard, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CreditCard, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
 import { authorizePayPalDeposit } from '../../api/queries';
+import { BackButton } from '../../components/ui/BackButton';
 import { Modal } from '../../components/ui/Modal';
 import { calcDaysUntilVisit } from '../../utils/kst';
 import type { ConfirmedSummary } from './Step5Confirmed';
@@ -213,6 +214,16 @@ export function Step4DepositPayPal({
   }, [paypalClientId, pending.orderId, sdkAttempt, t]);
 
   const expired = secondsLeft <= 0;
+  const urgent = secondsLeft <= 60;
+  const showBar = !modalTitleId && !expired;
+  // Keep the fixed bar from covering the PayPal button / footer at the end of the page.
+  useEffect(() => {
+    if (!showBar) return;
+    document.body.style.paddingBottom = 'calc(4.5rem + env(safe-area-inset-bottom))';
+    return () => {
+      document.body.style.paddingBottom = '';
+    };
+  }, [showBar]);
   // Announce only threshold warnings, not every tick (booking-spec.md 6.6).
   const announcementKey = countdownAnnouncementKey(secondsLeft);
   const penaltyRows = t('booking:penaltyTableRows', { returnObjects: true }) as Array<{
@@ -239,23 +250,58 @@ export function Step4DepositPayPal({
             {t('booking:depositTitle')}
           </h2>
         </div>
-        <span className="flex items-center gap-1.5 text-xs text-stone-600">
-          <span aria-hidden="true">{t('booking:timerVisibleLabel')}</span>
-          <span
-            role="timer"
-            aria-label={t('booking:timerLabel')}
-            data-testid="deposit-timer"
-            className={`rounded-full px-2.5 py-1 font-mono text-xs font-bold ${
-              secondsLeft <= 60 ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-900'
-            }`}
-          >
-            {formatCountdown(secondsLeft)}
+        {modalTitleId ? (
+          <span className="flex items-center gap-1.5 text-xs text-stone-600">
+            <span aria-hidden="true">{t('booking:timerVisibleLabel')}</span>
+            <span
+              role="timer"
+              aria-label={t('booking:timerLabel')}
+              data-testid="deposit-timer"
+              className={`rounded-full px-2.5 py-1 font-mono text-xs font-bold ${
+                urgent ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-900'
+              }`}
+            >
+              {formatCountdown(secondsLeft)}
+            </span>
           </span>
-        </span>
+        ) : (
+          <BackButton onClick={onBack} />
+        )}
         <span aria-live="polite" className="sr-only" data-testid="deposit-timer-announcement">
           {announcementKey ? t(announcementKey) : ''}
         </span>
       </div>
+
+      {/* Booking flow: the countdown is a bar fixed to the bottom of the viewport (booking-spec.md Step 4). */}
+      {showBar && (
+        <div
+          data-testid="deposit-timer-bar"
+          data-urgent={urgent || undefined}
+          className={`fixed inset-x-0 bottom-0 z-30 m-0 pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-4px_16px_rgba(0,0,0,0.15)] ${
+            urgent ? 'bg-red-600' : 'bg-[#8B2635]'
+          }`}
+        >
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-2.5">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <Timer className={`h-5 w-5 shrink-0 ${urgent ? 'animate-pulse' : ''}`} aria-hidden="true" />
+              <span className="min-w-0 leading-tight">
+                <span className="block text-sm font-bold">{t('booking:timerVisibleLabel')}</span>
+                <span className="block text-[11px] text-white/85">{t('booking:timerBarHint')}</span>
+              </span>
+            </span>
+            <span
+              role="timer"
+              aria-label={t('booking:timerLabel')}
+              data-testid="deposit-timer"
+              className={`shrink-0 rounded-lg px-2 font-mono text-2xl font-bold tabular-nums ${
+                urgent ? 'bg-white text-red-600' : ''
+              }`}
+            >
+              {formatCountdown(secondsLeft)}
+            </span>
+          </div>
+        </div>
+      )}
 
       {children}
 
@@ -409,13 +455,15 @@ export function Step4DepositPayPal({
         </>
       )}
 
-      <button
-        type="button"
-        onClick={onBack}
-        className="w-full py-2 text-xs font-medium text-stone-500 hover:text-stone-800"
-      >
-        {modalTitleId ? t('common:close') : t('common:back')}
-      </button>
+      {modalTitleId && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="w-full py-2 text-xs font-medium text-stone-500 hover:text-stone-800"
+        >
+          {t('common:close')}
+        </button>
+      )}
     </section>
   );
 }

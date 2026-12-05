@@ -13,6 +13,15 @@ export function getPaxIssue(pax: number, branchMaxPax: number): PaxIssue | null 
   return null;
 }
 
+/**
+ * Step 2 pax field: digits only (no minus, decimals, `e`), no leading zero, capped at the branch max.
+ * Returns '' while the field is being cleared; the caller keeps the previous pax until a digit is typed.
+ */
+export function sanitizePaxInput(raw: string, max: number): string {
+  const digits = raw.replace(/\D/g, '').replace(/^0+/, '');
+  return digits ? String(Math.min(Number(digits), max)) : '';
+}
+
 /** Group deposit hold (booking-spec.md Step 2): 9–19 pax $100, then +$100 per started 10 guests. */
 export function calcDepositUsd(pax: number): number {
   if (pax < DEPOSIT_MIN_PAX) return 0;

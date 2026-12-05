@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.32  
-**최근작성일:** 2026.12.05 22:36:31  
+**버전:** Draft 0.33  
+**최근작성일:** 2026.12.05 23:07:46  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -97,10 +97,9 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 선택한 지점 요약 바(지점 변경 버튼 포함) 아래에 **인원 → 날짜 → 시간 슬롯** 순으로 배치한다.
 
 #### 1) 인원(`pax`) 선택
-- 빠른 선택 버튼(`1`~`8`) + 스테퍼/직접 입력(`1` ~ `min(branch.maxPax, 79)`).
-- 지점 `maxPax` 초과, `80인 이상`, 또는 `<= 0` / 비정수 입력 시 즉시 인라인 에러를 표시하고 다음 단계 버튼을 비활성화한다.
-  - 지점 상한 초과: `Maximum capacity exceeded (Max {maxPax} guests for this branch).`
-  - **80인 이상 또는 지점 상한 초과 대형 단체 안내:** `For groups of 80+ (or exceeding branch capacity), please contact us directly at wangbijib@gmail.com.` (`mailto:wangbijib@gmail.com` 링크 포함).
+- **스테퍼 1개:** `−` 버튼 · 숫자 입력칸 · `+` 버튼(각 44px, 원형 버튼)과 라벨 아래 `Up to {maxPax} guests` 안내만 둔다(이전의 `1`~`8` 빠른 선택 버튼은 제거). 허용 범위는 `1` ~ `min(branch.maxPax, 79)`.
+- **초과 입력 자체를 막는다(사후 에러 없음):** 상한보다 큰 값을 입력·붙여넣기하면 즉시 상한으로 고정하고, 상한에서는 `+` 버튼, `1`에서는 `−` 버튼을 비활성화한다. 입력칸은 `type="text"` + `inputMode="numeric"`이며 숫자 외 문자(`-`, `.`, `e` 등)는 지우고 앞자리 `0`도 지운다(`012` → `12`, `0` 단독 입력 불가). 입력칸을 비우면 직전 인원을 유지하다가 포커스를 벗어날 때 직전 값으로 되돌린다. 키보드 `↑`/`↓`로도 1씩 조절한다. 다른 지점에서 넘어온 인원이 이 지점 상한보다 크면 상한으로 맞춘다.
+- 이전의 지점 상한 초과·잘못된 값 인라인 에러 문구는 입력이 막히므로 삭제했다. 인원이 상한에 도달하면 안내 문구가 강조색으로 바뀌고 그 아래에 **대형 단체 안내** `For groups of 80+ (or exceeding branch capacity), please contact us directly at wangbijib@gmail.com.` (`mailto:wangbijib@gmail.com` 링크 포함)를 회색 보조 문구로 표시한다.
 - **9인 이상 선택 시 즉시 안내 배너 노출:**
   - `GET /public/branches/:slug/availability` 응답의 `depositRequired`, `depositAmountUsd`를 기반으로 산출 금액을 즉시 표시한다.
   - 차등 보증금 기준: `9~19인 $100 USD`, `20~79인 $100 + ceil((pax - 19) / 10) * $100` (20~29인 `$200`, …, 70~79인 `$700`).
@@ -138,15 +137,20 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 ### Step 3: 고객 정보 입력 & 확인
 
-선택 요약 카드(지점, KST 날짜·시간, 인원, 9인 이상 시 예상 보증금) 아래에 최소 개인정보 폼을 배치한다.
+선택 요약 카드(지점, KST 날짜·시간, 인원, 9인 이상 시 예상 보증금, 우측 상단 `Back` 버튼) 아래에 최소 개인정보 폼을 배치한다.
+
+#### 포커스 이동(구체화)
+- Step 3에 들어오면(슬롯 선택 후 `Continue`) **성명(`Full Name`) 입력칸에 자동 포커스** 한다.
+- 이메일 도메인을 고르면 폼 순서상 **다음 입력칸(전화번호 국가 번호 칸)으로 포커스를 옮긴다.** `직접 입력`(Custom domain)을 고르면 그 아래 나타나는 **도메인 직접 입력칸에 포커스** 한다. 붙여넣기·오타 교정 버튼으로 직접 입력 도메인이 채워질 때는 포커스를 옮기지 않는다.
+- 포커스는 `focus({ preventScroll: true })` 후 화면 밖일 때만 `scrollIntoView({ block: "nearest" })` 로 부드럽게 보이게 해 화면이 튀지 않게 한다. 모바일은 사용자 터치 직후가 아니면 키보드가 자동으로 뜨지 않을 수 있다(브라우저 정책).
 
 #### 입력 필드 및 검증
 
 | 필드 | 필수 | 검증 및 UX 규칙 |
 |---|---|---|
 | 이름 (`guestName`) | 필수 | **영문만 허용** — 앞뒤 공백 제거·연속 공백 1칸 정규화 후 2~50자, 영문 대소문자·공백·점(`.`)·하이픈(`-`)·아포스트로피(`'`)만, 첫 글자는 영문(API 1.2절 규칙과 동일, 서버에서도 재검증). `placeholder: "John Smith"`, 입력란 아래 안내문 `Please enter your name in English letters (as on your passport).`(각 언어 화면에 같은 뜻으로 번역). 허용 외 문자 입력 시 즉시 인라인 에러 `Please use English letters only (e.g., Jose instead of José).` 표시, 자동 변환하지 않음. 예약 후 고객이 이름을 변경할 수 없으므로 제출 전 확인 화면에 이름을 함께 표시 |
-| 이메일 (`guestEmail`) | 필수 | RFC 기본 형식 검증 + **경량 Damerau-Levenshtein (거리 ≤ 2) 도메인 오타 감지** — **15개 글로벌·아시아 주요 도메인** (`gmail.com`, `icloud.com`, `yahoo.com`, `hotmail.com`, `outlook.com`, `live.com`, `me.com`, `yahoo.co.jp`, `yahoo.com.tw`, `qq.com`, `163.com`, `naver.com`, `daum.net`, `hanmail.net`, `protonmail.com`) 대상 매칭으로 일본·대만·홍콩·싱가포르·서구권 고객 오타(예: `gmial.com`, `yaho.co.jp`, `yahoo.con.tw`, `icloud.con`)를 감지. 오타 의심 시 "Did you mean `user@gmail.com`?" 원클릭 교정 버튼 노출(제출 자체는 차단하지 않음) |
-| 전화번호 (`guestPhone`) | 필수 | **전체 국가 검색 가능 국가코드 선택기** (`+82`, `+1`, `+81`, `+86`, **`+886` 대만**, `+65`, `+852`, `+44` 등 전 세계 ISO 국가명·국가번호 검색 지원) + 숫자 입력, 안내문(`Your mobile phone number with country code.`), **E.164 정규화** (`+886912345678` 등) 검증·전송 |
+| 이메일 (`guestEmail`) | 필수 | RFC 기본 형식 검증 + 아이디 입력칸과 **검색형 도메인 드롭다운** (공통 `Combobox`: 입력하면 도메인 필터링, 예: `gm` → `gmail.com`. `직접 입력`(Custom domain) 항목은 필터와 상관없이 **항상 목록 맨 아래에 고정 표시**, 목록이 길어 스크롤되어도 보임) + **경량 Damerau-Levenshtein (거리 ≤ 2) 도메인 오타 감지** — **15개 글로벌·아시아 주요 도메인** (`gmail.com`, `icloud.com`, `yahoo.com`, `hotmail.com`, `outlook.com`, `live.com`, `me.com`, `yahoo.co.jp`, `yahoo.com.tw`, `qq.com`, `163.com`, `naver.com`, `daum.net`, `hanmail.net`, `protonmail.com`) 대상 매칭으로 일본·대만·홍콩·싱가포르·서구권 고객 오타(예: `gmial.com`, `yaho.co.jp`, `yahoo.con.tw`, `icloud.con`)를 감지. 오타 의심 시 "Did you mean `user@gmail.com`?" 원클릭 교정 버튼 노출(제출 자체는 차단하지 않음) |
+| 전화번호 (`guestPhone`) | 필수 | **전체 국가 검색 가능 국가코드 선택기** (공통 `Combobox` 검색형, 목록에 없는 국가 번호도 입력값 그대로 사용) (`+82`, `+1`, `+81`, `+86`, **`+886` 대만**, `+65`, `+852`, `+44` 등 전 세계 ISO 국가명·국가번호 검색 지원) + 숫자 입력, 안내문(`Your mobile phone number with country code.`), **E.164 정규화** (`+886912345678` 등) 검증·전송 |
 | 요청사항 (`notes`) | 선택 | 최대 500자, 알레르기·유아의자·좌석 요청 안내 placeholder |
 | **예약 정책 및 개인정보 동의** (`policyAgreed`, `policyVersion`) | 필수 | *"I understand that I have to arrive within 10 minutes of my reserved start time, and that arriving later may result in cancellation of my reservation."* + 신규 6시간 / 셀프 변경 30분 / 셀프 취소 1분 마감 정책 + 개인정보 최소 수집·국외 이전(Cloudflare/PayPal/Brevo/OCI)·보관 기간(방문일 기준 1년 자동 마스킹, 결제 증빙 5년 분리 보관) 동의. 9인 이상일 때 보증금 가승인, 정상 방문 시 해제 기준(매장 수동 즉시 해제 또는 방문 예정일 후 3일 이내 노쇼 미처리 시 자동 해제·청구 `$0`) 및 해제 후 카드 한도 복구 소요(영업일 3~7일), **KST 기준 4단계 취소·노쇼 위약금(`D-3` 이전 0% / `D-2` 50% / `D-1`·당일·노쇼 100%, 원래 총 가승인액 기준)**, **인원 축소 시 기존 보증금 유지(감액·자동 해제 없음)** 및 **`D-2` 이후 날짜 변경 셀프 제한** 약관 항목 추가 체크. 전문 보기 모달([booking-policy.md](policies/booking-policy.md) 기준) 제공 |
 | 봇 검증 (`turnstileToken`) | 필수 | Cloudflare Turnstile 위젯 (`@marsidev/react-turnstile`), 토큰 만료/오류 시 자동 리셋 |
@@ -185,9 +189,10 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 3. **서버 `Date` 헤더 기반 10분 카운트다운 타이머 오차 보정:**
    - 해외 여행객 단말기의 로컬 시계 오차(Clock Skew)로 남은 시간이 잘못 계산되는 문제를 막기 위해, `POST /public/reservations` 응답의 HTTP `Date` 헤더와 `Date.now()`의 차분(`clockOffsetMs`)을 저장해 `remainingMs = Date.parse(paymentExpiresAt) - (Date.now() + clockOffsetMs)`로 보정 표시한다.
    - **API 전제(구체화):** 예약 페이지와 API가 다른 출처(origin)이므로 브라우저는 `Date` 헤더를 기본적으로 읽을 수 없다. API는 CORS 응답에 `Access-Control-Expose-Headers: Date`를 포함해야 하며, 헤더를 읽지 못하면 `clockOffsetMs = 0`(단말기 시계 기준)으로 표시한다.
-   - 결제 대기 시간은 10분(API 상수)이며, 화면은 생성 응답의 `paymentExpiresAt` 기준 남은 시간을 헤더 우측에 "남은 시간 `mm:ss`"로 표시한다(1분 이하 빨간색).
+   - 결제 대기 시간은 10분(API 상수)이며, 화면은 생성 응답의 `paymentExpiresAt` 기준 남은 시간을 **화면 하단에 고정된 카운트다운 바** 로 표시한다(모든 화면 폭, Step 4 진행 중이고 만료·완료 전일 때만). 바는 브랜드색(`#8B2635`) 배경에 타이머 아이콘·"남은 시간"·보조 문구("시간 안에 보증금 가승인을 완료해 주세요.")·큰 `mm:ss`를 두고, 1분 이하에서는 빨간 배경(`red-600`) + 흰 바탕 빨간 숫자 + 아이콘 깜빡임으로 바뀐다. iOS 홈 인디케이터 영역은 `env(safe-area-inset-bottom)` 만큼 아래 여백을 두고, 바가 보이는 동안 `body`에 바 높이만큼 아래 여백을 넣어 PayPal 버튼·푸터를 가리지 않는다. 헤더의 작은 타이머는 제거했다. 재승인 모달(`AdditionalDepositModal`)은 고정 바 대신 모달 헤더 우측에 작은 타이머를 유지한다.
    - `00:00` 도달(또는 승인 요청이 `409 PAYMENT_TTL_EXPIRED`) 시 위약금 동의 체크와 PayPal/스텁 버튼을 숨기고 `role="alert"` 안내(제목 "결제 시간이 지났습니다", 본문: 예약 미완료·좌석 해제·청구 없음·입력 정보 유지)와 **다시 시작하기** 버튼을 표시한다. 버튼은 입력 정보를 유지한 채 Step 3으로 돌아가며(새 `Idempotency-Key`), 다시 제출하면 새 예약·주문이 생성된다. 자동 화면 전환은 하지 않는다.
 4. **뒤로가기(Step 4 → Step 3) 재제출 처리:**
+   - `Back` 버튼은 Step 2·3과 같은 공통 `BackButton` 으로 Step 4 카드 제목 줄 우측 상단에 둔다(이전에는 카드 맨 아래). 재승인 모달에서는 모달 맨 아래 `Close` 를 유지한다. Step 5(완료)에는 뒤로가기가 없다.
    - Step 4에서 뒤로가기 시 "결제를 중단하고 이전 단계로 돌아가시겠습니까? 정보를 수정해 다시 제출하면 새 보증금 결제가 생성되고 이전 결제 대기는 자동 취소됩니다." 확인 모달을 노출한다.
    - Step 3로 복귀해 정보를 수정·재제출할 때는 **기존 `Idempotency-Key`를 새 UUID로 교체** 하고 이전 `wbj_pending_payment` 세션을 폐기해 `409 IDEMPOTENCY_MISMATCH`를 방지한다.
    - 재제출 시 서버는 같은 고객의 충돌 예약이 이전 `PENDING_PAYMENT` 1건뿐이면 그 예약을 자동 만료 처리(슬롯 반환, 카드 홀드 없음)하고 새 제출을 받으므로 `409 ACTIVE_RESERVATION_EXISTS`가 발생하지 않는다. 방문 예정 `CONFIRMED` 예약이 있으면 기존대로 `409 ACTIVE_RESERVATION_EXISTS`가 반환된다.
@@ -503,6 +508,7 @@ wangbijib-rms-booking/
 - **접근성(a11y) 및 `ErrorBoundary`:**
   - 모든 폼 입력·슬롯 버튼·모달에 시맨틱 태그, `aria-label`, 포커스 트랩(모달), 44×44px 이상 터치 타깃, WCAG AA 명도 대비를 적용한다.
   - 에러 배너, 슬롯 상태 갱신, 10분 결제 타이머 경고에는 `aria-live="polite"`/`role="alert"`를 적용해 스크린리더에 전달한다.
+  - **공통 드롭다운 `Combobox`(`src/components/ui/Combobox.tsx`, 구체화):** 네이티브 `<select>` 대신 쓰는 스타일 드롭다운 1종으로 언어 선택(선택 전용·컴팩트), 이메일 도메인·전화 국가 번호(검색형)에 공통 사용한다. WAI-ARIA combobox + listbox 패턴(`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `role="option"`·`aria-selected`), 키보드 `↑`/`↓`·`Home`/`End`·`Enter`·`Esc`·`Tab`(닫기), 선택 전용 모드의 글자 입력 이동(typeahead), 바깥 클릭(포인터) 시 닫기, 옵션 최소 높이 40px, 포커스 링을 지원한다. 검색형은 입력하면 목록을 필터링하고, `pinnedOption`(예: 이메일 `직접 입력`)은 필터와 무관하게 목록 맨 아래에 고정한다.
   - 10분 타이머는 `role="timer"`로 표시하고, 매초 낭독을 피하기 위해 남은 시간 5분·2분·1분 시점에만 `aria-live="polite"` 영역으로 경고 문구를 알린다. 만료 시점은 만료 안내의 `role="alert"`로 알린다(구체화).
   - 루트 전역 `ErrorBoundary`와 Step 4 결제 전용 `ErrorBoundary`를 분리 배치해 예기치 않은 런타임 예외 발생 시 백지 화면 대신 안전한 복구 UI(새로고침 / 처음으로 / `wangbijib@gmail.com` 안내)를 노출한다.
 - **테스트 전략 (Vitest · MSW · Playwright):**

@@ -112,10 +112,12 @@ test('lookup: wrong details give a neutral error; the 6th attempt for one code i
 test('ko/en switch and ESC on manage modals (email edit, cancel)', async ({ page }) => {
   await page.goto('/?lang=en');
   await expect(page.getByText('Select a Branch').first()).toBeVisible();
-  await page.getByRole('combobox', { name: 'Language' }).selectOption('ko');
+  await page.getByRole('combobox', { name: 'Language' }).click();
+  await page.getByRole('option', { name: '한국어' }).click();
   await expect(page.getByText('지점 선택').first()).toBeVisible();
   await expect(page.getByText('Select a Branch')).toHaveCount(0);
-  await page.getByRole('combobox', { name: '언어' }).selectOption('en');
+  await page.getByRole('combobox', { name: '언어' }).click();
+  await page.getByRole('option', { name: 'English' }).click();
   await expect(page.getByText('Select a Branch').first()).toBeVisible();
 
   const g = guest('esc');

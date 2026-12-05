@@ -5,7 +5,8 @@ import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
 import { createReservation, type CreateReservationBody, type PublicBranch } from '../../api/queries';
 import { useBookingSession } from '../../api/useBookingSession';
-import { EmailInput } from '../../components/ui/EmailInput';
+import { BackButton } from '../../components/ui/BackButton';
+import { EmailInput, focusField } from '../../components/ui/EmailInput';
 import { Modal } from '../../components/ui/Modal';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
@@ -73,6 +74,9 @@ export function Step3GuestForm({
   // Same key for retries of the same request; new key once the body changes or after a MISMATCH (booking-spec.md 6.4).
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const policyTitleId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
+  // Arriving from the slot pick: start typing the name right away.
+  useEffect(() => focusField(nameRef.current), []);
   useEffect(() => {
     if (idempotencyEpoch > 0) idempotencyRef.current = null;
   }, [idempotencyEpoch]);
@@ -223,13 +227,7 @@ export function Step3GuestForm({
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onBack}
-            className="min-h-10 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
-          >
-            {t('common:back')}
-          </button>
+          <BackButton onClick={onBack} />
         </div>
       </div>
 
@@ -247,6 +245,7 @@ export function Step3GuestForm({
             {t('booking:guestNameLabel')} *
           </label>
           <input
+            ref={nameRef}
             id="guest-name"
             type="text"
             required
