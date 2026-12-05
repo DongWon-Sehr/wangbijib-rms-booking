@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
 import {
   cancelManageReservation,
+  type CancelManageData,
   patchManageReservation,
   useAvailability,
   useManageDetail,
@@ -76,6 +77,8 @@ export function ManageDetailPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelSaving, setCancelSaving] = useState(false);
   const [cancelIdemKey, setCancelIdemKey] = useState(() => crypto.randomUUID());
+  const [cancelAck, setCancelAck] = useState(false);
+  const [cancelResult, setCancelResult] = useState<CancelManageData | null>(null);
   const emailTitleId = useId();
   const cancelTitleId = useId();
   const paxConfirmTitleId = useId();
@@ -250,7 +253,10 @@ export function ManageDetailPage() {
   const openCancel = () => {
     // New key per modal open; retries inside the modal reuse it (booking-spec.md 4.3).
     setCancelIdemKey(crypto.randomUUID());
+    setCancelAck(false);
     setShowCancelModal(true);
+    // Penalty tier can change at KST midnight: show the latest cancellationPreview (booking-spec.md 4.3).
+    void query.refetch();
   };
 
   const handleConfirmCancel = async () => {
@@ -258,9 +264,10 @@ export function ManageDetailPage() {
     setCancelSaving(true);
     setActionBanner(null);
     try {
-      await retryWhileInProgress(() =>
+      const result = await retryWhileInProgress(() =>
         cancelManageReservation(token, cancelIdemKey, cancelReason.trim() || undefined),
       );
+      setCancelResult(result);
       setShowCancelModal(false);
       await query.refetch();
     } catch (err) {
@@ -351,7 +358,8 @@ export function ManageDetailPage() {
   const holdActive = detail.depositStatus === 'AUTHORIZED';
   // D-2 00:00 KST onward: date changes are locked for deposit reservations (booking-spec.md 4.2).
   const dateLocked = holdActive && calcDaysUntilVisit(detail.reservedDate) <= 2;
-  const penaltyNow = (detail.cancellationPreview?.penaltyAmountUsd ?? 0) > 0;
+  const preview = detail.cancellationPreview;
+  const penaltyNow = (preview?.penaltyAmountUsd ?? 0) > 0;
   const capturedUsd = detail.payments.reduce((sum, p) => sum + (p.capturedAmountUsd ?? 0), 0);
   const holdRetained = holdActive && calcDepositUsd(detail.pax) < detail.totalAuthorizedAmountUsd;
   const paxMax = Math.min(detail.branch.maxPax, MAX_PUBLIC_PAX);
@@ -437,6 +445,40 @@ export function ManageDetailPage() {
         <div className="rounded-xl border border-stone-200 bg-stone-100 p-4 text-sm font-medium text-stone-700">
           {t('manage:cancelledBanner')}
         </div>
+      )}
+
+      {cancelResult && cancelResult.depositStatus !== 'NA' && (
+        <section
+          data-testid="cancel-deposit-summary"
+          role="status"
+          className="space-y-1.5 rounded-xl border border-stone-200 bg-white p-4 text-sm"
+        >
+          <h2 className="font-bold text-stone-900">{t('manage:cancelSummaryTitle')}</h2>
+          <div className="flex justify-between gap-4">
+            <span className="text-stone-600">{t('manage:cancelSummaryCharged', { rate: cancelResult.penaltyRate })}</span>
+            <span data-testid="cancel-charged" className="font-mono font-semibold text-red-800">
+              ${cancelResult.capturedAmountUsd} USD
+            </span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <span className="text-stone-600">{t('manage:cancelSummaryReleased')}</span>
+            <span data-testid="cancel-released" className="font-mono font-semibold text-stone-800">
+              ${cancelResult.releasedAmountUsd} USD
+            </span>
+          </div>
+          {cancelResult.depositProcessing === 'RETRYING' ? (
+            // Cancellation is final; the PayPal void/capture is retried by the server outbox.
+            <p data-testid="cancel-retrying" className="rounded-lg bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-950">
+              {t('manage:cancelRetryingNotice')}
+            </p>
+          ) : cancelResult.depositStatus === 'CAPTURE_DECLINED' ? (
+            <p className="pt-1 text-xs leading-relaxed text-stone-600">{t('manage:cancelDeclinedNotice')}</p>
+          ) : (
+            cancelResult.releasedAmountUsd > 0 && (
+              <p className="pt-1 text-xs leading-relaxed text-stone-600">{t('manage:depositVoidedNotice')}</p>
+            )
+          )}
+        </section>
       )}
 
       <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-5 text-sm shadow-xs">
@@ -868,6 +910,58 @@ export function ManageDetailPage() {
             <p className="text-sm text-stone-600">
               {t('manage:cancelConfirmBody', { code: detail.reservationCode })}
             </p>
+            {holdActive && preview && preview.penaltyRate === 0 && (
+              <p data-testid="cancel-free-notice" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
+                {t('manage:cancelFreeNotice', { release: preview.releaseAmountUsd })}
+              </p>
+            )}
+            {holdActive && preview && preview.penaltyRate > 0 && (
+              <>
+                <div
+                  role="alert"
+                  data-testid="cancel-penalty-alert"
+                  className="space-y-1.5 rounded-xl border border-red-300 bg-red-50 p-3.5 text-sm text-red-900"
+                >
+                  <p className="font-bold">
+                    {t(`manage:cancelTier.${preview.tier}`)} · {preview.penaltyRate}%
+                  </p>
+                  <div className="flex justify-between gap-4 text-xs">
+                    <span>{t('manage:depositAuthorizedTotal')}</span>
+                    <span className="font-mono">${detail.totalAuthorizedAmountUsd} USD</span>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <span>{t('manage:cancelPenaltyCharged')}</span>
+                    <span data-testid="cancel-penalty-amount" className="font-mono font-bold">
+                      ${preview.penaltyAmountUsd} USD
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4 text-xs">
+                    <span>{t('manage:cancelPenaltyReleased')}</span>
+                    <span data-testid="cancel-release-amount" className="font-mono">
+                      ${preview.releaseAmountUsd} USD
+                    </span>
+                  </div>
+                </div>
+                <p data-testid="cancel-branch-hint" className="text-xs leading-relaxed text-stone-700">
+                  <Trans
+                    i18nKey="manage:cancelBranchMoveHint"
+                    components={{ mail: <a href={branchMailHref} className="font-semibold underline" translate="no" /> }}
+                  />
+                </p>
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-red-200 p-3">
+                  <input
+                    type="checkbox"
+                    data-testid="cancel-penalty-ack"
+                    checked={cancelAck}
+                    onChange={(e) => setCancelAck(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-red-600"
+                  />
+                  <span className="text-xs leading-relaxed text-stone-800">
+                    {t('manage:cancelPenaltyAck', { penalty: preview.penaltyAmountUsd, release: preview.releaseAmountUsd })}
+                  </span>
+                </label>
+              </>
+            )}
             <div>
               <label htmlFor="cancel-reason" className="block text-xs font-semibold text-stone-700">
                 {t('manage:cancelReasonLabel')}
@@ -883,9 +977,9 @@ export function ManageDetailPage() {
             <div className="flex gap-2">
               <button
                 type="button"
-                disabled={cancelSaving}
+                disabled={cancelSaving || (penaltyNow && holdActive && !cancelAck)}
                 onClick={handleConfirmCancel}
-                className="min-h-11 flex-1 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                className="min-h-11 flex-1 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-stone-300"
               >
                 {cancelSaving ? t('common:loading') : t('manage:confirmCancelButton')}
               </button>
