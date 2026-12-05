@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useBranches, type PublicBranch } from '../../api/queries';
 import { Stepper } from '../../components/layout/Stepper';
+import { Modal } from '../../components/ui/Modal';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
 import { DEPOSIT_MIN_PAX } from '../../utils/policy';
 import { Step1Branch } from './Step1Branch';
@@ -28,6 +29,7 @@ export function BookingWizard() {
   const [step2Banner, setStep2Banner] = useState<string | null>(null);
   const [showActiveModal, setShowActiveModal] = useState(false);
   const deeplinkApplied = useRef(false);
+  const activeTitleId = useId();
 
   const goStep = (next: 1 | 2 | 3) => {
     setStep(next);
@@ -138,7 +140,7 @@ export function BookingWizard() {
           }}
           onExpired={() => {
             setPendingDeposit(null);
-            setStep2Banner(t('errors:PAYMENT_TTL_EXPIRED', { defaultValue: 'Checkout window expired. Please select a slot again.' }));
+            setStep2Banner(t('errors:PAYMENT_TTL_EXPIRED'));
             setSlotTime(null);
             goStep(2);
           }}
@@ -165,13 +167,9 @@ export function BookingWizard() {
       ) : null}
 
       {showActiveModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-        >
-          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-stone-900">
+        <Modal labelledBy={activeTitleId} onClose={() => setShowActiveModal(false)} panelClassName="max-w-md">
+          <div className="space-y-4">
+            <h2 id={activeTitleId} className="text-lg font-bold text-stone-900">
               {t('booking:activeReservationModalTitle')}
             </h2>
             <p className="text-sm leading-relaxed text-stone-600">
@@ -199,7 +197,7 @@ export function BookingWizard() {
               {t('common:close')}
             </button>
           </div>
-        </div>
+        </Modal>
       )}
     </main>
   );

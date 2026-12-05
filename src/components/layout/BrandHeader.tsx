@@ -52,7 +52,7 @@ export function BrandHeader() {
           <label className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-xs font-medium text-stone-700">
             <Globe className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
             <select
-              aria-label="Language"
+              aria-label={t('common:languageLabel')}
               value={currentLang}
               onChange={(e) => setAppLocale(e.target.value as SupportedLocale)}
               className="bg-transparent text-xs font-medium outline-none"

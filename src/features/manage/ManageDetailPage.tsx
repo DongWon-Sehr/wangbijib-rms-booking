@@ -1,15 +1,20 @@
 import { ExternalLink, Mail, Pencil, XCircle } from 'lucide-react';
-import { useCallback, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useId, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, getStoredBookingSession } from '../../api/client';
+import { ApiError } from '../../api/client';
+import { retryWhileInProgress } from '../../api/idempotency';
 import {
   cancelManageReservation,
-  createBookingSession,
   patchManageReservation,
   useAvailability,
   useManageDetail,
+  type ManageDetail,
 } from '../../api/queries';
+import { useBookingSession } from '../../api/useBookingSession';
+import { Modal } from '../../components/ui/Modal';
+import { TurnstileBox } from '../../components/ui/TurnstileBox';
+import { CONTACT_EMAIL } from '../../utils/policy';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { addDaysYmd, formatKstDateTime, getKstWeekdayIndex, getTodayKst } from '../../utils/kst';
 
@@ -44,11 +49,11 @@ export function ManageDetailPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelSaving, setCancelSaving] = useState(false);
   const [cancelIdemKey, setCancelIdemKey] = useState(() => crypto.randomUUID());
+  const emailTitleId = useId();
+  const cancelTitleId = useId();
 
-  const refreshSession = useCallback(async () => {
-    if (getStoredBookingSession()) return getStoredBookingSession()!;
-    return createBookingSession(`manage-${Date.now()}`);
-  }, []);
+  // Slot lookup needs a booking session from a real Turnstile token (booking-spec.md Step 2 "0)").
+  const session = useBookingSession(showModify);
 
   const detail = query.data;
   const todayKst = getTodayKst();
@@ -58,19 +63,32 @@ export function ManageDetailPage() {
     detail?.branch.slug ?? null,
     modDate,
     modPax,
-    Boolean(showModify && detail && modDate),
-    refreshSession,
+    Boolean(showModify && detail && modDate && session.ready),
+    session.ensure,
   );
+
+  const fillModifyForm = (source: ManageDetail) => {
+    setModDate(source.reservedDate);
+    setModSlot(source.slotTime);
+    setModPax(source.pax);
+    setModNotes(source.notes ?? '');
+  };
 
   const openModify = () => {
     if (!detail) return;
-    setModDate(detail.reservedDate);
-    setModSlot(detail.slotTime);
-    setModPax(detail.pax);
-    setModNotes(detail.notes ?? '');
+    fillModifyForm(detail);
     setActionBanner(null);
     setShowModify(true);
   };
+
+  // Drop a selected slot that is not bookable for the current date/pax (ignore stale placeholder data).
+  const slotList = availQuery.isPlaceholderData ? null : availQuery.data?.slots;
+  useEffect(() => {
+    if (!detail || !slotList || !modSlot) return;
+    const keepsOwnSlot = modDate === detail.reservedDate && modSlot === detail.slotTime;
+    const match = slotList.find((s) => s.slotTime === modSlot);
+    if (!keepsOwnSlot && match?.status !== 'AVAILABLE') setModSlot('');
+  }, [slotList, modSlot, modDate, detail]);
 
   const handleSaveModify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,10 +105,17 @@ export function ManageDetailPage() {
       });
       setShowModify(false);
       await query.refetch();
+      setActionBanner({ type: 'ok', text: t('manage:modifySuccess') });
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.code === 'VERSION_CONFLICT') {
-          await query.refetch();
+        if (err.code === 'VERSION_CONFLICT' || err.code === 'CONFLICT') {
+          const latest = await query.refetch();
+          if (latest.data) fillModifyForm(latest.data);
+        } else if (err.code === 'SLOT_FULL' || err.code === 'BRANCH_CLOSED') {
+          void availQuery.refetch();
+        } else if (err.code === 'CUTOFF_EXCEEDED' || err.code === 'RESERVATION_NOT_MODIFIABLE') {
+          setShowModify(false);
+          void query.refetch();
         }
         setActionBanner({
           type: 'err',
@@ -132,16 +157,36 @@ export function ManageDetailPage() {
     }
   };
 
+  const openCancel = () => {
+    // New key per modal open; retries inside the modal reuse it (booking-spec.md 4.3).
+    setCancelIdemKey(crypto.randomUUID());
+    setShowCancelModal(true);
+  };
+
   const handleConfirmCancel = async () => {
     if (!token) return;
     setCancelSaving(true);
     setActionBanner(null);
     try {
-      await cancelManageReservation(token, cancelIdemKey, cancelReason.trim() || undefined);
+      await retryWhileInProgress(() =>
+        cancelManageReservation(token, cancelIdemKey, cancelReason.trim() || undefined),
+      );
       setShowCancelModal(false);
-      setCancelIdemKey(crypto.randomUUID());
       await query.refetch();
     } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.code === 'IDEMPOTENCY_MISMATCH') {
+          setCancelIdemKey(crypto.randomUUID());
+          void query.refetch();
+        } else if (
+          err.code === 'ALREADY_CANCELLED' ||
+          err.code === 'CUTOFF_EXCEEDED' ||
+          err.code === 'RESERVATION_NOT_CANCELLABLE'
+        ) {
+          setShowCancelModal(false);
+          void query.refetch();
+        }
+      }
       const msg =
         err instanceof ApiError
           ? t(`errors:${err.code}`, { defaultValue: err.message })
@@ -160,12 +205,39 @@ export function ManageDetailPage() {
     );
   }
 
+  // Only 404 means the link is invalid; network / 5xx / 429 are retryable (booking-spec.md 6.4).
+  if (query.error && !(query.error instanceof ApiError && query.error.status === 404)) {
+    const err = query.error;
+    return (
+      <main className="mx-auto max-w-xl px-4 py-12">
+        <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-white p-6 text-center">
+          <h1 className="text-lg font-bold text-stone-900">{t('manage:detailTitle')}</h1>
+          <p className="text-sm text-red-800" data-testid="manage-load-error">
+            {err instanceof ApiError && err.code === 'RATE_LIMITED'
+              ? t('errors:RATE_LIMITED')
+              : t('manage:loadErrorBody')}
+          </p>
+          <button
+            type="button"
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching}
+            className="inline-flex min-h-11 items-center rounded-xl bg-[#8B2635] px-5 py-2.5 text-sm font-semibold text-white disabled:bg-stone-300"
+          >
+            {query.isFetching ? t('common:loading') : t('common:retry')}
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   if (query.error || !detail) {
     return (
       <main className="mx-auto max-w-xl px-4 py-12">
         <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-white p-6 text-center">
           <h1 className="text-lg font-bold text-stone-900">{t('manage:detailTitle')}</h1>
-          <p className="text-sm text-red-800">{t('errors:INVALID_MANAGE_TOKEN')}</p>
+          <p className="text-sm text-red-800" data-testid="manage-invalid-link">
+            {t('errors:INVALID_MANAGE_TOKEN')}
+          </p>
           <Link
             to="/manage/find"
             className="inline-flex min-h-11 items-center rounded-xl bg-[#8B2635] px-5 py-2.5 text-sm font-semibold text-white"
@@ -181,16 +253,18 @@ export function ManageDetailPage() {
     ? detail.branch.nameI18n.ko
     : detail.branch.nameI18n.en;
   const emailSuggestion = suggestEmailCorrection(newEmail);
-  const availableSlots = (availQuery.data?.slots ?? []).filter(
-    (s) => s.status === 'AVAILABLE' || (modDate === detail.reservedDate && s.slotTime === detail.slotTime),
-  );
+  // CLOSED slots stay hidden (booking-spec.md Step 2 slot table); BREAK_TIME / FULL are shown disabled.
+  const isOwnSlot = (slotTime: string) => modDate === detail.reservedDate && slotTime === detail.slotTime;
+  const modifySlots = (availQuery.data?.slots ?? []).filter((s) => s.status !== 'CLOSED' || isOwnSlot(s.slotTime));
+  const hasSelectableSlot = modifySlots.some((s) => s.status === 'AVAILABLE' || isOwnSlot(s.slotTime));
+  const mailLink = <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />;
 
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-8">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-stone-900">{t('manage:detailTitle')}</h1>
-          <p className="font-mono text-sm font-bold text-[#8B2635]" data-testid="manage-code">
+          <p className="font-mono text-sm font-bold text-[#8B2635]" data-testid="manage-code" translate="no">
             {detail.reservationCode}
           </p>
         </div>
@@ -216,12 +290,23 @@ export function ManageDetailPage() {
       )}
 
       {detail.transferredTo && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          {t('manage:movedNotice', {
-            branch: i18n.language.startsWith('ko')
-              ? detail.transferredTo.branchNameI18n.ko
-              : detail.transferredTo.branchNameI18n.en,
-          })}
+        <div
+          data-testid="moved-notice"
+          className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+        >
+          <p>
+            {t('manage:movedNotice', {
+              branch: i18n.language.startsWith('ko')
+                ? detail.transferredTo.branchNameI18n.ko
+                : detail.transferredTo.branchNameI18n.en,
+            })}
+          </p>
+          <Link
+            to="/manage/find"
+            className="inline-flex min-h-11 items-center rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A]"
+          >
+            {t('manage:findTitle')}
+          </Link>
         </div>
       )}
 
@@ -234,11 +319,13 @@ export function ManageDetailPage() {
       <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-5 text-sm shadow-xs">
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:step1Title')}</span>
-          <span className="text-right font-semibold text-stone-900">{branchName}</span>
+          <span className="text-right font-semibold text-stone-900" translate="no">
+            {branchName}
+          </span>
         </div>
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:dateLabel')}</span>
-          <span className="font-semibold text-stone-900" data-testid="manage-datetime">
+          <span className="font-semibold text-stone-900" data-testid="manage-datetime" translate="no">
             {detail.reservedDate} ({days[getKstWeekdayIndex(detail.reservedDate)]}) · {detail.slotTime} KST
           </span>
         </div>
@@ -260,7 +347,9 @@ export function ManageDetailPage() {
         </div>
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:guestPhoneLabel')}</span>
-          <span className="font-semibold text-stone-900">{detail.guestPhone}</span>
+          <span className="font-semibold text-stone-900" translate="no">
+            {detail.guestPhone}
+          </span>
         </div>
         {detail.notes && (
           <div className="flex justify-between gap-4">
@@ -292,16 +381,15 @@ export function ManageDetailPage() {
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row">
-            {detail.canModify && (
-              <button
-                type="button"
-                onClick={openModify}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#8B2635] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#711E2A]"
-              >
-                <Pencil className="h-4 w-4" />
-                {t('manage:modifyButton')}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={openModify}
+              disabled={!detail.canModify}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#8B2635] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:cursor-not-allowed disabled:bg-stone-300"
+            >
+              <Pencil className="h-4 w-4" />
+              {t('manage:modifyButton')}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -313,17 +401,28 @@ export function ManageDetailPage() {
               <Mail className="h-4 w-4" />
               {t('manage:editEmailButton')}
             </button>
-            {detail.canCancel && (
-              <button
-                type="button"
-                onClick={() => setShowCancelModal(true)}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100"
-              >
-                <XCircle className="h-4 w-4" />
-                {t('manage:cancelButton')}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={openCancel}
+              disabled={!detail.canCancel}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400"
+            >
+              <XCircle className="h-4 w-4" />
+              {t('manage:cancelButton')}
+            </button>
           </div>
+
+          {!detail.canCancel ? (
+            <p role="status" data-testid="cutoff-notice" className="text-xs font-medium text-stone-700">
+              <Trans i18nKey="manage:cancelCutoffPassed" components={{ mail: mailLink }} />
+            </p>
+          ) : (
+            !detail.canModify && (
+              <p role="status" data-testid="cutoff-notice" className="text-xs font-medium text-stone-700">
+                {t('manage:modifyCutoffPassed')}
+              </p>
+            )
+          )}
         </>
       )}
 
@@ -333,6 +432,26 @@ export function ManageDetailPage() {
           className="space-y-4 rounded-2xl border border-[#8B2635]/30 bg-white p-5 shadow-sm"
         >
           <h2 className="text-base font-bold text-stone-900">{t('manage:modifyButton')}</h2>
+          {!session.ready && <TurnstileBox onToken={session.onToken} resetSignal={session.resetSignal} />}
+          {session.error != null && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+            >
+              <span>
+                {session.error instanceof ApiError
+                  ? t(`errors:${session.error.code}`, { defaultValue: t('errors:TURNSTILE_FAILED') })
+                  : t('errors:TURNSTILE_FAILED')}
+              </span>
+              <button
+                type="button"
+                onClick={() => void session.refresh().catch(() => undefined)}
+                className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1 font-semibold hover:bg-red-100"
+              >
+                {t('common:retry')}
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="mod-date" className="block text-xs font-semibold text-stone-700">
@@ -344,7 +463,10 @@ export function ManageDetailPage() {
                 min={todayKst}
                 max={maxDateKst}
                 value={modDate}
-                onChange={(e) => setModDate(e.target.value)}
+                onChange={(e) => {
+                  setModDate(e.target.value);
+                  setModSlot('');
+                }}
                 className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
               />
             </div>
@@ -371,15 +493,38 @@ export function ManageDetailPage() {
             <select
               id="mod-slot"
               value={modSlot}
+              translate="no"
+              disabled={!session.ready || availQuery.isLoading}
               onChange={(e) => setModSlot(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-sm disabled:bg-stone-50"
             >
-              {availableSlots.map((s) => (
-                <option key={s.slotTime} value={s.slotTime}>
-                  {s.slotTime} KST
-                </option>
-              ))}
+              <option value="" disabled>
+                {!session.ready || availQuery.isLoading ? t('common:loading') : t('booking:selectTime')}
+              </option>
+              {modifySlots.map((s) => {
+                const selectable = s.status === 'AVAILABLE' || isOwnSlot(s.slotTime);
+                const label = selectable
+                  ? `${s.slotTime} KST`
+                  : `${s.slotTime} · ${s.status === 'BREAK_TIME' ? t('booking:breakTimeLabel') : t('booking:soldOut')}`;
+                return (
+                  <option key={s.slotTime} value={s.slotTime} disabled={!selectable}>
+                    {label}
+                  </option>
+                );
+              })}
             </select>
+            {availQuery.error && (
+              <p role="alert" className="mt-1 text-xs font-medium text-red-700">
+                {availQuery.error instanceof ApiError
+                  ? t(`errors:${availQuery.error.code}`, { defaultValue: availQuery.error.message })
+                  : t('errors:INTERNAL_ERROR')}
+              </p>
+            )}
+            {session.ready && availQuery.data && !availQuery.isPlaceholderData && !hasSelectableSlot && (
+              <p data-testid="modify-no-slots" className="mt-1 text-xs text-amber-900">
+                {t('booking:noSlotsAvailable')}
+              </p>
+            )}
           </div>
 
           <div>
@@ -398,7 +543,7 @@ export function ManageDetailPage() {
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={modSaving}
+              disabled={modSaving || !modSlot}
               className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
             >
               {modSaving ? t('common:loading') : t('common:save')}
@@ -415,9 +560,11 @@ export function ManageDetailPage() {
       )}
 
       {showEmailModal && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <form onSubmit={handleSaveEmail} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-stone-900">{t('manage:editEmailButton')}</h2>
+        <Modal labelledBy={emailTitleId} onClose={() => setShowEmailModal(false)} panelClassName="max-w-md">
+          <form onSubmit={handleSaveEmail} className="space-y-4">
+            <h2 id={emailTitleId} className="text-lg font-bold text-stone-900">
+              {t('manage:editEmailButton')}
+            </h2>
             <p className="text-xs leading-relaxed text-amber-900">{t('manage:emailEditWarning')}</p>
             <div>
               <label htmlFor="edit-email-input" className="block text-sm font-semibold text-stone-800">
@@ -427,6 +574,7 @@ export function ManageDetailPage() {
                 id="edit-email-input"
                 type="email"
                 required
+                data-autofocus
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
@@ -458,13 +606,15 @@ export function ManageDetailPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       {showCancelModal && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-stone-900">{t('manage:cancelConfirmTitle')}</h2>
+        <Modal labelledBy={cancelTitleId} onClose={() => setShowCancelModal(false)} panelClassName="max-w-md">
+          <div className="space-y-4">
+            <h2 id={cancelTitleId} className="text-lg font-bold text-stone-900">
+              {t('manage:cancelConfirmTitle')}
+            </h2>
             <p className="text-sm text-stone-600">
               {t('manage:cancelConfirmBody', { code: detail.reservationCode })}
             </p>
@@ -498,7 +648,7 @@ export function ManageDetailPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </main>
   );

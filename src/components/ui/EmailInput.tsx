@@ -19,8 +19,7 @@ function splitEmail(full: string): { local: string; domain: string } {
 }
 
 export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
-  const { i18n } = useTranslation();
-  const isKo = i18n.language.startsWith('ko');
+  const { t } = useTranslation();
   const [localPart, setLocalPart] = useState(() => splitEmail(value).local);
   const [selectedDomain, setSelectedDomain] = useState<string>(() => {
     const d = splitEmail(value).domain;
@@ -101,7 +100,7 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
         <span className="font-mono text-sm font-bold text-stone-400">@</span>
         <div className="relative min-w-0">
           <select
-            aria-label="Email domain"
+            aria-label={t('common:emailDomainLabel')}
             data-testid="email-domain-select"
             required={required}
             value={selectedDomain}
@@ -118,14 +117,14 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
             className="h-11 w-full appearance-none rounded-xl border border-stone-200 bg-white pr-9 pl-3 text-sm font-medium text-stone-800 outline-none focus:border-[#8B2635]"
           >
             <option value="" disabled>
-              {isKo ? '도메인 선택' : 'Select domain'}
+              {t('common:selectDomain')}
             </option>
             {EMAIL_DROPDOWN_DOMAINS.map((d) => (
               <option key={d} value={d}>
                 {d}
               </option>
             ))}
-            <option value={CUSTOM}>{isKo ? '직접 입력' : 'Custom domain'}</option>
+            <option value={CUSTOM}>{t('common:customDomain')}</option>
           </select>
           <ChevronDown
             aria-hidden="true"
@@ -140,7 +139,7 @@ export function EmailInput({ id, value, onChange, required }: EmailInputProps) {
           inputMode="url"
           required={required}
           data-testid="email-custom-domain"
-          placeholder={isKo ? '도메인 직접 입력 (예: company.com)' : 'Enter domain (e.g. company.com)'}
+          placeholder={t('common:customDomainPlaceholder')}
           value={customDomain}
           onChange={(e) => {
             const next = e.target.value.replace(/^@/, '');

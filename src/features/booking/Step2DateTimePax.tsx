@@ -1,12 +1,13 @@
 import { Calendar, ChevronDown, ChevronUp, Clock, Minus, Plus, Users } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { ApiError, getStoredBookingSession } from '../../api/client';
-import { createBookingSession, useAvailability, type PublicBranch } from '../../api/queries';
+import { useEffect, useMemo, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/client';
+import { useAvailability, type PublicBranch } from '../../api/queries';
+import { useBookingSession } from '../../api/useBookingSession';
 import { LiveKstClock } from '../../components/ui/LiveKstClock';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { addDaysYmd, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
-import { DEPOSIT_MIN_PAX, MAX_PUBLIC_PAX } from '../../utils/policy';
+import { CONTACT_EMAIL, DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX } from '../../utils/policy';
 
 interface Step2DateTimePaxProps {
   branch: PublicBranch;
@@ -51,12 +52,16 @@ export function Step2DateTimePax({
   const { t, i18n } = useTranslation(['booking', 'common', 'errors']);
   const isKo = i18n.language.startsWith('ko');
   const days = t('common:days', { returnObjects: true }) as string[];
-  const [sessionReady, setSessionReady] = useState(() => Boolean(getStoredBookingSession()));
-  const [sessionError, setSessionError] = useState<string | null>(null);
-  const [resetSignal, setResetSignal] = useState(0);
+  const session = useBookingSession(true);
+  const sessionReady = session.ready;
+  const sessionError =
+    session.error == null
+      ? null
+      : session.error instanceof ApiError
+        ? t(`errors:${session.error.code}`, { defaultValue: t('errors:TURNSTILE_FAILED') })
+        : t('errors:TURNSTILE_FAILED');
   const [mealTab, setMealTab] = useState<'lunch' | 'dinner'>('dinner');
   const [showWeeklyHours, setShowWeeklyHours] = useState(false);
-  const sessionInFlightRef = useRef(false);
 
   const effectiveMaxPax = Math.min(MAX_PUBLIC_PAX, branch.maxPax);
   const todayKst = getTodayKst();
@@ -79,37 +84,8 @@ export function Step2DateTimePax({
     return list;
   }, [todayKst, branch.maxAdvanceDays]);
 
-  const handleTurnstileToken = useCallback(
-    async (token: string) => {
-      if (!token || getStoredBookingSession()) {
-        if (getStoredBookingSession()) setSessionReady(true);
-        return;
-      }
-      if (sessionInFlightRef.current) return;
-      sessionInFlightRef.current = true;
-      try {
-        setSessionError(null);
-        await createBookingSession(token);
-        setSessionReady(true);
-      } catch (err) {
-        const code = err instanceof ApiError ? err.code : 'TURNSTILE_FAILED';
-        setSessionError(t(`errors:${code}`, { defaultValue: t('errors:TURNSTILE_FAILED') }));
-      } finally {
-        sessionInFlightRef.current = false;
-      }
-    },
-    [t],
-  );
-
-  const refreshSession = useCallback(async () => {
-    setSessionReady(false);
-    setResetSignal((n) => n + 1);
-    const token = await createBookingSession(`refresh-${Date.now()}`);
-    setSessionReady(true);
-    return token;
-  }, []);
-
-  const paxValid = Number.isInteger(pax) && pax >= 1 && pax <= effectiveMaxPax;
+  const paxIssue = getPaxIssue(pax, branch.maxPax);
+  const paxValid = paxIssue === null;
   const isGroup9Plus = pax >= DEPOSIT_MIN_PAX;
   const dateValid = date >= todayKst && date <= maxDateKst;
 
@@ -118,7 +94,7 @@ export function Step2DateTimePax({
     date,
     pax,
     sessionReady && paxValid && dateValid,
-    refreshSession,
+    session.ensure,
   );
 
   // Keep ALL server slots (AVAILABLE, FULL, BREAK_TIME, CLOSED) so users see why each slot is unavailable.
@@ -195,7 +171,9 @@ export function Step2DateTimePax({
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-medium text-stone-500">{t('booking:step1Title')}</p>
-            <h1 className="text-base font-bold text-stone-900">{branchName}</h1>
+            <h1 className="text-base font-bold text-stone-900" translate="no">
+              {branchName}
+            </h1>
           </div>
           <button
             type="button"
@@ -281,7 +259,7 @@ export function Step2DateTimePax({
 
       <LiveKstClock />
 
-      {!sessionReady && <TurnstileBox onToken={handleTurnstileToken} resetSignal={resetSignal} />}
+      {!sessionReady && <TurnstileBox onToken={session.onToken} resetSignal={session.resetSignal} />}
 
       {(errorBanner || sessionError) && (
         <div
@@ -292,10 +270,7 @@ export function Step2DateTimePax({
           {sessionError && !sessionReady && (
             <button
               type="button"
-              onClick={() => {
-                setSessionError(null);
-                setResetSignal((n) => n + 1);
-              }}
+              onClick={() => void session.refresh().catch(() => undefined)}
               className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-red-800 hover:bg-red-100"
             >
               {t('common:retry')}
@@ -335,7 +310,7 @@ export function Step2DateTimePax({
           <div className="ml-auto flex items-center gap-1.5">
             <button
               type="button"
-              aria-label="Decrease guests"
+              aria-label={t('booking:decreaseGuests')}
               onClick={() => onChangePax(Math.max(1, pax - 1))}
               className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50"
             >
@@ -352,7 +327,7 @@ export function Step2DateTimePax({
             />
             <button
               type="button"
-              aria-label="Increase guests"
+              aria-label={t('booking:increaseGuests')}
               onClick={() => onChangePax(pax + 1)}
               className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50"
             >
@@ -361,10 +336,21 @@ export function Step2DateTimePax({
           </div>
         </div>
 
-        {!paxValid && (
-          <p role="alert" className="text-xs font-medium text-red-700">
-            {t('errors:MAX_PAX_EXCEEDED')} {t('booking:groupContactNotice')}
-          </p>
+        {paxIssue && (
+          <div role="alert" data-testid="pax-error" className="space-y-1 text-xs font-medium text-red-700">
+            {paxIssue === 'INVALID' && <p>{t('booking:paxInvalid')}</p>}
+            {paxIssue === 'BRANCH_MAX' && <p>{t('booking:maxPaxForBranch', { maxPax: branch.maxPax })}</p>}
+            {paxIssue !== 'INVALID' && (
+              <p>
+                <Trans
+                  i18nKey="booking:groupContactNotice"
+                  components={{
+                    mail: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />,
+                  }}
+                />
+              </p>
+            )}
+          </div>
         )}
 
         {paxValid && isGroup9Plus && availabilityQuery.data && (
@@ -435,7 +421,7 @@ export function Step2DateTimePax({
                 <span
                   className={`text-[10px] ${active ? 'text-white/80' : 'text-stone-400'}`}
                 >
-                  {d.isToday ? (isKo ? '오늘' : 'Today') : d.monthLabel}
+                  {d.isToday ? t('common:today') : d.monthLabel}
                 </span>
               </button>
             );
@@ -576,6 +562,7 @@ export function Step2DateTimePax({
                               type="button"
                               disabled={!isAvailable}
                               data-testid={`slot-${slot.slotTime}`}
+                              translate="no"
                               onClick={() => onSelectSlot(slot.slotTime)}
                               className={`flex min-h-10 flex-col items-center justify-center rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums transition ${
                                 selected
@@ -623,11 +610,10 @@ export function Step2DateTimePax({
       <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white/95 p-3.5 shadow-md backdrop-blur">
         <div className="min-w-0 text-xs text-stone-600">
           <div className="truncate font-bold text-stone-900">
-            {date} · {slotTime ? `${slotTime} KST` : isKo ? '시간을 선택해 주세요' : 'Select a time'}
+            <span translate="no">{date}</span> ·{' '}
+            {slotTime ? <span translate="no">{slotTime} KST</span> : t('booking:selectTime')}
           </div>
-          <div>
-            {pax} {isKo ? '명' : pax === 1 ? 'guest' : 'guests'}
-          </div>
+          <div>{t('common:guestCount', { count: pax })}</div>
         </div>
         <button
           type="button"

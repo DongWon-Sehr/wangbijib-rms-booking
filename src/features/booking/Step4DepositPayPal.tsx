@@ -2,6 +2,7 @@ import { CreditCard, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
+import { retryWhileInProgress } from '../../api/idempotency';
 import { authorizePayPalDeposit } from '../../api/queries';
 import type { ConfirmedSummary } from './Step5Confirmed';
 
@@ -39,8 +40,7 @@ export function Step4DepositPayPal({
   onAuthorized,
   onExpired,
 }: Step4DepositPayPalProps) {
-  const { i18n } = useTranslation();
-  const isKo = i18n.language.startsWith('ko');
+  const { t } = useTranslation(['booking', 'errors']);
   const containerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [authorizing, setAuthorizing] = useState(false);
@@ -65,14 +65,18 @@ export function Step4DepositPayPal({
     setError(null);
     setAuthorizing(true);
     try {
-      await authorizePayPalDeposit(pending.reservationCode, orderId, idemKey);
+      await retryWhileInProgress(() => authorizePayPalDeposit(pending.reservationCode, orderId, idemKey));
       onAuthorized(pending.summary);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'PAYMENT_TTL_EXPIRED') {
         onExpired();
         return;
       }
-      setError(err instanceof Error ? err.message : 'Authorization failed.');
+      setError(
+        err instanceof ApiError
+          ? t(`errors:${err.code}`, { defaultValue: err.message })
+          : t('errors:PAYMENT_AUTHORIZATION_FAILED'),
+      );
     } finally {
       setAuthorizing(false);
     }
@@ -93,11 +97,7 @@ export function Step4DepositPayPal({
             await finalizeAuthorize(data.orderID || pending.orderId);
           },
           onError: () => {
-            setError(
-              isKo
-                ? 'PayPal 결제 창 오류가 발생했습니다. 다시 시도해 주세요.'
-                : 'PayPal checkout encountered an error. Please try again.',
-            );
+            setError(t('booking:paypalCheckoutError'));
           },
         })
         .render(containerRef.current);
@@ -123,6 +123,9 @@ export function Step4DepositPayPal({
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
+  // Announce only threshold warnings, not every tick (booking-spec.md 6.6).
+  const timerWarning =
+    secondsLeft <= 60 ? t('booking:timerOneMinute') : secondsLeft <= 300 ? t('booking:timerFiveMinutes') : '';
 
   return (
     <section className="mx-auto max-w-xl space-y-5 rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-sm">
@@ -130,21 +133,29 @@ export function Step4DepositPayPal({
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5 text-[#8B2635]" />
           <h2 className="text-lg font-bold text-stone-900">
-            {isKo ? '단체 예약 보증금 가승인 (PayPal)' : 'Group Deposit Authorization (PayPal)'}
+            {t('booking:depositTitle')}
           </h2>
         </div>
-        <span className="rounded-full bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900">
+        <span
+          role="timer"
+          aria-label={t('booking:timerLabel')}
+          data-testid="deposit-timer"
+          className="rounded-full bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900"
+        >
           {mins}:{secs}
+        </span>
+        <span aria-live="polite" className="sr-only">
+          {timerWarning}
         </span>
       </div>
 
       <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
         <div className="flex justify-between py-1">
-          <span className="text-stone-500">{isKo ? '예약번호' : 'Reservation Code'}</span>
-          <span className="font-mono font-bold text-stone-900">{pending.reservationCode}</span>
+          <span className="text-stone-500">{t('booking:reservationCodeLabel')}</span>
+          <span className="font-mono font-bold text-stone-900" translate="no">{pending.reservationCode}</span>
         </div>
         <div className="flex justify-between py-1">
-          <span className="text-stone-500">{isKo ? '보증금 가승인액' : 'Deposit Hold Amount'}</span>
+          <span className="text-stone-500">{t('booking:depositHoldAmount')}</span>
           <span className="font-mono text-base font-bold text-[#8B2635]">
             ${pending.depositAmountUsd} USD
           </span>
@@ -154,9 +165,7 @@ export function Step4DepositPayPal({
       <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
         <p className="leading-relaxed">
-          {isKo
-            ? '실제 선결제가 아닌 카드 가승인(홀드)입니다. 정상 방문 시 방문일 +3일 후 자동 해제($0 청구)되며, 방문 3일 전까지 취소 시 전액 해제(0%), 2일 전 취소 시 50%, 1일 전·당일 취소 및 노쇼 시 100% 위약금이 적용됩니다.'
-            : 'This is a temporary card authorization hold (not an immediate charge). Upon visiting, the hold is automatically voided ($0 charged) 3 days after your visit. Cancellation: D-3+ free (0%), D-2 50%, D-1/same-day or no-show 100%.'}
+          {t('booking:depositHoldNotice')}
         </p>
       </div>
 
@@ -177,12 +186,8 @@ export function Step4DepositPayPal({
           className="min-h-12 w-full rounded-xl bg-[#0070BA] px-4 py-3 text-sm font-bold text-white hover:bg-[#005EA6] disabled:opacity-60"
         >
           {authorizing
-            ? isKo
-              ? '가승인 처리 중...'
-              : 'Authorizing hold...'
-            : isKo
-              ? `PayPal 보증금 가승인 완료 ($${pending.depositAmountUsd} USD)`
-              : `Authorize $${pending.depositAmountUsd} USD Hold with PayPal`}
+            ? t('booking:authorizingHold')
+            : t('booking:authorizeHoldButton', { amount: pending.depositAmountUsd })}
         </button>
       )}
     </section>

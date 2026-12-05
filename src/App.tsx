@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandHeader } from './components/layout/BrandHeader';
@@ -17,25 +18,24 @@ const queryClient = new QueryClient({
 });
 
 function NotFoundPage() {
+  const { t } = useTranslation(['common', 'booking']);
   return (
     <main className="mx-auto max-w-md px-4 py-14 text-center">
       <div className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6">
-        <h1 className="text-xl font-bold text-stone-900">Page Not Found</h1>
-        <p className="text-sm text-stone-600">
-          The page you requested does not exist or the link has expired.
-        </p>
+        <h1 className="text-xl font-bold text-stone-900">{t('common:notFoundTitle')}</h1>
+        <p className="text-sm text-stone-600">{t('common:notFoundBody')}</p>
         <div className="flex justify-center gap-3">
           <Link
             to="/"
             className="inline-flex min-h-11 items-center rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white"
           >
-            New Booking
+            {t('common:newBooking')}
           </Link>
           <Link
             to="/manage/find"
             className="inline-flex min-h-11 items-center rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700"
           >
-            Find Reservation
+            {t('booking:lookupTabBtn')}
           </Link>
         </div>
       </div>

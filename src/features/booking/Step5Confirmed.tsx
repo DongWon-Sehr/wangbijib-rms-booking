@@ -103,6 +103,7 @@ export function Step5Confirmed() {
             </div>
             <div
               data-testid="confirmed-code"
+              translate="no"
               className="font-mono text-xl font-bold tracking-wider text-[#8B2635]"
             >
               {summary.reservationCode}
@@ -124,7 +125,9 @@ export function Step5Confirmed() {
       <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-5 text-sm">
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:step1Title')}</span>
-          <span className="text-right font-semibold text-stone-900">{summary.branchName}</span>
+          <span className="text-right font-semibold text-stone-900" translate="no">
+            {summary.branchName}
+          </span>
         </div>
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:dateLabel')}</span>

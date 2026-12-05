@@ -56,7 +56,40 @@ const BRANCHES = [
   },
 ];
 
-async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
+interface MockOptions {
+  activeConflict?: boolean;
+  /** Revoke the first issued booking session so the first availability call returns 401. */
+  availability401Once?: boolean;
+  /** First POST /reservations returns 401 BOOKING_SESSION_REQUIRED. */
+  reservation401Once?: boolean;
+  /** Error codes returned (in order) by POST /reservations before it succeeds. */
+  reservationErrors?: string[];
+  /** HTTP statuses returned (in order) by GET /manage/:token before it succeeds. */
+  manageGetStatuses?: number[];
+  manageOverrides?: Record<string, unknown>;
+  /** Error codes returned (in order) by the cancel endpoint before it succeeds. */
+  cancelErrors?: string[];
+  /** First PATCH simulates a change from another tab and returns 409 VERSION_CONFLICT. */
+  patchConflictOnce?: boolean;
+}
+
+const apiError = (code: string, message = code) => ({ error: { code, message } });
+
+async function mockBookingApi(page: Page, opts: MockOptions = {}) {
+  const rec = {
+    turnstileTokens: [] as string[],
+    availabilitySessions: [] as string[],
+    reservationKeys: [] as string[],
+    cancelKeys: [] as string[],
+  };
+  const issuedSessions = new Set<string>();
+  let revokeFirstSession = Boolean(opts.availability401Once);
+  let reservation401 = Boolean(opts.reservation401Once);
+  const reservationErrors = [...(opts.reservationErrors ?? [])];
+  const manageGetStatuses = [...(opts.manageGetStatuses ?? [])];
+  const cancelErrors = [...(opts.cancelErrors ?? [])];
+  let patchConflict = Boolean(opts.patchConflictOnce);
+
   const state = {
     code: 'WBJ-E2E123',
     token: 'tok-v1',
@@ -75,11 +108,20 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
     await route.fulfill({ json: { data: BRANCHES } });
   });
 
+  // Real API verifies the Turnstile token: the old fake `manage-…` / `refresh-…` tokens must fail.
   await page.route('**/api/v1/public/booking-session', async (route) => {
+    const { turnstileToken } = route.request().postDataJSON() as { turnstileToken: string };
+    rec.turnstileTokens.push(turnstileToken);
+    if (!turnstileToken || /^(manage|refresh)-/.test(turnstileToken)) {
+      await route.fulfill({ status: 422, json: apiError('TURNSTILE_FAILED', 'Turnstile verification failed.') });
+      return;
+    }
+    const sessionToken = `sess-e2e-${rec.turnstileTokens.length}`;
+    issuedSessions.add(sessionToken);
     await route.fulfill({
       json: {
         data: {
-          bookingSessionToken: 'sess-e2e-token',
+          bookingSessionToken: sessionToken,
           expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
         },
       },
@@ -87,6 +129,16 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
   });
 
   await page.route('**/api/v1/public/branches/*/availability*', async (route) => {
+    const session = route.request().headers()['x-booking-session'] ?? '';
+    rec.availabilitySessions.push(session);
+    if (revokeFirstSession && issuedSessions.has(session)) {
+      revokeFirstSession = false;
+      issuedSessions.delete(session);
+    }
+    if (!issuedSessions.has(session)) {
+      await route.fulfill({ status: 401, json: apiError('BOOKING_SESSION_REQUIRED') });
+      return;
+    }
     const url = new URL(route.request().url());
     const date = url.searchParams.get('date') ?? '2026-12-26';
     const pax = Number(url.searchParams.get('pax') ?? '2');
@@ -116,7 +168,18 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
   });
 
   await page.route('**/api/v1/public/reservations', async (route) => {
-    if (opts?.activeConflict) {
+    rec.reservationKeys.push(route.request().headers()['idempotency-key'] ?? '');
+    if (reservation401) {
+      reservation401 = false;
+      await route.fulfill({ status: 401, json: apiError('BOOKING_SESSION_REQUIRED') });
+      return;
+    }
+    const nextError = reservationErrors.shift();
+    if (nextError) {
+      await route.fulfill({ status: 409, json: apiError(nextError) });
+      return;
+    }
+    if (opts.activeConflict) {
       await route.fulfill({
         status: 409,
         json: {
@@ -155,6 +218,14 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
   await page.route('**/api/v1/public/manage/*', async (route) => {
     const method = route.request().method();
     if (method === 'GET') {
+      const failStatus = manageGetStatuses.shift();
+      if (failStatus) {
+        await route.fulfill({
+          status: failStatus,
+          json: apiError(failStatus === 404 ? 'INVALID_MANAGE_TOKEN' : 'INTERNAL_ERROR'),
+        });
+        return;
+      }
       await route.fulfill({
         json: {
           data: {
@@ -180,6 +251,7 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
             canCancel: state.status === 'CONFIRMED',
             modifyCutoffAt: new Date(Date.now() + 3_600_000).toISOString(),
             cancelCutoffAt: new Date(Date.now() + 7_200_000).toISOString(),
+            ...opts.manageOverrides,
           },
         },
       });
@@ -188,7 +260,20 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
 
     if (method === 'PATCH') {
       const body = route.request().postDataJSON();
+      if (patchConflict) {
+        patchConflict = false;
+        state.pax = 6;
+        state.notes = 'Changed in another tab';
+        state.version += 1;
+        await route.fulfill({ status: 409, json: apiError('VERSION_CONFLICT') });
+        return;
+      }
+      if (body.version !== state.version) {
+        await route.fulfill({ status: 409, json: apiError('VERSION_CONFLICT') });
+        return;
+      }
       let rotated: string | null = null;
+      if (body.reservedDate) state.reservedDate = body.reservedDate;
       if (body.slotTime) state.slotTime = body.slotTime;
       if (body.pax) state.pax = body.pax;
       if (body.notes !== undefined) state.notes = body.notes;
@@ -257,6 +342,12 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
   });
 
   await page.route('**/api/v1/public/manage/*/cancel', async (route) => {
+    rec.cancelKeys.push(route.request().headers()['idempotency-key'] ?? '');
+    const nextError = cancelErrors.shift();
+    if (nextError) {
+      await route.fulfill({ status: 409, json: apiError(nextError) });
+      return;
+    }
     state.status = 'CANCELLED';
     state.version += 1;
     await route.fulfill({
@@ -274,7 +365,11 @@ async function mockBookingApi(page: Page, opts?: { activeConflict?: boolean }) {
       },
     });
   });
+
+  return rec;
 }
+
+const LOCAL_TURNSTILE = /^local-turnstile-token-\d+$/;
 
 test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modify -> email rotate -> cancel)', async ({
   page,
@@ -332,6 +427,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await page.locator('#mod-pax').fill('4');
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
   await expect(page.getByTestId('manage-datetime')).toContainText('19:00');
   await expect(page.getByTestId('manage-pax')).toHaveText('4');
 
@@ -361,7 +457,7 @@ test('deep link (?store=&lang=ko), active reservation conflict modal, and resend
   await page.getByRole('button', { name: '다음' }).click();
 
   await page.getByLabel(/성명/i).fill('Jane Doe');
-  await page.getByLabel(/이메일/i).fill('jane@gmail.com');
+  await page.getByLabel(/이메일 주소/).fill('jane@gmail.com');
   await page.getByLabel(/휴대폰/i).fill('4155550199');
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: '예약 확정하기' }).click();
@@ -373,4 +469,203 @@ test('deep link (?store=&lang=ko), active reservation conflict modal, and resend
   await page.locator('#resend-email').fill('jane@gmail.com');
   await page.getByRole('button', { name: '관리 링크 받기' }).click();
   await expect(page.getByTestId('resend-success')).toBeVisible();
+});
+
+test('direct /r/:token entry in a fresh context gets a Turnstile-backed session and modifies the slot', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page);
+  await page.goto('/r/tok-v1?lang=en');
+
+  await expect(page.getByTestId('manage-code')).toHaveText('WBJ-E2E123');
+  await expect(page.getByTestId('manage-code')).toHaveAttribute('translate', 'no');
+
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  const slotSelect = page.locator('#mod-slot');
+  await expect(slotSelect.locator('option[value="19:00"]')).toHaveCount(1);
+  await expect(slotSelect).toHaveValue('18:00');
+  // BREAK_TIME and FULL slots are listed but not selectable.
+  await expect(slotSelect.locator('option[value="15:00"]')).toBeDisabled();
+  await expect(slotSelect.locator('option[value="15:00"]')).toContainText('Break Time');
+  await expect(slotSelect.locator('option[value="20:00"]')).toContainText('Sold Out');
+
+  expect(rec.turnstileTokens.length).toBeGreaterThan(0);
+  for (const token of rec.turnstileTokens) expect(token).toMatch(LOCAL_TURNSTILE);
+  expect(rec.availabilitySessions.every((s) => s.startsWith('sess-e2e-'))).toBe(true);
+
+  // Changing the date drops the old slot; Save stays disabled until a new slot is picked.
+  // Must stay inside the native min/max (today .. today + maxAdvanceDays, KST).
+  const newDate = new Date(Date.now() + 9 * 3_600_000 + 2 * 86_400_000).toISOString().slice(0, 10);
+  await page.locator('#mod-date').fill(newDate);
+  await expect(slotSelect).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await slotSelect.selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
+  await expect(page.getByTestId('manage-datetime')).toContainText(newDate);
+  await expect(page.getByTestId('manage-datetime')).toContainText('19:00');
+});
+
+test('Step 2: 401 on availability re-runs Turnstile and retries once', async ({ page }) => {
+  const rec = await mockBookingApi(page, { availability401Once: true });
+  await page.goto('/?store=myeongdong-central&lang=en');
+
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await expect(page.getByTestId('slot-18:00')).toBeEnabled();
+  await expect(page.getByTestId('slot-18:00')).toHaveAttribute('translate', 'no');
+
+  expect(rec.turnstileTokens).toHaveLength(2);
+  for (const token of rec.turnstileTokens) expect(token).toMatch(LOCAL_TURNSTILE);
+  expect(rec.availabilitySessions.slice(0, 2)).toEqual(['sess-e2e-1', 'sess-e2e-2']);
+});
+
+test('Step 3: 401 re-runs Turnstile, IDEMPOTENCY_IN_PROGRESS retries with the same key', async ({ page }) => {
+  const rec = await mockBookingApi(page, {
+    reservation401Once: true,
+    reservationErrors: ['IDEMPOTENCY_IN_PROGRESS'],
+  });
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Confirm Reservation' }).click();
+
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-E2E123$/);
+  expect(rec.turnstileTokens).toHaveLength(2);
+  for (const token of rec.turnstileTokens) expect(token).toMatch(LOCAL_TURNSTILE);
+  expect(rec.reservationKeys).toHaveLength(3);
+  expect(new Set(rec.reservationKeys).size).toBe(1);
+});
+
+test('Step 2: separate pax errors for invalid, per-branch max and 80+ groups', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  const paxInput = page.locator('#pax-input');
+  const paxError = page.getByTestId('pax-error');
+
+  await paxInput.fill('50');
+  await expect(paxError).toContainText('Max 38 guests for this branch');
+  await expect(paxError.getByRole('link', { name: 'wangbijib@gmail.com' })).toHaveAttribute(
+    'href',
+    'mailto:wangbijib@gmail.com',
+  );
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+
+  await paxInput.fill('85');
+  await expect(paxError).not.toContainText('Max 38');
+  await expect(paxError).toContainText('groups of 80+');
+  await expect(paxError.getByRole('link', { name: 'wangbijib@gmail.com' })).toBeVisible();
+
+  await paxInput.fill('0');
+  await expect(paxError).toContainText('valid number of guests');
+  await expect(paxError.getByRole('link')).toHaveCount(0);
+});
+
+test('manage: after the cutoff the buttons stay visible but disabled with the policy text', async ({ page }) => {
+  await mockBookingApi(page, { manageOverrides: { canModify: false, canCancel: true } });
+  await page.goto('/r/tok-v1?lang=en');
+  await expect(page.getByRole('button', { name: 'Modify Reservation' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Cancel Reservation' })).toBeEnabled();
+  await expect(page.getByTestId('cutoff-notice')).toContainText('30 minutes before your visit');
+});
+
+test('manage: after the cancel cutoff both buttons are disabled with a contact link', async ({ page }) => {
+  await mockBookingApi(page, { manageOverrides: { canModify: false, canCancel: false } });
+  await page.goto('/r/tok-v1?lang=ko');
+  await expect(page.getByRole('button', { name: '예약 변경' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '예약 취소' })).toBeDisabled();
+  await expect(page.getByTestId('cutoff-notice')).toContainText('셀프 변경·취소 마감 시간이 지났습니다');
+  await expect(page.getByTestId('cutoff-notice').getByRole('link')).toHaveAttribute(
+    'href',
+    'mailto:wangbijib@gmail.com',
+  );
+});
+
+test('manage: only 404 shows the invalid-link screen; 5xx is retryable', async ({ page }) => {
+  await mockBookingApi(page, { manageGetStatuses: [500] });
+  await page.goto('/r/tok-v1?lang=en');
+  await expect(page.getByTestId('manage-load-error')).toBeVisible();
+  await expect(page.getByTestId('manage-invalid-link')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect(page.getByTestId('manage-code')).toHaveText('WBJ-E2E123');
+});
+
+test('manage: 404 shows the invalid-link screen with Find My Reservation', async ({ page }) => {
+  await mockBookingApi(page, { manageGetStatuses: [404] });
+  await page.goto('/r/tok-old?lang=en');
+  await expect(page.getByTestId('manage-invalid-link')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Find My Reservation' }).last()).toHaveAttribute(
+    'href',
+    '/manage/find',
+  );
+});
+
+test('manage: moved reservation card links to Find My Reservation', async ({ page }) => {
+  await mockBookingApi(page, {
+    manageOverrides: {
+      status: 'CANCELLED',
+      depositStatus: 'TRANSFERRED',
+      canModify: false,
+      canCancel: false,
+      transferredTo: { branchNameI18n: { en: 'Wangbijib Jongno Branch', ko: '왕비집 종로점' } },
+    },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  const moved = page.getByTestId('moved-notice');
+  await expect(moved).toContainText('Wangbijib Jongno Branch');
+  await moved.getByRole('link', { name: 'Find My Reservation' }).click();
+  await expect(page).toHaveURL(/\/manage\/find$/);
+});
+
+test('manage: cancel retries IN_PROGRESS with the same key and rotates the key after MISMATCH', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { cancelErrors: ['IDEMPOTENCY_IN_PROGRESS', 'IDEMPOTENCY_MISMATCH'] });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  await page.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  await expect(page.getByRole('alert')).toContainText('Request parameters changed');
+  expect(rec.cancelKeys).toHaveLength(2);
+  expect(rec.cancelKeys[1]).toBe(rec.cancelKeys[0]);
+
+  await page.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
+  expect(rec.cancelKeys).toHaveLength(3);
+  expect(rec.cancelKeys[2]).not.toBe(rec.cancelKeys[1]);
+});
+
+test('manage: VERSION_CONFLICT reloads and refills the modify form', async ({ page }) => {
+  await mockBookingApi(page, { patchConflictOnce: true });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill('3');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('updated elsewhere');
+  await expect(page.locator('#mod-pax')).toHaveValue('6');
+  await expect(page.locator('#mod-notes')).toHaveValue('Changed in another tab');
+  await expect(page.getByTestId('manage-pax')).toHaveText('6');
+
+  await page.locator('#mod-pax').fill('4');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('manage-pax')).toHaveText('4');
+});
+
+test('modals close on Escape and return focus to the opener', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/r/tok-v1?lang=en');
+  const opener = page.getByRole('button', { name: 'Edit Email Address' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Edit Email Address' });
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#edit-email-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });

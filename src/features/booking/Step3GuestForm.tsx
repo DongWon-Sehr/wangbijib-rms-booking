@@ -1,13 +1,12 @@
 import { Mail } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
-import {
-  createBookingSession,
-  createReservation,
-  type PublicBranch,
-} from '../../api/queries';
+import { retryWhileInProgress } from '../../api/idempotency';
+import { createReservation, type CreateReservationBody, type PublicBranch } from '../../api/queries';
+import { useBookingSession } from '../../api/useBookingSession';
 import { EmailInput } from '../../components/ui/EmailInput';
+import { Modal } from '../../components/ui/Modal';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
@@ -63,7 +62,9 @@ export function Step3GuestForm({
   const [showPolicyModal, setShowPolicyModal] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [resetSignal, setResetSignal] = useState(0);
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  // Same key for retries of the same request; new key once the body changes or after a MISMATCH (booking-spec.md 6.4).
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
+  const policyTitleId = useId();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -85,9 +86,8 @@ export function Step3GuestForm({
   const weekday = days[getKstWeekdayIndex(date)] ?? '';
   const branchName = isKo ? branch.nameI18n.ko : branch.nameI18n.en;
 
-  const refreshSession = useCallback(async () => {
-    return createBookingSession(`refresh-${Date.now()}`);
-  }, []);
+  // Session normally comes from Step 2; on 401 it re-runs Turnstile and the request is retried once.
+  const session = useBookingSession(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,23 +113,30 @@ export function Step3GuestForm({
     setSubmitting(true);
     try {
       const locale = i18n.language.startsWith('ko') ? 'ko' : 'en';
-      const data = await createReservation(
-        {
-          branchSlug: branch.slug,
-          reservedDate: date,
-          slotTime,
-          pax,
-          guestName: normalizedName,
-          guestEmail: guestEmail.trim().toLowerCase(),
-          guestPhone: e164Phone,
-          notes: notes.trim() ? notes.trim() : null,
-          locale,
-          policyAgreed: true,
-          policyVersion: POLICY_VERSION,
-          turnstileToken: turnstileToken || 'local-turnstile-token',
-        },
-        idempotencyKey,
-        refreshSession,
+      const body: Omit<CreateReservationBody, 'turnstileToken'> = {
+        branchSlug: branch.slug,
+        reservedDate: date,
+        slotTime,
+        pax,
+        guestName: normalizedName,
+        guestEmail: guestEmail.trim().toLowerCase(),
+        guestPhone: e164Phone,
+        notes: notes.trim() ? notes.trim() : null,
+        locale,
+        policyAgreed: true,
+        policyVersion: POLICY_VERSION,
+      };
+      const signature = JSON.stringify(body);
+      if (idempotencyRef.current?.signature !== signature) {
+        idempotencyRef.current = { signature, key: crypto.randomUUID() };
+      }
+      const idempotencyKey = idempotencyRef.current.key;
+      const data = await retryWhileInProgress(() =>
+        createReservation(
+          { ...body, turnstileToken: turnstileToken || 'local-turnstile-token' },
+          idempotencyKey,
+          session.ensure,
+        ),
       );
 
       const summary = {
@@ -169,7 +176,7 @@ export function Step3GuestForm({
           return;
         }
         if (err.code === 'IDEMPOTENCY_MISMATCH') {
-          setIdempotencyKey(crypto.randomUUID());
+          idempotencyRef.current = null;
         }
         if (err.code === 'TURNSTILE_FAILED') {
           setResetSignal((n) => n + 1);
@@ -188,9 +195,14 @@ export function Step3GuestForm({
       <div className="rounded-2xl border border-[#E7E2DA] bg-white p-4">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h1 className="text-base font-bold text-stone-900">{branchName}</h1>
+            <h1 className="text-base font-bold text-stone-900" translate="no">
+              {branchName}
+            </h1>
             <p className="mt-1 text-sm font-medium text-[#8B2635]" data-testid="step3-summary-datetime">
-              {date} ({weekday}) · {slotTime} KST · {isKo ? `${pax}명` : `${pax} ${pax === 1 ? 'guest' : 'guests'}`}
+              <span translate="no">
+                {date} ({weekday}) · {slotTime} KST
+              </span>{' '}
+              · {t('common:guestCount', { count: pax })}
             </p>
           </div>
           <button
@@ -322,6 +334,7 @@ export function Step3GuestForm({
         </div>
 
         <TurnstileBox onToken={setTurnstileToken} resetSignal={resetSignal} />
+        {!session.ready && <TurnstileBox onToken={session.onToken} resetSignal={session.resetSignal} />}
 
         {normalizedEmailPreview && (
           <p
@@ -346,15 +359,15 @@ export function Step3GuestForm({
       </form>
 
       {showPolicyModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          data-testid="policy-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+        <Modal
+          labelledBy={policyTitleId}
+          onClose={() => setShowPolicyModal(false)}
+          testId="policy-modal"
+          panelClassName="max-h-[85vh] max-w-lg overflow-y-auto"
         >
-          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+          <div>
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-              <h2 className="text-base font-bold text-stone-900">
+              <h2 id={policyTitleId} className="text-base font-bold text-stone-900">
                 {t('booking:policyModalTitle')}
               </h2>
               <span className="font-mono text-[11px] text-stone-400">{POLICY_VERSION}</span>
@@ -385,7 +398,7 @@ export function Step3GuestForm({
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );
