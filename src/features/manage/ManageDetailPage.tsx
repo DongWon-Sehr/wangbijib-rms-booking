@@ -475,7 +475,14 @@ export function ManageDetailPage() {
             <p className="pt-1 text-xs leading-relaxed text-stone-600">{t('manage:cancelDeclinedNotice')}</p>
           ) : (
             cancelResult.releasedAmountUsd > 0 && (
-              <p className="pt-1 text-xs leading-relaxed text-stone-600">{t('manage:depositVoidedNotice')}</p>
+              <p data-testid="cancel-release-notice" className="pt-1 text-xs leading-relaxed text-stone-600">
+                {cancelResult.capturedAmountUsd > 0
+                  ? t('manage:depositPartialReleaseNotice', {
+                      charged: cancelResult.capturedAmountUsd,
+                      released: cancelResult.releasedAmountUsd,
+                    })
+                  : t('manage:depositVoidedNotice')}
+              </p>
             )
           )}
         </section>
