@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.39  
-**최근작성일:** 2026.12.06 15:58:33  
+**버전:** Draft 0.40  
+**최근작성일:** 2026.12.07 03:14:43  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -30,7 +30,7 @@
     - 기존 헤더의 `Official Site` 새 탭 링크는 제거했다(로고·메뉴가 공식 사이트로 같은 탭 복귀). Step 5의 `Back to Official Site` 링크도 같은 탭이다. 예약 사이트 → 공식 사이트 링크는 모두 같은 탭이며, 새 탭은 외부 소셜(Instagram)과 Google 지도만 허용한다.
   - **푸터(`BrandFooter`):** 공식 푸터(영업시간·지점·소셜 3열, 하단 스크롤 띠)는 따라 하지 않고 가운데 공식 로고만 둔다(높이 70px, 상하 여백 48px, 대체 텍스트 `Wangbijib`, 링크 없음). 링크·주소·소셜·띠·저작권 문구는 두지 않는다.
   - **파비콘·제목·글꼴:** 공식 사이트 파비콘(소유주 로고, Squarespace에 올린 1000×1000 이미지)을 받아 `public/favicon.png`(48px)·`public/apple-touch-icon.png`(180px)로 둔다(공식에는 apple-touch-icon 지정이 없어 같은 이미지로 생성). 문서 제목은 공식 패턴 `<페이지> | <사이트>` 를 따라 `Reservations | Wangbijib Seoul`(ko `예약 | Wangbijib Seoul`, ja `ご予約 | Wangbijib Seoul`, zh-Hans `预订 | Wangbijib Seoul`, zh-Hant `線上訂位 | Wangbijib Seoul`)이며 언어 변경 시 제목과 `<html lang>`(활성 코드)을 함께 갱신한다. 공식 글꼴은 Squarespace 라이선스의 Adobe Fonts(Typekit) `acumin-pro-semi-condensed`(본문·메뉴)와 `kepler-std-condensed-display`(대형 제목)라 재사용할 수 없으므로, Playwright로 무료 후보(Barlow·Archivo·IBM Plex·Fira·Roboto·Open Sans·Sofia·Saira 등 Semi/Condensed 계열)를 공식 메뉴 글자 폭·모양과 비교해 가장 가까운 **Encode Sans Semi Condensed** (OFL, 400·600, `@fontsource` 자체 호스팅, CSP 변경 없음, 15px 기준 `Menu`·`Reservations` 폭이 공식과 1px 이내)를 사이트 전체 기본 글꼴로 쓴다(한글은 시스템 글꼴로 대체). Encode Sans에는 CJK 글리프가 없으므로 `body:lang(ja|zh-Hans|zh-Hant)`에서 언어별 시스템 글꼴(ja `Hiragino Sans`·`Noto Sans JP`·`Yu Gothic`·`Meiryo`, zh-Hans `PingFang SC`·`Noto Sans SC`·`Microsoft YaHei`, zh-Hant `PingFang TC`·`Noto Sans TC`·`Microsoft JhengHei`)로 대체해 한자가 한국어 자형(`Noto Sans KR`)으로 그려지지 않게 한다(웹폰트 추가 없음). 페이지 배경은 공식과 같은 흰색(`#FFFFFF`)이며 버튼 등 예약 UI 강조색(`#8B2635`)은 유지한다.
-  - **가독성 (구체화):** 고령 외국인 고객도 읽기 쉽게 Step 1~3 본문은 16px 이상, 지점명·섹션 제목 18~20px, 지점 메타(최대 인원·오늘 영업시간·주소)·도움말·오류 문구는 14~16px에 `stone-700` 이상 진한 색(실제 내용에 `stone-400/500` 금지, WCAG AA 4.5:1 이상)을 쓴다. 버튼·날짜 칩·시간 버튼·인원 스테퍼는 터치 영역 48px 이상, 입력칸은 16px(iOS 확대 방지)·높이 48px. Step 1 안내는 한 줄("방문일 기준 최대 21일 전부터 예약할 수 있습니다(한국 시간).")로 줄이고 신규 6시간·변경 30분·취소 1분 전 마감은 접이식 "예약 마감 시간" 안에 둔다. 시간대 안내는 모든 화면 상단(예약 조회·언어 선택 줄)에 한 줄("모든 시간은 한국 표준시(서울) 기준입니다 · 현재 HH:mm")로 표시한다(5.2절), Turnstile 위젯은 가운데 정렬. 스텝바 라벨은 진행·완료 단계를 굵고 진하게 표시한다. 레이아웃·브랜드색은 그대로다.
+  - **가독성 (구체화):** 고령 외국인 고객도 읽기 쉽게 Step 1~3 본문은 16px 이상, 지점명·섹션 제목 18~20px, 지점 메타(최대 인원·오늘 영업시간·주소)·도움말·오류 문구는 14~16px에 `stone-700` 이상 진한 색(실제 내용에 `stone-400/500` 금지, WCAG AA 4.5:1 이상)을 쓴다. 버튼·날짜 칩·시간 버튼·인원 스테퍼는 터치 영역 48px 이상, 입력칸은 16px(iOS 확대 방지)·높이 48px. Step 1 안내는 한 줄("방문일 기준 최대 21일 전부터 예약할 수 있습니다(한국 시간).")로 줄이고 신규 6시간·변경 30분·취소 1분 전 마감은 접이식 "예약 마감 시간" 안에 둔다. 시간대 안내는 모든 화면 상단(예약 조회·언어 선택 줄)에 한 줄("모든 시간은 한국 표준시(서울) 기준입니다" + 안내 앞 정보 아이콘, 흰색 시계 칩 "🕒 현재 시각 12월 7일 (월) 2:37 AM"(en "🕒 Current time Mon, Dec 7, 2:37 AM", 라벨은 연한 색·시각은 굵게, 1초마다 확인해 분이 바뀌면 바로 갱신·초는 표시하지 않음) — 날짜는 화면 언어, 시각은 언어와 관계없이 12시간제)로 표시한다(5.2절), Turnstile 위젯은 가운데 정렬. 스텝바 라벨은 진행·완료 단계를 굵고 진하게 표시한다. 레이아웃·브랜드색은 그대로다.
   - **Squarespace 측 설정(운영 컷오버 시):** 공식 사이트 `Reservations` 메뉴 링크를 `https://booking.wangbijib-restaurant.com` 으로 바꾸고 **새 탭에서 열기(Open in new tab)를 끈다**. 모바일 메뉴 상단의 헤더 버튼 `Reservations`(현재 `https://dev-booking.wangbijib-restaurant.com/`)도 운영 주소로 바꾸고 새 탭을 끈다.
   - **교차 도메인 분석(analytics):** 보류. 공식 사이트 제작자와 협의 후 결정한다(예약 사이트에는 현재 분석 스크립트 없음).
   - 해외 여행객 대다수가 모바일 브라우저·인앱 브라우저로 접속하므로 360px~430px 뷰포트를 기본 레이아웃으로 설계하고, 데스크톱에서는 중앙 정렬 컨테이너(`max-w-2xl` / Step 1 카드 그리드 `max-w-4xl`)로 확장한다.
@@ -118,6 +118,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 #### 2) 날짜(`reservedDate`) 선택
 - 모든 날짜 계산은 **KST(`Asia/Seoul`) 자정** 기준으로 수행한다.
+- **시각 표기 (2026.12.07 확정):** 화면에 보이는 모든 시각(상단 시계·영업시간·브레이크 타임·슬롯·시간대 묶음 제목·하단 요약 바·확정·예약 관리·마감 안내·점심/저녁 탭)은 UI 언어와 관계없이 12시간제 `h:mm AM/PM`(`formatTime12`)로 쓴다. API 요청·응답·저장값과 `data-testid`는 24시간 `HH:mm` 그대로다. 날짜도 월·일 순서가 지역마다 달라 헷갈리지 않도록 숫자 표기(`2026-12-09`, `12/9`) 대신 월 이름으로 쓴다(`formatDateLabel`): en `Wed, Dec 9`, ko `12월 9일 (수)` — 하단 요약 바·Step 2 제목·날짜 칩(요일·일 숫자 아래 월 이름만 `Dec` / `12월`)·확정·예약 관리·추가 가승인 모달. 예약 관리의 브라우저 기본 날짜 입력칸은 기기 지역 순서로 보이므로 아래에 같은 형식의 날짜를 함께 표시한다.
 - **선택 가능 범위 (`maxAdvanceDays = 21`, 전 인원 통일):** `todayKST`부터 `todayKST + 21일`까지만 선택 가능하며, **과거 날짜와 21일 초과 날짜는 캘린더에서 비활성화** 한다.
 - 시간대 안내는 Step 2가 아니라 모든 화면 상단 공통 줄에 표시한다(5.2절). 날짜 라벨에는 `(KST)`를 붙이지 않는다.
 - 날짜 또는 인원이 변경될 때마다 `GET /public/branches/:slug/availability?date=YYYY-MM-DD&pax=N`을 호출한다(TanStack Query v5 `placeholderData: keepPreviousData` 적용으로 슬롯 전환 시 깜빡임 방지).
@@ -131,7 +132,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 | `slots[].status` | UI 표시 및 동작 |
 |---|---|
-| `AVAILABLE` | 선택 가능 버튼 (`11:30`, `18:30` 등 24시간제 또는 로케일별 12/24h 병기). `remainingTeams >= 2`일 때만 `{N} tables left` 소형 뱃지 노출(현재 기본 1팀 운영에서는 보통 미노출) |
+| `AVAILABLE` | 선택 가능 버튼 (`11:30 AM`, `6:30 PM` 등 12시간제, 줄바꿈 없이 한 줄 — 데스크톱 6열은 15px). `remainingTeams >= 2`일 때만 `{N} tables left` 소형 뱃지 노출(현재 기본 1팀 운영에서는 보통 미노출) |
 | `BREAK_TIME` | 비활성 버튼(`opacity-50`, 클릭 불가) + 현재 로케일(`i18n`) 기준 브레이크타임 라벨 표시 (`en`: `Break Time` / `ko`: `브레이크타임` / `ja`: `ブレイクタイム` / `zh-Hans`: `休息时间` / `zh-Hant`: `休息時間`, `breakStartTime <= slotTime < breakEndTime` 구간) |
 | `FULL` | 비활성 버튼 + `Sold Out` 라벨 |
 | `CLOSED` | 목록에서 미노출 처리 (`slot_overrides` 특정일 휴무·정원 `0`, 신규 6시간 마감 경과 슬롯 포함; `isClosed` 및 `openTime..closeTime` 외 슬롯은 서버 응답에서 이미 제외) |
@@ -292,7 +293,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - **지점 확장 정보 (`branch`):** 응답의 `branch` 확장 필드(`slug`, `nameI18n`, `address`, `googleMapLink`, `maxPax`, `bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`, `maxAdvanceDays`)를 활용해 추가 API 호출 없이 지점 주소·Google Maps 링크·최대 인원·마감 기준을 렌더링한다.
   - 예약번호, 방문 일시(KST), 인원, 예약자 정보, 요청사항.
   - **지점 이동된 원래 예약 (`transferredTo !== null`):** 매장이 다른 지점으로 이동 처리한 원래 예약(`status = "CANCELLED"`, `depositStatus = "TRANSFERRED"`)은 일반 취소 화면 대신 *"이 예약은 {transferredTo.branchNameI18n.en}으로 이동되었습니다 — 새 예약 확인 메일을 확인하세요."* (`This reservation has been moved to {branch}. Please check the new confirmation email.`) 안내 카드를 표시한다. 새 예약번호·새 관리 링크는 이 화면에 노출하지 않으며(`BOOKING_TRANSFERRED` 메일로만 전달), 변경·취소 버튼은 숨긴다. 메일을 찾지 못한 고객을 위해 `/manage/find`(예약 조회·링크 재발송) 이동 버튼만 둔다.
-  - **지점 변경 안내 (조회 화면 상시 표시, `CONFIRMED` 예약 — 일반·단체 공통):** 변경·취소 마감 박스 아래, 버튼 위에 눈에 띄는 파란 안내 상자(지도 핀 아이콘, 14px)로 제목 *"지점을 바꾸고 싶으신가요?"* (`Want a different branch?`)와 *"지점은 온라인으로 변경할 수 없습니다. 이 예약을 취소한 뒤 새로 예약해 주세요."* (`Branches can't be changed online. Please cancel this reservation and make a new booking.`)를 표시한다(고객당 방문 예정 예약 1건 제한 때문에 취소가 먼저여야 새 예약이 가능하다). 지금 취소하면 위약금이 발생하는 경우(`cancellationPreview.penaltyAmountUsd > 0`)에는 같은 상자 안에 빨간 줄로 *"지금 취소하면 위약금이 발생합니다. 위약금 없이 지점을 바꾸려면 취소하지 말고 예약번호와 함께 wangbijib@gmail.com으로 문의해 주세요."* 와 `mailto:` 링크(제목에 예약번호 자동 입력)를 **추가** 한다. 희망하는 새 날짜가 현재 보증금 가승인 유효기간을 넘으면 매장이 바로 이동할 수 없으며(`409 REAUTHORIZATION_REQUIRED`), 고객에게 관리 링크에서 날짜 변경(카드 재승인)을 먼저 하도록 안내한다.
+  - **지점 변경 안내 (조회 화면 상시 표시, `CONFIRMED` 예약 — 일반·단체 공통):** 변경·취소 마감 박스 아래, 버튼 위에 눈에 띄는 파란 안내 상자(지도 핀 아이콘, 14px)로 제목 *"지점을 바꾸고 싶으신가요?"* (`Want a different branch?`)와 *"예약 지점은 변경할 수 없습니다. 이 예약을 취소한 뒤 새로 예약해 주세요."* (`A reservation's branch can't be changed. Please cancel this reservation and make a new booking.` — "온라인으로"를 빼 유선·오프라인 변경이 가능한 것처럼 읽히지 않게 함)를 표시한다(고객당 방문 예정 예약 1건 제한 때문에 취소가 먼저여야 새 예약이 가능하다). 지금 취소하면 위약금이 발생하는 경우(`cancellationPreview.penaltyAmountUsd > 0`)에는 같은 상자 안에 빨간 줄로 *"지금 취소하면 위약금이 발생합니다. 위약금 없이 지점을 바꾸려면 취소하지 말고 예약번호와 함께 wangbijib@gmail.com으로 문의해 주세요."* 와 `mailto:` 링크(제목에 예약번호 자동 입력)를 **추가** 한다. 희망하는 새 날짜가 현재 보증금 가승인 유효기간을 넘으면 매장이 바로 이동할 수 없으며(`409 REAUTHORIZATION_REQUIRED`), 고객에게 관리 링크에서 날짜 변경(카드 재승인)을 먼저 하도록 안내한다.
   - 변경·취소 가능 마감 시각 및 위약금 상태 안내: 변경 마감(`Modify available until {modifyCutoffAt in KST}`, 기존 방문 시각 **30분 전** ) 및 취소 마감(`Cancel available until {cancelCutoffAt in KST}`, 기존 방문 시각 **1분 전** )을 각각 표시하며, 보증금이 걸린 예약인 경우 `cancellationPreview` 기준 현재 취소 위약금 구간(`0%` / `50%` / `100%`, 원래 `totalAuthorizedAmountUsd` 기준)과 `D-2` 이후 **날짜 변경 제한** 여부를 함께 안내한다.
 
 ### 4.2 셀프 예약 변경 (`PATCH /public/manage/:token`)

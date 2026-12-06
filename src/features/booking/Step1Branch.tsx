@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, ChevronUp, Clock, MapPin, Sparkles, Users } 
 import { useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { PublicBranch } from '../../api/queries';
-import { getTodayKst } from '../../utils/kst';
+import { formatTime12, getTodayKst } from '../../utils/kst';
 import { CONTACT_EMAIL } from '../../utils/policy';
 
 interface Step1BranchProps {
@@ -148,9 +148,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                               <span className="text-rose-700">{t('booking:closedDay')}</span>
                             ) : (
                               <>
-                                {todayHours.openTime}–{todayHours.closeTime}
+                                {formatTime12(todayHours.openTime)}–{formatTime12(todayHours.closeTime)}
                                 {todayHours.breakStartTime && todayHours.breakEndTime
-                                  ? ` (${t('booking:breakTimeLabel')} ${todayHours.breakStartTime}–${todayHours.breakEndTime})`
+                                  ? ` (${t('booking:breakTimeLabel')} ${formatTime12(todayHours.breakStartTime)}–${formatTime12(todayHours.breakEndTime)})`
                                   : ''}
                               </>
                             )}
@@ -186,9 +186,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                                   t('booking:closedDay')
                                 ) : (
                                   <>
-                                    {h.openTime}–{h.closeTime}
+                                    {formatTime12(h.openTime)}–{formatTime12(h.closeTime)}
                                     {h.breakStartTime && h.breakEndTime
-                                      ? ` · ${t('booking:breakTimeLabel')} ${h.breakStartTime}–${h.breakEndTime}`
+                                      ? ` · ${t('booking:breakTimeLabel')} ${formatTime12(h.breakStartTime)}–${formatTime12(h.breakEndTime)}`
                                       : ''}
                                   </>
                                 )}
