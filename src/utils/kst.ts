@@ -14,25 +14,46 @@ export function getKstWeekdayIndex(ymd: string): number {
   return new Date(`${ymd}T12:00:00Z`).getUTCDay();
 }
 
-export function formatKstClock(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-GB', {
+/** "18:30" → "6:30 PM". Every customer-facing time uses this, whatever the UI language. */
+export function formatTime12(hhmm: string): string {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+function kstHhmm(d: Date): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+}
+
+/** Current Seoul date (UI language) + 12-hour time, e.g. "Mon, Dec 7, 2:37 AM" / "12월 7일 (월) 2:37 AM". */
+export function formatKstClock(now = new Date(), locale = 'en'): string {
+  const date = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : locale, {
     timeZone: 'Asia/Seoul',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
   }).format(now);
+  return `${date}${locale === 'en' ? ',' : ''} ${formatTime12(kstHhmm(now))}`;
 }
 
 export function formatKstDateTime(isoUtc: string, locale = 'en'): string {
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : locale, {
+  const d = new Date(isoUtc);
+  const date = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : locale, {
     timeZone: 'Asia/Seoul',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoUtc));
+  }).format(d);
+  return `${date} ${formatTime12(kstHhmm(d))}`;
+}
+
+/** "2026-12-09" → "Wed, Dec 9" (en) / "12월 9일 (수)" (ko): month as a word, never 12/9 vs 9/12. */
+export function formatDateLabel(ymd: string, locale = 'en'): string {
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : locale, {
+    timeZone: 'UTC', // ymd is already a KST calendar date
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(`${ymd}T12:00:00Z`));
 }
 
 export function calcDaysUntilVisit(reservedDate: string, now = new Date()): number {

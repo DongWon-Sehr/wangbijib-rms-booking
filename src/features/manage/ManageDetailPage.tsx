@@ -25,7 +25,7 @@ import {
   type PendingReauth,
 } from './AdditionalDepositModal';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
-import { addDaysYmd, calcDaysUntilVisit, formatKstDateTime, getKstWeekdayIndex, getTodayKst } from '../../utils/kst';
+import { addDaysYmd, calcDaysUntilVisit, formatDateLabel, formatKstDateTime, formatTime12, getTodayKst } from '../../utils/kst';
 
 const STATUS_BADGE: Record<string, string> = {
   CONFIRMED: 'bg-emerald-100 text-emerald-900',
@@ -504,7 +504,7 @@ export function ManageDetailPage() {
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:dateLabel')}</span>
           <span className="font-semibold text-stone-900" data-testid="manage-datetime" translate="no">
-            {detail.reservedDate} ({days[getKstWeekdayIndex(detail.reservedDate)]}) · {detail.slotTime}
+            {formatDateLabel(detail.reservedDate, i18n.language)} · {formatTime12(detail.slotTime)}
           </span>
         </div>
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
@@ -722,6 +722,12 @@ export function ManageDetailPage() {
                 }}
                 className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm disabled:bg-stone-100 disabled:text-stone-500"
               />
+              {/* The native picker uses the device's day/month order; spell the month out to remove doubt. */}
+              {modDate && (
+                <p data-testid="mod-date-label" className="mt-1 text-xs font-semibold text-stone-700">
+                  {formatDateLabel(modDate, i18n.language)}
+                </p>
+              )}
             </div>
             <div>
               <label htmlFor="mod-pax" className="block text-xs font-semibold text-stone-700">
@@ -774,8 +780,8 @@ export function ManageDetailPage() {
               {modifySlots.map((s) => {
                 const selectable = s.status === 'AVAILABLE' || isOwnSlot(s.slotTime);
                 const label = selectable
-                  ? s.slotTime
-                  : `${s.slotTime} · ${s.status === 'BREAK_TIME' ? t('booking:breakTimeLabel') : t('booking:soldOut')}`;
+                  ? formatTime12(s.slotTime)
+                  : `${formatTime12(s.slotTime)} · ${s.status === 'BREAK_TIME' ? t('booking:breakTimeLabel') : t('booking:soldOut')}`;
                 return (
                   <option key={s.slotTime} value={s.slotTime} disabled={!selectable}>
                     {label}

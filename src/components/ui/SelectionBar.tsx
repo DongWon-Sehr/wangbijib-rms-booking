@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getKstWeekdayIndex } from '../../utils/kst';
+import { formatDateLabel, formatTime12 } from '../../utils/kst';
 
 interface SelectionBarProps extends HTMLAttributes<HTMLDivElement> {
   branchName: string;
@@ -13,8 +13,7 @@ interface SelectionBarProps extends HTMLAttributes<HTMLDivElement> {
 
 /** Bottom floating selection summary shared by Steps 2–4 (sticky, so it never covers the page end). */
 export function SelectionBar({ branchName, date, slotTime, pax, children, ...rest }: SelectionBarProps) {
-  const { t } = useTranslation(['booking', 'common']);
-  const days = t('common:days', { returnObjects: true }) as string[];
+  const { t, i18n } = useTranslation(['booking', 'common']);
   return (
     <div
       data-testid="selection-bar"
@@ -27,9 +26,9 @@ export function SelectionBar({ branchName, date, slotTime, pax, children, ...res
         </div>
         <div className="text-lg font-bold text-stone-900 sm:text-xl">
           <span translate="no">
-            {date} ({days[getKstWeekdayIndex(date)]})
+            {formatDateLabel(date, i18n.language)}
           </span>{' '}
-          · {slotTime ? <span translate="no">{slotTime}</span> : t('booking:selectTime')}
+          · {slotTime ? <span translate="no">{formatTime12(slotTime)}</span> : t('booking:selectTime')}
         </div>
         <div className="text-sm text-stone-600">{t('common:guestCount', { count: pax })}</div>
       </div>

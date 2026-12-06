@@ -571,7 +571,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await expect(page.getByRole('tab', { name: /Lunch/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: /Dinner/ })).toBeVisible();
   await page.getByRole('tab', { name: /Lunch/ }).click();
-  await expect(page.getByTestId('break-time-region')).toContainText('14:00–17:00');
+  await expect(page.getByTestId('break-time-region')).toContainText('2:00 PM–5:00 PM');
   await page.getByRole('tab', { name: /Dinner/ }).click();
   await page.getByTestId('slot-18:00').click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -624,7 +624,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
-  await expect(page.getByTestId('manage-datetime')).toContainText('19:00');
+  await expect(page.getByTestId('manage-datetime')).toContainText('7:00 PM');
   await expect(page.getByTestId('manage-pax')).toHaveText('4');
 
   // Edit email rotates URL to /r/tok-v2
@@ -694,13 +694,15 @@ test('direct /r/:token entry in a fresh context gets a Turnstile-backed session 
   const newDate = new Date(Date.now() + 9 * 3_600_000 + 2 * 86_400_000).toISOString().slice(0, 10);
   await page.locator('#mod-date').fill(newDate);
   await expect(slotSelect).toHaveValue('');
+  const newLabel = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${newDate}T12:00:00Z`));
+  await expect(page.getByTestId('mod-date-label')).toHaveText(newLabel); // spelled-out month next to the native picker
   await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
   await slotSelect.selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
-  await expect(page.getByTestId('manage-datetime')).toContainText(newDate);
-  await expect(page.getByTestId('manage-datetime')).toContainText('19:00');
+  await expect(page.getByTestId('manage-datetime')).toContainText(newLabel); // e.g. "Wed, Dec 9", never 12/9
+  await expect(page.getByTestId('manage-datetime')).toContainText('7:00 PM');
 });
 
 test('Step 2: 401 on availability re-runs Turnstile and retries once', async ({ page }) => {
@@ -804,7 +806,7 @@ test('manage: after the cutoff the buttons stay visible but disabled with the po
   await expect(page.getByRole('button', { name: 'Cancel Reservation' })).toBeEnabled();
   await expect(page.getByTestId('cutoff-notice')).toContainText('30 minutes before your visit');
   // Regular reservation: the same prominent branch notice, without the penalty line.
-  await expect(page.getByTestId('branch-hint')).toContainText('Please cancel this reservation and make a new booking.');
+  await expect(page.getByTestId('branch-hint')).toContainText("A reservation's branch can't be changed.");
   await expect(page.getByTestId('branch-penalty-hint')).toHaveCount(0);
 });
 
@@ -1045,7 +1047,7 @@ test('9+ group: Step 4 countdown; at 00:00 back to Step 2 with the still-free sl
   // One bar: the countdown sits in the shared selection bar, which floats in view wherever the page is scrolled.
   await expect(page.getByTestId('selection-bar').filter({ visible: true })).toHaveCount(0);
   await expect(bar).toContainText('Myeongdong Central');
-  await expect(bar).toContainText('18:00');
+  await expect(bar).toContainText('6:00 PM');
   const vh = page.viewportSize()!.height;
   for (const y of [0, 100_000]) {
     await page.evaluate((top) => window.scrollTo(0, top), y);
@@ -1078,7 +1080,7 @@ test('9+ group: Step 4 countdown; at 00:00 back to Step 2 with the still-free sl
   // Step 2 re-fetches slots; 18:00 is still free, so it stays selected with no banner.
   await expect(page.locator('#pax-input')).toBeVisible();
   await expect.poll(() => rec.availabilitySessions.length).toBeGreaterThan(before);
-  await expect(page.getByTestId('selection-bar').filter({ visible: true })).toContainText('18:00');
+  await expect(page.getByTestId('selection-bar').filter({ visible: true })).toContainText('6:00 PM');
   await expect(page.getByText('That time slot is no longer available')).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -1155,7 +1157,7 @@ test('manage: deposit section, penalty branch hint, D-2 date lock and pax-decrea
 
   // Group (penalty window): the common branch notice plus the no-penalty email route.
   const hint = page.getByTestId('branch-hint').first();
-  await expect(hint).toContainText('Please cancel this reservation and make a new booking.');
+  await expect(hint).toContainText("A reservation's branch can't be changed.");
   await expect(hint.getByTestId('branch-penalty-hint')).toContainText('without one');
   await expect(hint.getByRole('link')).toHaveAttribute('href', /^mailto:wangbijib@gmail\.com\?subject=.*WBJ-E2E123/);
 
@@ -1531,16 +1533,27 @@ test('Back sits top-right in the step header on Steps 2, 3 and 4', async ({ page
   expect(backBox.y).toBeLessThan((await page.getByTestId('sandbox-paypal-authorize-btn').boundingBox())!.y);
 });
 
+test('top clock shows "Current time" in Seoul and turns over within a second of the minute change', async ({ page }) => {
+  // 2026-12-07 15:29:58 KST
+  await page.clock.install({ time: new Date('2026-12-07T06:29:58Z') });
+  await mockBookingApi(page);
+  await page.goto('/?lang=en');
+  const now = page.getByTestId('seoul-now');
+  await expect(now).toHaveText('Current timeMon, Dec 7, 3:29 PM');
+  await page.clock.fastForward(3_000);
+  await expect(now).toHaveText('Current timeMon, Dec 7, 3:30 PM');
+});
+
 test('one bottom selection bar on Steps 2 and 3; Step 3 CTA lives in it and waits for valid input', async ({ page }) => {
   await mockBookingApi(page);
   await page.goto('/?store=myeongdong-central&lang=en');
   // Meal tabs carry no remaining-slot counts.
-  await expect(page.getByRole('tab')).toHaveText(['Lunch (~16:50)', 'Dinner (17:00~)']);
+  await expect(page.getByRole('tab')).toHaveText(['Lunch (~4:50 PM)', 'Dinner (5:00 PM~)']);
   await page.getByRole('tab', { name: /Dinner/ }).click();
   await page.getByTestId('slot-18:00').click();
   const bar = page.getByTestId('selection-bar').filter({ visible: true });
   await expect(bar).toContainText('Wangbijib Myeongdong Central Branch');
-  await expect(bar).toContainText('18:00');
+  await expect(bar).toContainText('6:00 PM');
   await bar.getByRole('button', { name: 'Continue' }).click();
 
   // Step 3: no summary at the top, no submit button in the page body; the bar holds the CTA.

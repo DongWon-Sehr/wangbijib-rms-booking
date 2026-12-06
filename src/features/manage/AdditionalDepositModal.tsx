@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { authorizeAdditionalDeposit, type ManageDetail, type ReauthorizationData } from '../../api/queries';
 import { Modal } from '../../components/ui/Modal';
+import { formatDateLabel, formatTime12 } from '../../utils/kst';
 import { remainingMs, Step4DepositPayPal, type PendingDepositData } from '../booking/Step4DepositPayPal';
 
 export interface PendingReauth {
@@ -66,7 +67,7 @@ export function AdditionalDepositModal({
   onClose,
   onAuthorizeError,
 }: AdditionalDepositModalProps) {
-  const { t } = useTranslation(['manage', 'common']);
+  const { t, i18n } = useTranslation(['manage', 'common']);
   const titleId = useId();
   const { reauth } = pending;
   const changes = reauth.pendingChanges;
@@ -109,7 +110,7 @@ export function AdditionalDepositModal({
         onBack={onClose}
       >
         <p className="-mt-2 text-sm text-stone-600" translate="no">
-          {changes.reservedDate} · {changes.slotTime} · {t('common:guestCount', { count: changes.pax })}
+          {formatDateLabel(changes.reservedDate, i18n.language)} · {formatTime12(changes.slotTime)} · {t('common:guestCount', { count: changes.pax })}
         </p>
         <div data-testid="reauth-summary" className="space-y-3 rounded-xl border-2 border-[#8B2635]/30 bg-[#FAF8F5] p-4">
           <div className="flex items-center justify-center gap-4 text-center">
