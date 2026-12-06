@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.22  
-**최근작성일:** 2026.12.06 02:57:47  
+**버전:** Draft 0.23  
+**최근작성일:** 2026.12.06 10:09:34  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -59,6 +59,9 @@
 - [x] 관리 페이지 보증금 카드: 해제·청구 후 "가승인 금액 $0 USD" 행 숨김(활성 `AUTHORIZED`일 때만 표시) — 콘솔 QA 실스택 교차 검증에서 발견, 목 E2E로 회귀 방지
 - [x] 하드코딩 문구 i18n 이전(Step 4, 404 페이지, 스텝바·인원 버튼 라벨, 입력 컴포넌트 등), `translate="no"`(전화번호·슬롯 시각·지점명·예약번호)
 - [x] 공식 홈페이지 브랜드 셸 미러링 (booking-spec 1.2절) — `BrandHeader`(공식 로고·`Menu`/`Branches`/`Reservations` 순서·1px 밑줄 활성 표시·Instagram, 공식 링크 모두 같은 탭, `Reservations` 활성), 모바일 전체 화면 메뉴(공통 `Modal`: ESC·포커스), `BrandFooter`(로고만, 공식 푸터·띠는 따라 하지 않음), 파비콘·apple-touch-icon, 제목 `Reservations | Wangbijib Seoul`, Encode Sans Semi Condensed(Acumin 대체, Playwright 비교로 선정), 흰 배경. 헤더는 Playwright로 공식 헤더 computed style·좌표를 1440~375px에서 실측해 여백(`2vw`/`4vw`/`6vw`)·800px 분기·15px 메뉴·`1.5vw` 간격·hover 없음·모바일 메뉴 크기(`8.5vw`/`6.6vw`/`6vw`)·X 아이콘·Instagram 글리프까지 맞췄다. `LocaleBar`는 예약 조회·언어 선택을 함께 오른쪽 정렬. 기존 `Official Site` 새 탭 링크 제거. 단위·목 E2E(데스크톱·모바일) 추가
+- [x] 예약 생성 요청에서 `locale` 제거(메일 언어 개념 없음, 2026.12.06) — UI en/ko 번역은 유지, `schema.d.ts` 재생성
+- [x] 예약 화면 언어 추가 `ja`·`zh-Hans`·`zh-Hant`(2026.12.06, 로컬 검토 대기) — 로케일 파일 3종, 선택 목록 English·한국어·日本語·简体中文·繁體中文, `?lang=` 대소문자 무관, 브라우저 매핑(`zh-TW/HK/MO`·`zh-Hant*`→번체, 그 외 `zh*`→간체, `ja*`→일본어), `<html lang>`·제목 갱신, CJK 시스템 글꼴 대체, 관리 화면 시각·국가 이름·지도 `hl` 현지화, 지점명은 모든 언어에서 영문(`nameI18n.en`, ko 화면 포함). 단위(키·보간 토큰 일치, 매핑) + 목 E2E(언어별 Step 1~4, 데스크톱·모바일, 390/360px 가로 넘침·원시 키 없음)
+- [ ] 신규 언어(ja·zh-Hans·zh-Hant) 원어민 검수
 - [ ] 교차 도메인 분석(analytics): 보류 — 공식 사이트 제작자와 협의 후 결정
 - [ ] 공식 사이트 문구 정리 요청: 헤더 Instagram 아이콘이 `instagram.com/squarespace`(기본값)로 연결됨, 푸터 영업시간 `11AM` vs 하단 띠 `11:30AM` 불일치, 페이지 제목 끝 `— Your Site Title`(사이트 제목 미설정)
 
@@ -113,3 +116,4 @@
 - [ ] prod Pages 배포, `booking.` CNAME
 - [ ] Squarespace `/reservations`에서 Elfsight 제거 → 새 예약 페이지로 교체 (7절 대체 매핑표 확인)
 - [ ] Squarespace 내비게이션 `Reservations` 링크를 `https://booking.wangbijib-restaurant.com` 으로 변경하고 **새 탭에서 열기 끄기**. 모바일 메뉴 헤더 버튼 `Reservations`(현재 `dev-booking.`)도 운영 주소·같은 탭으로 변경 (booking-spec 1.2절)
+- [x] 공통 상태 화면 `StatusPage`(콘솔과 동일 디자인): 404·렌더링 오류·지점/관리 상세 첫 로딩 실패·새 버전(청크 로드 실패 1회 자동 새로고침), 다국어 `updateTitle`/`updateBody`, e2e 404 (2026.12.06, 로컬 미커밋)

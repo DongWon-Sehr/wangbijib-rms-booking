@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { primaryBtn, StatusPage } from '../../components/StatusPage';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -205,16 +206,15 @@ export function BookingWizard() {
       {branchesQuery.isLoading ? (
         <p className="py-12 text-center text-sm text-stone-500">{t('common:loading')}</p>
       ) : branchesQuery.error ? (
-        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
-          <p className="text-sm font-medium text-red-800">{t('errors:INTERNAL_ERROR')}</p>
-          <button
-            type="button"
-            onClick={() => void branchesQuery.refetch()}
-            className="mt-3 min-h-10 rounded-lg bg-[#8B2635] px-4 py-2 text-xs font-semibold text-white"
-          >
-            {t('common:retry')}
-          </button>
-        </div>
+        <StatusPage
+          kind="error"
+          body={t('errors:INTERNAL_ERROR')}
+          actions={
+            <button type="button" onClick={() => void branchesQuery.refetch()} className={primaryBtn}>
+              {t('common:retry')}
+            </button>
+          }
+        />
       ) : pendingDeposit ? null : step === 1 ? (
         <Step1Branch
           branches={branchesQuery.data ?? []}

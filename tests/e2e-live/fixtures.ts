@@ -95,7 +95,6 @@ export async function apiReserve(slug: string, date: string, slot: string, pax: 
       guestName: g.name,
       guestEmail: g.email,
       guestPhone: g.phone,
-      locale: 'en',
       policyAgreed: true,
       policyVersion: '2026-12-v1',
       turnstileToken: 'local-turnstile-token-live',

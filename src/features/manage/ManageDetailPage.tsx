@@ -1,4 +1,5 @@
 import { ExternalLink, Mail, Pencil, XCircle } from 'lucide-react';
+import { primaryBtn, StatusPage } from '../../components/StatusPage';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -306,49 +307,39 @@ export function ManageDetailPage() {
   if (query.error && !(query.error instanceof ApiError && query.error.status === 404)) {
     const err = query.error;
     return (
-      <main className="mx-auto max-w-xl px-4 py-12">
-        <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-white p-6 text-center">
-          <h1 className="text-lg font-bold text-stone-900">{t('manage:detailTitle')}</h1>
-          <p className="text-sm text-red-800" data-testid="manage-load-error">
-            {err instanceof ApiError && err.code === 'RATE_LIMITED'
-              ? t('errors:RATE_LIMITED')
-              : t('manage:loadErrorBody')}
-          </p>
-          <button
-            type="button"
-            onClick={() => void query.refetch()}
-            disabled={query.isFetching}
-            className="inline-flex min-h-11 items-center rounded-xl bg-[#8B2635] px-5 py-2.5 text-sm font-semibold text-white disabled:bg-stone-300"
-          >
+      <StatusPage
+        kind="error"
+        title={t('manage:detailTitle')}
+        body={
+          <span data-testid="manage-load-error">
+            {err instanceof ApiError && err.code === 'RATE_LIMITED' ? t('errors:RATE_LIMITED') : t('manage:loadErrorBody')}
+          </span>
+        }
+        actions={
+          <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className={primaryBtn}>
             {query.isFetching ? t('common:loading') : t('common:retry')}
           </button>
-        </div>
-      </main>
+        }
+      />
     );
   }
 
   if (query.error || !detail) {
     return (
-      <main className="mx-auto max-w-xl px-4 py-12">
-        <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-white p-6 text-center">
-          <h1 className="text-lg font-bold text-stone-900">{t('manage:detailTitle')}</h1>
-          <p className="text-sm text-red-800" data-testid="manage-invalid-link">
-            {t('errors:INVALID_MANAGE_TOKEN')}
-          </p>
-          <Link
-            to="/manage/find"
-            className="inline-flex min-h-11 items-center rounded-xl bg-[#8B2635] px-5 py-2.5 text-sm font-semibold text-white"
-          >
+      <StatusPage
+        kind="notFound"
+        title={t('manage:detailTitle')}
+        body={<span data-testid="manage-invalid-link">{t('errors:INVALID_MANAGE_TOKEN')}</span>}
+        actions={
+          <Link to="/manage/find" className={primaryBtn}>
             {t('manage:findTitle')}
           </Link>
-        </div>
-      </main>
+        }
+      />
     );
   }
 
-  const branchName = i18n.language.startsWith('ko')
-    ? detail.branch.nameI18n.ko
-    : detail.branch.nameI18n.en;
+  const branchName = detail.branch.nameI18n.en;
   const emailSuggestion = suggestEmailCorrection(newEmail);
   // CLOSED slots stay hidden (booking-spec.md Step 2 slot table); BREAK_TIME / FULL are shown disabled.
   const isOwnSlot = (slotTime: string) => modDate === detail.reservedDate && slotTime === detail.slotTime;
@@ -427,9 +418,7 @@ export function ManageDetailPage() {
         >
           <p>
             {t('manage:movedNotice', {
-              branch: i18n.language.startsWith('ko')
-                ? detail.transferredTo.branchNameI18n.ko
-                : detail.transferredTo.branchNameI18n.en,
+              branch: detail.transferredTo.branchNameI18n.en,
             })}
           </p>
           <Link

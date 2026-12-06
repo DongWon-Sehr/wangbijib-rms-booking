@@ -46,7 +46,7 @@ function resolveMapEmbedUrl(
   if (isSafeGoogleMapEmbedUrl(embedUrl)) return embedUrl;
   const cleanAddress = address.replace(/^(?:B?\d+(?:st|nd|rd|th)?\s*Floor,\s*)/i, '').trim();
   if (!cleanAddress) return null;
-  const hl = lang.startsWith('ko') ? 'ko' : 'en';
+  const hl = ({ ko: 'ko', ja: 'ja', 'zh-Hans': 'zh-CN', 'zh-Hant': 'zh-TW' } as Record<string, string>)[lang] ?? 'en';
   return `https://maps.google.com/maps?q=${encodeURIComponent(cleanAddress)}&hl=${hl}&z=16&output=embed`;
 }
 
@@ -92,7 +92,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
       {/* Online bookable branches — clean scannable list */}
       <div className="space-y-3">
         {onlineBranches.map((branch) => {
-          const name = pickI18n(branch.nameI18n, lang);
+          const name = branch.nameI18n.en;
           const desc = pickI18n(branch.descriptionI18n, lang);
           const promo = pickI18n(branch.promoTextI18n, lang);
           const todayHours = branch.operatingHours.find((h) => h.dayOfWeek === todayDow);
@@ -273,7 +273,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
             {t('booking:walkInOnly')}
           </h3>
           {walkInBranches.map((branch) => {
-            const name = pickI18n(branch.nameI18n, lang);
+            const name = branch.nameI18n.en;
             const mapEmbedUrl = resolveMapEmbedUrl(branch.googleMapEmbedUrl, branch.address, lang);
 
           return (

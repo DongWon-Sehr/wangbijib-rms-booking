@@ -1,18 +1,24 @@
+import { RefreshCw } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import i18n from '../i18n';
+import { primaryBtn, secondaryBtn, StatusPage } from './StatusPage';
 
 interface Props {
   children: ReactNode;
 }
 interface State {
-  hasError: boolean;
+  error: unknown;
 }
 
-export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false };
+// A deploy replaces hashed chunks: a tab opened before it can fail to load an old file.
+export const isChunkLoadError = (e: unknown) =>
+  e instanceof Error && /dynamically imported module|Importing a module script failed|error loading dynamically imported/i.test(e.message);
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+export class ErrorBoundary extends Component<Props, State> {
+  state: State = { error: null };
+
+  static getDerivedStateFromError(error: unknown): State {
+    return { error };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -20,29 +26,22 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   render() {
-    if (!this.state.hasError) return this.props.children;
+    if (!this.state.error) return this.props.children;
     return (
-      <div className="mx-auto my-12 max-w-md rounded-2xl border border-[#E7E2DA] bg-white p-6 text-center shadow-sm">
-        <h2 className="text-lg font-semibold text-stone-900">
-          {i18n.t('common:unexpectedErrorTitle')}
-        </h2>
-        <p className="mt-2 text-sm text-stone-600">{i18n.t('common:unexpectedErrorBody')}</p>
-        <div className="mt-5 flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="min-h-11 rounded-lg bg-[#8B2635] px-4 py-2 text-sm font-medium text-white hover:bg-[#711E2A]"
-          >
-            {i18n.t('common:reload')}
-          </button>
-          <a
-            href="/"
-            className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
-          >
-            {i18n.t('common:goHome')}
-          </a>
-        </div>
-      </div>
+      <StatusPage
+        kind={isChunkLoadError(this.state.error) ? 'update' : 'error'}
+        actions={
+          <>
+            <button type="button" onClick={() => window.location.reload()} className={primaryBtn}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              {i18n.t('common:reload')}
+            </button>
+            <a href="/" className={secondaryBtn}>
+              {i18n.t('common:goHome')}
+            </a>
+          </>
+        }
+      />
     );
   }
 }

@@ -57,8 +57,7 @@ export function Step2DateTimePax({
   onBack,
   onContinue,
 }: Step2DateTimePaxProps) {
-  const { t, i18n } = useTranslation(['booking', 'common', 'errors']);
-  const isKo = i18n.language.startsWith('ko');
+  const { t } = useTranslation(['booking', 'common', 'errors']);
   const days = t('common:days', { returnObjects: true }) as string[];
   const session = useBookingSession(true);
   const sessionReady = session.ready;
@@ -185,7 +184,7 @@ export function Step2DateTimePax({
     return rows;
   }, [hourlyGroups, opHours]);
 
-  const branchName = isKo ? branch.nameI18n.ko : branch.nameI18n.en;
+  const branchName = branch.nameI18n.en;
 
   return (
     <section className="mx-auto max-w-2xl space-y-5">

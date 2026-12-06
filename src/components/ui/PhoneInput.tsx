@@ -27,26 +27,32 @@ export function PhoneInput({
   describedBy,
 }: PhoneInputProps) {
   const { t, i18n } = useTranslation();
-  const isKo = i18n.language.startsWith('ko');
+  const lang = i18n.language;
 
-  const options = useMemo<ComboboxOption[]>(
-    () =>
-      COUNTRY_DIAL_CODES.map((c) => ({
+  const options = useMemo<ComboboxOption[]>(() => {
+    // Country names in the UI language (ja/zh too); en/ko keep the precomputed names.
+    const regionNames =
+      lang !== 'en' && lang !== 'ko' && typeof Intl.DisplayNames !== 'undefined'
+        ? new Intl.DisplayNames([lang, 'en'], { type: 'region' })
+        : null;
+    return COUNTRY_DIAL_CODES.map((c) => {
+      const name = regionNames?.of(c.iso) ?? (lang === 'ko' ? c.nameKo : c.nameEn);
+      return {
         value: c.dial,
         label: c.dial,
-        keywords: [c.dial.slice(1), c.iso, c.nameEn, c.nameKo],
+        keywords: [c.dial.slice(1), c.iso, c.nameEn, c.nameKo, name],
         content: (
           <span className="flex w-full items-center justify-between gap-2 text-sm">
             <span className="flex min-w-0 items-center gap-2">
               <span className="text-sm">{c.flag}</span>
-              <span className="truncate">{isKo ? c.nameKo : c.nameEn}</span>
+              <span className="truncate">{name}</span>
             </span>
             <span className="shrink-0 font-mono font-semibold text-stone-700">{c.dial}</span>
           </span>
         ),
-      })),
-    [isKo],
-  );
+      };
+    });
+  }, [lang]);
   const matchedFlag = COUNTRY_DIAL_CODES.find((c) => c.dial === dialCode)?.flag ?? '🌐';
 
   return (

@@ -24,6 +24,8 @@ export const en = {
     copyFailed: 'Could not copy. Please copy it manually.',
     unexpectedErrorTitle: 'Something went wrong',
     unexpectedErrorBody: 'Please refresh the page or contact wangbijib@gmail.com for assistance.',
+    updateTitle: 'A new version is available',
+    updateBody: 'Reload the page to continue with the latest version.',
     reload: 'Reload Page',
     goHome: 'Start New Booking',
     languageLabel: 'Language',

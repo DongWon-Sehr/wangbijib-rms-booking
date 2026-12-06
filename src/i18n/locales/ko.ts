@@ -24,6 +24,8 @@ export const ko = {
     copyFailed: '복사하지 못했습니다. 직접 복사해 주세요.',
     unexpectedErrorTitle: '문제가 발생했습니다',
     unexpectedErrorBody: '페이지를 새로고침하거나 wangbijib@gmail.com으로 문의해 주세요.',
+    updateTitle: '새 버전이 배포되었습니다',
+    updateBody: '페이지를 새로고침하면 최신 화면으로 이어서 이용할 수 있습니다.',
     reload: '새로고침',
     goHome: '새 예약 시작',
     languageLabel: '언어',

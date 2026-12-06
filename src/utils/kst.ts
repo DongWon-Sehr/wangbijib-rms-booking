@@ -24,7 +24,7 @@ export function formatKstClock(now = new Date()): string {
 }
 
 export function formatKstDateTime(isoUtc: string, locale = 'en'): string {
-  return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : locale, {
     timeZone: 'Asia/Seoul',
     year: 'numeric',
     month: 'short',
