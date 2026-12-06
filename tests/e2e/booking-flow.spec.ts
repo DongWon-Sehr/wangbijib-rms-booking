@@ -1,0 +1,1843 @@
+import { expect, test, type Page } from '@playwright/test';
+import { en } from '../../src/i18n/locales/en';
+import { ja } from '../../src/i18n/locales/ja';
+import { zhHans } from '../../src/i18n/locales/zh-Hans';
+import { zhHant } from '../../src/i18n/locales/zh-Hant';
+
+const BRANCHES = [
+  {
+    id: '11111111-1111-4111-8111-111111111101',
+    slug: 'myeongdong-central',
+    displayOrder: 1,
+    bookingMode: 'ONLINE',
+    isNew: true,
+    nameI18n: { en: 'Wangbijib Myeongdong Central Branch', ko: '왕비집 명동 센터점' },
+    descriptionI18n: { en: 'Charcoal Korean BBQ in Myeongdong.', ko: '명동 숯불 갈비 전문점입니다.' },
+    address: '2nd Floor, 45 Myeongdong 8na-gil, Jung District, Seoul',
+    googleMapLink: 'https://maps.google.com/?q=wangbijib',
+    maxPax: 38,
+    bookingCutoffHours: 6,
+    modifyCutoffMinutes: 30,
+    cancelCutoffMinutes: 1,
+    maxAdvanceDays: 21,
+    promoTextI18n: {
+      en: '🧀 Free Grilling Cheese on BBQ meat orders',
+      ko: '🧀 BBQ 고기 주문 시 구워먹는 치즈 무료 제공',
+    },
+    operatingHours: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+      dayOfWeek,
+      isClosed: false,
+      openTime: '11:30',
+      closeTime: '21:00',
+      breakStartTime: '14:00',
+      breakEndTime: '17:00',
+    })),
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111109',
+    slug: 'myeongdong-main',
+    displayOrder: 9,
+    bookingMode: 'WALK_IN_ONLY',
+    isNew: false,
+    nameI18n: { en: 'Wangbijib Myeongdong Main Store', ko: '왕비집 명동 본점' },
+    descriptionI18n: { en: 'Walk-in only flagship.', ko: '워크인 전용 본점입니다.' },
+    address: '26 Myeongdong 8ga-gil, Jung District, Seoul',
+    googleMapLink: 'https://maps.google.com/?q=wangbijib-main',
+    maxPax: 0,
+    bookingCutoffHours: 6,
+    modifyCutoffMinutes: 30,
+    cancelCutoffMinutes: 1,
+    maxAdvanceDays: 21,
+    promoTextI18n: null,
+    operatingHours: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+      dayOfWeek,
+      isClosed: false,
+      openTime: '11:30',
+      closeTime: '21:00',
+      breakStartTime: null,
+      breakEndTime: null,
+    })),
+  },
+];
+
+interface MockOptions {
+  activeConflict?: boolean;
+  /** Revoke the first issued booking session so the first availability call returns 401. */
+  availability401Once?: boolean;
+  /** First POST /reservations returns 401 BOOKING_SESSION_REQUIRED. */
+  reservation401Once?: boolean;
+  /** Error codes returned (in order) by POST /reservations before it succeeds. */
+  reservationErrors?: string[];
+  /** HTTP statuses returned (in order) by GET /manage/:token before it succeeds. */
+  manageGetStatuses?: number[];
+  manageOverrides?: Record<string, unknown>;
+  /** Error codes returned (in order) by the cancel endpoint before it succeeds. */
+  cancelErrors?: string[];
+  /** First PATCH simulates a change from another tab and returns 409 VERSION_CONFLICT. */
+  patchConflictOnce?: boolean;
+  /** Server clock ahead of the device by this many ms (sent as the Date header). */
+  serverClockAheadMs?: number;
+  /** Initial reservation fields (e.g. pax, reservedDate). */
+  initial?: Record<string, unknown>;
+  /** Initial deposit fields of GET /manage (depositStatus, totalAuthorizedAmountUsd, ...). */
+  deposit?: Record<string, unknown>;
+  /** PATCH answers requiresAdditionalDeposit: true with this reason (amount from the requested pax). */
+  patchReauth?: 'PAX_INCREASE' | 'DATE_EXPIRY' | 'BOTH';
+  /** Error codes returned (in order) by PATCH before it succeeds. */
+  patchErrors?: string[];
+  /** Error codes returned (in order) by authorize-additional before it succeeds. */
+  reauthErrors?: string[];
+  /** Cancel answers depositProcessing: RETRYING (PayPal call failed, outbox retries). */
+  cancelRetrying?: boolean;
+  /** Delay (ms) before POST /reservations/:code/paypal/authorize answers. */
+  authorizeDelayMs?: number;
+  /** Error codes returned (in order, 409) by POST /reservations/:code/paypal/authorize before it succeeds. */
+  authorizeErrors?: string[];
+}
+
+const apiError = (code: string, message = code) => ({ error: { code, message } });
+
+async function mockBookingApi(page: Page, opts: MockOptions = {}) {
+  const rec = {
+    turnstileTokens: [] as string[],
+    availabilitySessions: [] as string[],
+    reservationKeys: [] as string[],
+    cancelKeys: [] as string[],
+    authorizeOrders: [] as string[],
+    reauthOrders: [] as string[],
+    reauthKeys: [] as string[],
+    /** Slots the availability mock reports FULL from now on (tests push to it mid-flow). */
+    fullSlots: [] as string[],
+    /** resumePendingToken of each POST /reservations body (null when absent). */
+    resumeTokens: [] as (string | null)[],
+    releases: [] as { code: string; pendingToken: string }[],
+  };
+  const authorizeErrors = [...(opts.authorizeErrors ?? [])];
+  // The single PENDING_PAYMENT hold the API keeps for this guest (reservation-api.md 4.3.1 reuse rules).
+  let hold: { code: string; token: string; expiresAt: string; orderId: string; amount: number; live: boolean } | null =
+    null;
+  const patchErrors = [...(opts.patchErrors ?? [])];
+  const reauthErrors = [...(opts.reauthErrors ?? [])];
+  let pendingChanges: Record<string, unknown> | null = null;
+  let reauthAmount = 0;
+  const issuedSessions = new Set<string>();
+  let revokeFirstSession = Boolean(opts.availability401Once);
+  let reservation401 = Boolean(opts.reservation401Once);
+  const reservationErrors = [...(opts.reservationErrors ?? [])];
+  const manageGetStatuses = [...(opts.manageGetStatuses ?? [])];
+  const cancelErrors = [...(opts.cancelErrors ?? [])];
+  let patchConflict = Boolean(opts.patchConflictOnce);
+
+  const state = {
+    code: 'WBJ-E2E123',
+    token: 'tok-v1',
+    version: 1,
+    reservedDate: '2026-12-26',
+    slotTime: '18:00',
+    pax: 2,
+    guestName: 'Jane Doe',
+    guestEmail: 'jane@gmail.com',
+    guestPhone: '+14155550199',
+    notes: 'Window seat',
+    status: 'CONFIRMED',
+    ...opts.initial,
+  };
+  const deposit: Record<string, unknown> = {
+    depositStatus: 'NA',
+    totalAuthorizedAmountUsd: 0,
+    depositExpiresAt: null,
+    payments: [],
+    cancellationPreview: null,
+    ...opts.deposit,
+  };
+
+  await page.route('**/api/v1/public/branches', async (route) => {
+    await route.fulfill({ json: { data: BRANCHES } });
+  });
+
+  // Real API verifies the Turnstile token: the old fake `manage-…` / `refresh-…` tokens must fail.
+  await page.route('**/api/v1/public/booking-session', async (route) => {
+    const { turnstileToken } = route.request().postDataJSON() as { turnstileToken: string };
+    rec.turnstileTokens.push(turnstileToken);
+    if (!turnstileToken || /^(manage|refresh)-/.test(turnstileToken)) {
+      await route.fulfill({ status: 422, json: apiError('TURNSTILE_FAILED', 'Turnstile verification failed.') });
+      return;
+    }
+    const sessionToken = `sess-e2e-${rec.turnstileTokens.length}`;
+    issuedSessions.add(sessionToken);
+    await route.fulfill({
+      json: {
+        data: {
+          bookingSessionToken: sessionToken,
+          expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+        },
+      },
+    });
+  });
+
+  await page.route('**/api/v1/public/branches/*/availability*', async (route) => {
+    const session = route.request().headers()['x-booking-session'] ?? '';
+    rec.availabilitySessions.push(session);
+    if (revokeFirstSession && issuedSessions.has(session)) {
+      revokeFirstSession = false;
+      issuedSessions.delete(session);
+    }
+    if (!issuedSessions.has(session)) {
+      await route.fulfill({ status: 401, json: apiError('BOOKING_SESSION_REQUIRED') });
+      return;
+    }
+    const url = new URL(route.request().url());
+    const date = url.searchParams.get('date') ?? '2026-12-26';
+    const pax = Number(url.searchParams.get('pax') ?? '2');
+    await route.fulfill({
+      json: {
+        data: {
+          branchSlug: 'myeongdong-central',
+          date,
+          pax,
+          depositRequired: pax >= 9,
+          depositAmountUsd: pax >= 9 ? 100 : 0,
+          isPublicHoliday: false,
+          holidayName: null,
+          operatingHours: BRANCHES[0]!.operatingHours[0],
+          slots: [
+            { slotTime: '12:00', remainingTeams: 1, status: 'AVAILABLE' },
+            { slotTime: '14:00', remainingTeams: 0, status: 'BREAK_TIME' },
+            { slotTime: '15:00', remainingTeams: 0, status: 'BREAK_TIME' },
+            { slotTime: '16:00', remainingTeams: 0, status: 'BREAK_TIME' },
+            { slotTime: '18:00', remainingTeams: 1, status: 'AVAILABLE' },
+            { slotTime: '19:00', remainingTeams: 1, status: 'AVAILABLE' },
+            { slotTime: '20:00', remainingTeams: 0, status: 'FULL' },
+          ].map((slot) => (rec.fullSlots.includes(slot.slotTime) ? { ...slot, remainingTeams: 0, status: 'FULL' } : slot)),
+        },
+      },
+    });
+  });
+
+  await page.route('**/api/v1/public/reservations', async (route) => {
+    rec.reservationKeys.push(route.request().headers()['idempotency-key'] ?? '');
+    rec.resumeTokens.push((route.request().postDataJSON() as { resumePendingToken?: string | null }).resumePendingToken ?? null);
+    if (reservation401) {
+      reservation401 = false;
+      await route.fulfill({ status: 401, json: apiError('BOOKING_SESSION_REQUIRED') });
+      return;
+    }
+    const nextError = reservationErrors.shift();
+    if (nextError) {
+      await route.fulfill({ status: 409, json: apiError(nextError) });
+      return;
+    }
+    const body9 = route.request().postDataJSON();
+    if (body9.pax >= 9 && !opts.activeConflict) {
+      const serverNow = Date.now() + (opts.serverClockAheadMs ?? 0);
+      const amount = body9.pax >= 20 ? 200 : 100;
+      if (hold?.live && body9.resumePendingToken === hold.token) {
+        // Reuse: same code and expiry (TTL never extended); a new order only when the amount changed.
+        if (hold.amount !== amount) Object.assign(hold, { amount, orderId: `${hold.orderId}-B` });
+      } else {
+        state.code = `WBJ-GRP${rec.reservationKeys.length}`;
+        hold = {
+          code: state.code,
+          token: `ptok-${state.code}`,
+          expiresAt: new Date(serverNow + 10 * 60_000).toISOString(),
+          orderId: `ORDER-${state.code}`,
+          amount,
+          live: true,
+        };
+      }
+      await route.fulfill({
+        status: 201,
+        headers: {
+          date: new Date(serverNow).toUTCString(),
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'Date',
+        },
+        json: {
+          data: {
+            reservationCode: hold.code,
+            status: 'PENDING_PAYMENT',
+            depositStatus: 'PENDING',
+            depositAmountUsd: hold.amount,
+            paymentExpiresAt: hold.expiresAt,
+            paypal: { orderId: hold.orderId },
+            pendingToken: hold.token,
+          },
+        },
+      });
+      return;
+    }
+    if (opts.activeConflict) {
+      await route.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: 'ACTIVE_RESERVATION_EXISTS',
+            message: 'An upcoming active reservation already exists.',
+          },
+        },
+      });
+      return;
+    }
+    const body = route.request().postDataJSON();
+    state.reservedDate = body.reservedDate;
+    state.slotTime = body.slotTime;
+    state.pax = body.pax;
+    state.guestName = body.guestName;
+    state.guestEmail = body.guestEmail;
+    state.guestPhone = body.guestPhone;
+    state.notes = body.notes;
+    await route.fulfill({
+      status: 201,
+      json: {
+        data: {
+          reservationCode: state.code,
+          status: 'CONFIRMED',
+          depositStatus: 'NA',
+          depositAmountUsd: 0,
+          paymentExpiresAt: null,
+          paypal: null,
+        },
+      },
+    });
+  });
+
+  // Register generic /manage/* FIRST because Playwright evaluates routes in LIFO order.
+  await page.route('**/api/v1/public/manage/*', async (route) => {
+    const method = route.request().method();
+    if (method === 'GET') {
+      const failStatus = manageGetStatuses.shift();
+      if (failStatus) {
+        await route.fulfill({
+          status: failStatus,
+          json: apiError(failStatus === 404 ? 'INVALID_MANAGE_TOKEN' : 'INTERNAL_ERROR'),
+        });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          data: {
+            reservationCode: state.code,
+            version: state.version,
+            branch: BRANCHES[0],
+            reservedDate: state.reservedDate,
+            slotTime: state.slotTime,
+            pax: state.pax,
+            guestName: state.guestName,
+            guestEmail: state.guestEmail,
+            guestPhone: state.guestPhone,
+            notes: state.notes,
+            status: state.status,
+            ...deposit,
+            transferredTo: null,
+            canModify: state.status === 'CONFIRMED',
+            canCancel: state.status === 'CONFIRMED',
+            modifyCutoffAt: new Date(Date.now() + 3_600_000).toISOString(),
+            cancelCutoffAt: new Date(Date.now() + 7_200_000).toISOString(),
+            ...opts.manageOverrides,
+          },
+        },
+      });
+      return;
+    }
+
+    if (method === 'PATCH') {
+      const body = route.request().postDataJSON();
+      if (patchConflict) {
+        patchConflict = false;
+        state.pax = 6;
+        state.notes = 'Changed in another tab';
+        state.version += 1;
+        await route.fulfill({ status: 409, json: apiError('VERSION_CONFLICT') });
+        return;
+      }
+      if (body.version !== state.version) {
+        await route.fulfill({ status: 409, json: apiError('VERSION_CONFLICT') });
+        return;
+      }
+      const patchError = patchErrors.shift();
+      if (patchError) {
+        await route.fulfill({ status: 409, json: apiError(patchError) });
+        return;
+      }
+      if (opts.patchReauth && !body.guestEmail) {
+        const current = Number(deposit.totalAuthorizedAmountUsd);
+        const tier = body.pax >= 9 ? 100 + Math.ceil(Math.max(0, body.pax - 19) / 10) * 100 : 0;
+        reauthAmount = Math.max(tier, current);
+        pendingChanges = { reservedDate: body.reservedDate, slotTime: body.slotTime, pax: body.pax, notes: body.notes };
+        const serverNow = Date.now() + (opts.serverClockAheadMs ?? 0);
+        await route.fulfill({
+          headers: { date: new Date(serverNow).toUTCString(), 'access-control-expose-headers': 'Date' },
+          json: {
+            data: {
+              requiresAdditionalDeposit: true,
+              reauthorizationReason: opts.patchReauth,
+              reservationCode: state.code,
+              currentAuthorizedTotalUsd: current,
+              newDepositAmountUsd: reauthAmount,
+              paymentExpiresAt: new Date(serverNow + 10 * 60_000).toISOString(),
+              pendingChanges,
+              paypal: { orderId: `ORDER-RE${rec.reauthOrders.length + 1}`, currency: 'USD', amount: `${reauthAmount}.00` },
+            },
+          },
+        });
+        return;
+      }
+      let rotated: string | null = null;
+      if (body.reservedDate) state.reservedDate = body.reservedDate;
+      if (body.slotTime) state.slotTime = body.slotTime;
+      if (body.pax) state.pax = body.pax;
+      if (body.notes !== undefined) state.notes = body.notes;
+      if (body.guestEmail && body.guestEmail !== state.guestEmail) {
+        state.guestEmail = body.guestEmail;
+        state.token = 'tok-v2';
+        rotated = state.token;
+      }
+      state.version += 1;
+      await route.fulfill({
+        json: {
+          data: {
+            reservationCode: state.code,
+            version: state.version,
+            branch: BRANCHES[0],
+            reservedDate: state.reservedDate,
+            slotTime: state.slotTime,
+            pax: state.pax,
+            guestName: state.guestName,
+            guestEmail: state.guestEmail,
+            guestPhone: state.guestPhone,
+            notes: state.notes,
+            status: state.status,
+            depositStatus: 'NA',
+            totalAuthorizedAmountUsd: 0,
+            depositExpiresAt: null,
+            payments: [],
+            cancellationPreview: null,
+            transferredTo: null,
+            canModify: true,
+            canCancel: true,
+            modifyCutoffAt: new Date(Date.now() + 3_600_000).toISOString(),
+            cancelCutoffAt: new Date(Date.now() + 7_200_000).toISOString(),
+            requiresAdditionalDeposit: false,
+            manageToken: rotated,
+          },
+        },
+      });
+      return;
+    }
+
+    await route.fallback();
+  });
+
+  await page.route('**/api/v1/public/manage/lookup', async (route) => {
+    await route.fulfill({
+      json: {
+        data: {
+          manageToken: state.token,
+          manageUrl: `http://127.0.0.1:4174/r/${state.token}`,
+        },
+      },
+    });
+  });
+
+  await page.route('**/api/v1/public/manage/resend-link', async (route) => {
+    await route.fulfill({
+      json: {
+        data: {
+          message:
+            'If there are upcoming reservations for this email address, their management links have been sent to it.',
+        },
+      },
+    });
+  });
+
+  await page.route('**/api/v1/public/manage/*/cancel', async (route) => {
+    rec.cancelKeys.push(route.request().headers()['idempotency-key'] ?? '');
+    const nextError = cancelErrors.shift();
+    if (nextError) {
+      await route.fulfill({ status: 409, json: apiError(nextError) });
+      return;
+    }
+    state.status = 'CANCELLED';
+    state.version += 1;
+    const preview = deposit.cancellationPreview as
+      | { penaltyRate: number; penaltyAmountUsd: number; releaseAmountUsd: number }
+      | null;
+    let depositStatus = String(deposit.depositStatus);
+    if (depositStatus === 'AUTHORIZED' && preview && !opts.cancelRetrying) {
+      depositStatus = preview.penaltyRate > 0 ? 'CAPTURED' : 'VOIDED';
+      Object.assign(deposit, { depositStatus, cancellationPreview: null });
+    }
+    await route.fulfill({
+      json: {
+        data: {
+          reservationCode: state.code,
+          status: 'CANCELLED',
+          depositStatus,
+          penaltyRate: preview?.penaltyRate ?? 0,
+          capturedAmountUsd: preview?.penaltyAmountUsd ?? 0,
+          releasedAmountUsd: preview?.releaseAmountUsd ?? 0,
+          depositProcessing: opts.cancelRetrying ? 'RETRYING' : 'COMPLETED',
+          cancelledAt: new Date().toISOString(),
+        },
+      },
+    });
+  });
+
+  await page.route('**/api/v1/public/manage/*/paypal/authorize-additional', async (route) => {
+    rec.reauthOrders.push((route.request().postDataJSON() as { orderId: string }).orderId);
+    rec.reauthKeys.push(route.request().headers()['idempotency-key'] ?? '');
+    const nextError = reauthErrors.shift();
+    if (nextError) {
+      const status = nextError === 'PAYMENT_AUTHORIZATION_FAILED' ? 422 : nextError === 'PAYMENT_PROVIDER_ERROR' ? 502 : 409;
+      if (nextError === 'VERSION_CONFLICT') {
+        state.notes = 'Changed in another tab';
+        state.version += 1;
+      }
+      await route.fulfill({ status, json: apiError(nextError) });
+      return;
+    }
+    Object.assign(state, pendingChanges);
+    state.version += 1;
+    const old = Number(deposit.totalAuthorizedAmountUsd);
+    const expiresAt = new Date(Date.now() + 29 * 86_400_000).toISOString();
+    Object.assign(deposit, {
+      depositStatus: 'AUTHORIZED',
+      totalAuthorizedAmountUsd: reauthAmount,
+      depositExpiresAt: expiresAt,
+      payments: [
+        ...(old > 0
+          ? [{ id: 'p1', paymentKind: 'INITIAL', currency: 'USD', authorizedAmountUsd: old, capturedAmountUsd: null, status: 'VOID_PENDING', expiresAt: null }]
+          : []),
+        { id: 'p2', paymentKind: 'INCREMENTAL', currency: 'USD', authorizedAmountUsd: reauthAmount, capturedAmountUsd: null, status: 'AUTHORIZED', expiresAt },
+      ],
+    });
+    await route.fulfill({
+      json: {
+        data: {
+          reservationCode: state.code,
+          status: 'CONFIRMED',
+          reservedDate: state.reservedDate,
+          slotTime: state.slotTime,
+          pax: state.pax,
+          depositStatus: 'AUTHORIZED',
+          totalAuthorizedAmountUsd: reauthAmount,
+          depositExpiresAt: expiresAt,
+        },
+      },
+    });
+  });
+
+  await page.route('**/api/v1/public/reservations/*/release', async (route) => {
+    const { pendingToken } = route.request().postDataJSON() as { pendingToken: string };
+    const code = route.request().url().split('/').at(-2) ?? '';
+    rec.releases.push({ code, pendingToken });
+    if (hold && hold.token === pendingToken) hold.live = false;
+    await route.fulfill({ status: 204, body: '' });
+  });
+
+  await page.route('**/api/v1/public/reservations/*/paypal/authorize', async (route) => {
+    rec.authorizeOrders.push((route.request().postDataJSON() as { orderId: string }).orderId);
+    if (opts.authorizeDelayMs) await new Promise((r) => setTimeout(r, opts.authorizeDelayMs));
+    const authError = authorizeErrors.shift();
+    if (authError) {
+      await route.fulfill({ status: 409, json: apiError(authError) });
+      return;
+    }
+    await route.fulfill({
+      json: { data: { reservationCode: state.code, status: 'CONFIRMED', depositStatus: 'AUTHORIZED' } },
+    });
+  });
+
+  return rec;
+}
+
+const LOCAL_TURNSTILE = /^local-turnstile-token-\d+$/;
+
+test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modify -> email rotate -> cancel)', async ({
+  page,
+}) => {
+  await mockBookingApi(page);
+  await page.goto('/?lang=en');
+
+  // Step 1: WALK_IN_ONLY card is disabled, ONLINE card works
+  const walkInCard = page.getByTestId('branch-card-myeongdong-main');
+  await expect(walkInCard.getByRole('button', { name: 'Not Available' })).toBeDisabled();
+
+  const centralCard = page.getByTestId('branch-card-myeongdong-central');
+  await expect(centralCard).toContainText('Free Grilling Cheese');
+  await centralCard.getByRole('button', { name: 'Select Branch' }).click();
+
+  // Step 2: Lunch/Dinner segmented tabs, single merged break-time region in Lunch tab, hourly slot selection
+  await expect(page.getByRole('tab', { name: /Lunch/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Dinner/ })).toBeVisible();
+  await page.getByRole('tab', { name: /Lunch/ }).click();
+  await expect(page.getByTestId('break-time-region')).toContainText('2:00 PM–5:00 PM');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  // Step 3: English-only validation & email typo one-click fix
+  await page.getByLabel(/Full Name/i).fill('홍길동');
+  await expect(page.getByText(/English letters only/i)).toBeVisible();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+
+  await page.getByLabel(/Email Address/i).fill('jane@gmial.com');
+  await page.getByRole('button', { name: /Did you mean jane@gmail\.com/i }).click();
+  await expect(page.getByTestId('email-domain-select')).toHaveValue('gmail.com');
+  await expect(page.getByTestId('email-submit-preview')).toContainText('jane@gmail.com');
+
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Confirm Reservation' }).click();
+
+  // Step 5: Confirmed page
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-E2E123$/);
+  await expect(page.getByTestId('confirmed-code')).toHaveText('WBJ-E2E123');
+
+  // Copy: label goes Copy -> Copy again (no revert); the result is a toast; a clipboard failure shows an error toast.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied to clipboard' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('WBJ-E2E123');
+  const copyAgain = page.getByRole('button', { name: 'Copy again' });
+  await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 4000 });
+  await expect(copyAgain).toBeVisible();
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
+  });
+  await copyAgain.click();
+  await expect(page.getByTestId('toast')).toHaveText('Could not copy. Please copy it manually.');
+
+  // Navigate to Find My Reservation -> Lookup -> Manage page
+  await page.getByRole('link', { name: 'View My Reservation' }).click();
+  await expect(page).toHaveURL(/\/manage\/find$/);
+  await page.getByLabel(/Reservation Code/i).fill('WBJ-E2E123');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByRole('button', { name: 'Find Reservation' }).click();
+
+  await expect(page).toHaveURL(/\/r\/tok-v1$/);
+  await expect(page.getByTestId('manage-code')).toHaveText('WBJ-E2E123');
+
+  // Modify slot to 19:00 and pax to 4
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill('4');
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
+  await expect(page.getByTestId('manage-datetime')).toContainText('7:00 PM');
+  await expect(page.getByTestId('manage-pax')).toHaveText('4');
+
+  // Edit email rotates URL to /r/tok-v2
+  await page.getByRole('button', { name: 'Edit Email Address' }).click();
+  await page.locator('#edit-email-input').fill('jane.updated@gmail.com');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/\/r\/tok-v2$/);
+  await expect(page.getByTestId('manage-email')).toHaveText('jane.updated@gmail.com');
+
+  // Cancel reservation
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  await page.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
+});
+
+test('deep link (?store=&lang=ko), active reservation conflict modal, and resend-link neutral flow', async ({
+  page,
+}) => {
+  await mockBookingApi(page, { activeConflict: true });
+  await page.goto('/?store=myeongdong-central&lang=ko');
+
+  // Deep link opens directly on Step 2 in Korean
+  await expect(page.getByRole('heading', { name: 'Wangbijib Myeongdong Central Branch' })).toBeVisible();
+  await page.getByRole('tab', { name: /저녁/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: '다음' }).click();
+
+  await page.getByLabel(/성명/i).fill('Jane Doe');
+  await page.getByLabel(/이메일 주소/).fill('jane@gmail.com');
+  await page.getByLabel(/휴대폰/i).fill('4155550199');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: '예약 확정하기' }).click();
+
+  // 409 ACTIVE_RESERVATION_EXISTS modal -> resend tab
+  await expect(page.getByRole('dialog')).toContainText('방문 예정인 예약이 이미 있습니다');
+  await page.getByRole('link', { name: '이메일로 링크 받기' }).click();
+  await expect(page).toHaveURL(/\/manage\/find\?tab=resend$/);
+  await page.locator('#resend-email').fill('jane@gmail.com');
+  await page.getByRole('button', { name: '관리 링크 받기' }).click();
+  await expect(page.getByTestId('resend-success')).toBeVisible();
+});
+
+test('direct /r/:token entry in a fresh context gets a Turnstile-backed session and modifies the slot', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page);
+  await page.goto('/r/tok-v1?lang=en');
+
+  await expect(page.getByTestId('manage-code')).toHaveText('WBJ-E2E123');
+  await expect(page.getByTestId('manage-code')).toHaveAttribute('translate', 'no');
+
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  const slotSelect = page.locator('#mod-slot');
+  await expect(slotSelect.locator('option[value="19:00"]')).toHaveCount(1);
+  await expect(slotSelect).toHaveValue('18:00');
+  // BREAK_TIME and FULL slots are listed but not selectable.
+  await expect(slotSelect.locator('option[value="15:00"]')).toBeDisabled();
+  await expect(slotSelect.locator('option[value="15:00"]')).toContainText('Break Time');
+  await expect(slotSelect.locator('option[value="20:00"]')).toContainText('Sold Out');
+
+  expect(rec.turnstileTokens.length).toBeGreaterThan(0);
+  for (const token of rec.turnstileTokens) expect(token).toMatch(LOCAL_TURNSTILE);
+  expect(rec.availabilitySessions.every((s) => s.startsWith('sess-e2e-'))).toBe(true);
+
+  // Changing the date drops the old slot; Save stays disabled until a new slot is picked.
+  // Must stay inside the native min/max (today .. today + maxAdvanceDays, KST).
+  const newDate = new Date(Date.now() + 9 * 3_600_000 + 2 * 86_400_000).toISOString().slice(0, 10);
+  await page.locator('#mod-date').fill(newDate);
+  await expect(slotSelect).toHaveValue('');
+  const newLabel = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${newDate}T12:00:00Z`));
+  await expect(page.getByTestId('mod-date-label')).toHaveText(newLabel); // spelled-out month next to the native picker
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await slotSelect.selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
+  await expect(page.getByTestId('manage-datetime')).toContainText(newLabel); // e.g. "Wed, Dec 9", never 12/9
+  await expect(page.getByTestId('manage-datetime')).toContainText('7:00 PM');
+});
+
+test('Step 2: 401 on availability re-runs Turnstile and retries once', async ({ page }) => {
+  const rec = await mockBookingApi(page, { availability401Once: true });
+  await page.goto('/?store=myeongdong-central&lang=en');
+
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await expect(page.getByTestId('slot-18:00')).toBeEnabled();
+  await expect(page.getByTestId('slot-18:00')).toHaveAttribute('translate', 'no');
+
+  expect(rec.turnstileTokens).toHaveLength(2);
+  for (const token of rec.turnstileTokens) expect(token).toMatch(LOCAL_TURNSTILE);
+  expect(rec.availabilitySessions.slice(0, 2)).toEqual(['sess-e2e-1', 'sess-e2e-2']);
+});
+
+test('Step 3: 401 re-runs Turnstile, IDEMPOTENCY_IN_PROGRESS retries with the same key', async ({ page }) => {
+  const rec = await mockBookingApi(page, {
+    reservation401Once: true,
+    reservationErrors: ['IDEMPOTENCY_IN_PROGRESS'],
+  });
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Confirm Reservation' }).click();
+
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-E2E123$/);
+  expect(rec.turnstileTokens).toHaveLength(2);
+  for (const token of rec.turnstileTokens) expect(token).toMatch(LOCAL_TURNSTILE);
+  expect(rec.reservationKeys).toHaveLength(3);
+  expect(new Set(rec.reservationKeys).size).toBe(1);
+});
+
+test('Step 3: SLOT_FULL returns to Step 2 and re-fetches that date\'s slots (cache would still show it free)', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { reservationErrors: ['SLOT_FULL'] });
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').check();
+  const before = rec.availabilitySessions.length;
+  await page.getByRole('button', { name: 'Confirm Reservation' }).click();
+  await expect(page.getByText('That time slot is no longer available')).toBeVisible();
+  await expect(page.locator('#pax-input')).toBeVisible();
+  await expect.poll(() => rec.availabilitySessions.length).toBeGreaterThan(before);
+});
+
+test('Step 2: pax field is clamped to the branch max and accepts digits only (no leading 0 / minus)', async ({
+  page,
+}) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  const paxInput = page.locator('#pax-input');
+  const plus = page.getByRole('button', { name: 'Increase guests' });
+  const minus = page.getByRole('button', { name: 'Decrease guests' });
+  await expect(paxInput).toHaveAttribute('inputmode', 'numeric');
+
+  // Typing past the branch max (38) is capped, never flagged afterwards.
+  await paxInput.fill('50');
+  await expect(paxInput).toHaveValue('38');
+  await expect(plus).toBeDisabled();
+  await expect(page.getByTestId('pax-error')).toHaveCount(0);
+  await expect(page.getByTestId('pax-group-contact').getByRole('link', { name: 'wangbijib@gmail.com' })).toHaveAttribute(
+    'href',
+    'mailto:wangbijib@gmail.com',
+  );
+
+  await paxInput.fill('');
+  await paxInput.pressSequentially('012');
+  await expect(paxInput).toHaveValue('12');
+  await paxInput.fill('');
+  await paxInput.pressSequentially('-3');
+  await expect(paxInput).toHaveValue('3');
+  await paxInput.fill('2.5e');
+  await expect(paxInput).toHaveValue('25');
+
+  // Emptied field falls back to the last valid count on blur; minus stops at 1.
+  await paxInput.fill('');
+  await paxInput.blur();
+  await expect(paxInput).toHaveValue('25');
+  await paxInput.fill('1');
+  await expect(minus).toBeDisabled();
+  await plus.click();
+  await expect(paxInput).toHaveValue('2');
+});
+
+test('manage: after the cutoff the buttons stay visible but disabled with the policy text', async ({ page }) => {
+  await mockBookingApi(page, { manageOverrides: { canModify: false, canCancel: true } });
+  await page.goto('/r/tok-v1?lang=en');
+  await expect(page.getByRole('button', { name: 'Modify Reservation' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Cancel Reservation' })).toBeEnabled();
+  await expect(page.getByTestId('cutoff-notice')).toContainText('30 minutes before your visit');
+  // Regular reservation: the same prominent branch notice, without the penalty line.
+  await expect(page.getByTestId('branch-hint')).toContainText("A reservation's branch can't be changed.");
+  await expect(page.getByTestId('branch-penalty-hint')).toHaveCount(0);
+});
+
+test('manage: after the cancel cutoff both buttons are disabled with a contact link', async ({ page }) => {
+  await mockBookingApi(page, { manageOverrides: { canModify: false, canCancel: false } });
+  await page.goto('/r/tok-v1?lang=ko');
+  await expect(page.getByRole('button', { name: '예약 변경' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '예약 취소' })).toBeDisabled();
+  await expect(page.getByTestId('cutoff-notice')).toContainText('셀프 변경·취소 마감 시간이 지났습니다');
+  await expect(page.getByTestId('cutoff-notice').getByRole('link')).toHaveAttribute(
+    'href',
+    'mailto:wangbijib@gmail.com',
+  );
+});
+
+test('manage: only 404 shows the invalid-link screen; 5xx is retryable', async ({ page }) => {
+  await mockBookingApi(page, { manageGetStatuses: [500] });
+  await page.goto('/r/tok-v1?lang=en');
+  await expect(page.getByTestId('manage-load-error')).toBeVisible();
+  await expect(page.getByTestId('manage-invalid-link')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect(page.getByTestId('manage-code')).toHaveText('WBJ-E2E123');
+});
+
+test('manage: 404 shows the invalid-link screen with Find My Reservation', async ({ page }) => {
+  await mockBookingApi(page, { manageGetStatuses: [404] });
+  await page.goto('/r/tok-old?lang=en');
+  await expect(page.getByTestId('manage-invalid-link')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Find My Reservation' }).last()).toHaveAttribute(
+    'href',
+    '/manage/find',
+  );
+});
+
+test('manage: moved reservation card links to Find My Reservation', async ({ page }) => {
+  await mockBookingApi(page, {
+    manageOverrides: {
+      status: 'CANCELLED',
+      depositStatus: 'TRANSFERRED',
+      canModify: false,
+      canCancel: false,
+      transferredTo: { branchNameI18n: { en: 'Wangbijib Jongno Branch', ko: '왕비집 종로점' } },
+    },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  const moved = page.getByTestId('moved-notice');
+  await expect(moved).toContainText('Wangbijib Jongno Branch');
+  await moved.getByRole('link', { name: 'Find My Reservation' }).click();
+  await expect(page).toHaveURL(/\/manage\/find$/);
+});
+
+test('manage: cancel retries IN_PROGRESS with the same key and rotates the key after MISMATCH', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { cancelErrors: ['IDEMPOTENCY_IN_PROGRESS', 'IDEMPOTENCY_MISMATCH'] });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  await page.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  await expect(page.getByRole('alert')).toContainText('Request parameters changed');
+  expect(rec.cancelKeys).toHaveLength(2);
+  expect(rec.cancelKeys[1]).toBe(rec.cancelKeys[0]);
+
+  await page.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
+  expect(rec.cancelKeys).toHaveLength(3);
+  expect(rec.cancelKeys[2]).not.toBe(rec.cancelKeys[1]);
+  // 1–8 bookings (depositStatus NA): no deposit summary, no acknowledgement.
+  await expect(page.getByTestId('cancel-deposit-summary')).toHaveCount(0);
+});
+
+test('manage: VERSION_CONFLICT reloads and refills the modify form', async ({ page }) => {
+  await mockBookingApi(page, { patchConflictOnce: true });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill('3');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('updated elsewhere');
+  await expect(page.locator('#mod-pax')).toHaveValue('6');
+  await expect(page.locator('#mod-notes')).toHaveValue('Changed in another tab');
+  await expect(page.getByTestId('manage-pax')).toHaveText('6');
+
+  await page.locator('#mod-pax').fill('4');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('manage-pax')).toHaveText('4');
+});
+
+test('modals close on Escape and return focus to the opener', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/r/tok-v1?lang=en');
+  const opener = page.getByRole('button', { name: 'Edit Email Address' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Edit Email Address' });
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#edit-email-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+const kstYmd = (daysAhead: number) =>
+  new Date(Date.now() + 9 * 3_600_000 + daysAhead * 86_400_000).toISOString().slice(0, 10);
+
+async function reachGroupStep3(page: Page, pax: string) {
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.locator('#pax-input').fill(pax);
+  // Outside the D-2 penalty window (the wizard defaults to tomorrow).
+  await page.getByTestId(`date-opt-${kstYmd(5)}`).click();
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+}
+
+test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold -> Step 5 deposit card', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { serverClockAheadMs: 10 * 60_000 });
+  await reachGroupStep3(page, '10');
+
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' });
+  await page.getByRole('checkbox').first().check();
+  await expect(submit).toBeDisabled();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.evaluate(() => window.scrollTo(0, 100_000));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await submit.click();
+  // Step 4 opens at the top even though Step 3 was scrolled down to its bottom bar.
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
+
+  // Step 4: expiry is server time + 10 min with the server 10 min ahead; with the Date-header
+  // correction the timer shows ~10:00 (device clock alone would show ~20:00).
+  await expect(page.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:\d\d)$/);
+  // Short summary up front; the full table waits in the closed policy disclosure.
+  await expect(page.getByTestId('cancel-summary')).toContainText('Cancel 3+ days beforeFree');
+  await expect(page.getByTestId('penalty-table')).toBeHidden();
+  await page.getByText('Cancellation & no-show policy', { exact: true }).click();
+  await expect(page.getByTestId('penalty-table')).toContainText('2 days before');
+  await expect(page.getByTestId('penalty-window-warning')).toHaveCount(0);
+  const pay = page.getByTestId('sandbox-paypal-authorize-btn');
+  await expect(pay).toHaveAttribute('aria-disabled', 'true');
+  await page.getByTestId('deposit-consent').check();
+  await pay.click();
+
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  await expect(page.getByTestId('confirmed-deposit-card')).toContainText('$100 USD — Card Hold Active');
+  expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1']);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+});
+
+test('9+ group: Back asks before leaving Step 4 and keeps the hold; a refresh releases it and resumes at Step 3', async ({
+  page,
+}) => {
+  // Requests sent while the page unloads never reach page.route, so record the pagehide release call itself.
+  await page.addInitScript(() => {
+    const orig = window.fetch;
+    window.fetch = (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith('/release')) {
+        localStorage.setItem('e2e_release', JSON.stringify({ url, keepalive: init?.keepalive, body: init?.body }));
+      }
+      return orig(input, init);
+    };
+  });
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '25');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($200 USD)' });
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toHaveText('$200 temporary hold');
+
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  const modal = page.getByTestId('leave-deposit-modal');
+  await expect(modal).toContainText('Your table stays held until the timer runs out');
+  await modal.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+  // Plain Back keeps the hold for reuse: no release call.
+  expect(rec.releases).toEqual([]);
+
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  // pagehide (reload / tab close) frees the seats with the pendingToken; the reload lands on Step 3, details kept.
+  await page.reload();
+  const sent = JSON.parse((await page.evaluate(() => localStorage.getItem('e2e_release'))) ?? 'null');
+  expect(sent).toEqual({
+    url: expect.stringMatching(/\/api\/v1\/public\/reservations\/WBJ-GRP1\/release$/),
+    keepalive: true,
+    body: JSON.stringify({ pendingToken: 'ptok-WBJ-GRP1' }),
+  });
+  await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+  await expect(page.getByTestId('deposit-amount')).toHaveCount(0);
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+});
+
+test('9+ group: browser Back on Step 4 confirms, and resubmitting uses a new Idempotency-Key', async ({ page }) => {
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' });
+  await submit.click();
+  await expect(page.getByTestId('deposit-timer')).toBeVisible();
+
+  await page.goBack();
+  const modal = page.getByTestId('leave-deposit-modal');
+  await modal.getByRole('button', { name: 'Stay and pay' }).click();
+  await expect(page.getByTestId('deposit-timer')).toBeVisible();
+
+  await page.goBack();
+  await modal.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  await submit.click();
+  await expect(page.getByTestId('deposit-timer')).toBeVisible();
+  expect(rec.reservationKeys).toHaveLength(2);
+  expect(rec.reservationKeys[1]).not.toBe(rec.reservationKeys[0]);
+});
+
+test('9+ group: Step 4 countdown; at 00:00 back to Step 2 with the still-free slot kept and details prefilled', async ({ page }) => {
+  await page.clock.install({ time: new Date() });
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+
+  const bar = page.getByTestId('deposit-timer-bar');
+  const timer = page.getByTestId('deposit-timer');
+  await expect(timer).toHaveText(/^(10:00|09:\d\d)$/);
+  await expect(bar).toContainText('Time left');
+  // One bar: the countdown sits in the shared selection bar, which floats in view wherever the page is scrolled.
+  await expect(page.getByTestId('selection-bar').filter({ visible: true })).toHaveCount(0);
+  await expect(bar).toContainText('Myeongdong Central');
+  await expect(bar).toContainText('6:00 PM');
+  const vh = page.viewportSize()!.height;
+  for (const y of [0, 100_000]) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    const box = (await bar.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(vh);
+  }
+  // At the page end the bar sits below the pay button and above the footer (sticky), covering neither.
+  const barBox = (await bar.boundingBox())!;
+  const payBox = (await page.getByTestId('sandbox-paypal-authorize-btn').boundingBox())!;
+  const footerBox = (await page.locator('footer').boundingBox())!;
+  expect(payBox.y + payBox.height).toBeLessThanOrEqual(barBox.y);
+  expect(footerBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+  await expect(bar).not.toHaveAttribute('data-urgent');
+
+  await page.clock.fastForward('05:00');
+  await expect(timer).toHaveText(/^0[45]:\d\d$/);
+  await expect(page.getByTestId('deposit-timer-announcement')).toHaveText('5 minutes left to complete the deposit hold.');
+  await page.clock.fastForward('04:10');
+  await expect(bar).toHaveAttribute('data-urgent', 'true');
+
+  await page.clock.fastForward('00:55');
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByTestId('deposit-expired')).toContainText('Nothing was charged');
+  await expect(page.getByTestId('sandbox-paypal-authorize-btn')).toHaveCount(0);
+  await expect(page.getByTestId('deposit-consent')).toHaveCount(0);
+
+  const before = rec.availabilitySessions.length;
+  await page.getByTestId('deposit-restart-btn').click();
+  // Step 2 re-fetches slots; 18:00 is still free, so it stays selected with no banner.
+  await expect(page.locator('#pax-input')).toBeVisible();
+  await expect.poll(() => rec.availabilitySessions.length).toBeGreaterThan(before);
+  await expect(page.getByTestId('selection-bar').filter({ visible: true })).toContainText('6:00 PM');
+  await expect(page.getByText('That time slot is no longer available')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  await expect(page.getByLabel(/Mobile Phone/i)).toHaveValue('4155550199');
+});
+
+test('9+ group: payment expiry with the slot taken meanwhile clears it on Step 2 with a banner; details kept', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date() });
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+  await expect(page.getByTestId('deposit-timer')).toBeVisible();
+
+  rec.fullSlots.push('18:00');
+  await page.clock.fastForward('10:05');
+  await page.getByTestId('deposit-restart-btn').click();
+  await expect(page.getByText('That time slot is no longer available. Please select another time.')).toBeVisible();
+  const bar = page.getByTestId('selection-bar').filter({ visible: true });
+  await expect(bar).toContainText('Select a time');
+  await expect(bar.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await expect(page.getByTestId('slot-18:00')).toBeDisabled();
+
+  await page.getByTestId('slot-19:00').click();
+  await bar.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+  await expect(page.getByLabel(/Mobile Phone/i)).toHaveValue('4155550199');
+});
+
+test('9+ group: D-1 visit shows the penalty-window warning on Step 4', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.locator('#pax-input').fill('10');
+  await page.getByTestId(`date-opt-${kstYmd(1)}`).click();
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: /Continue to Deposit Hold/ }).click();
+  await expect(page.getByTestId('penalty-window-warning')).toContainText('Your visit is within 2 days');
+});
+
+test('manage: deposit section, penalty branch hint, D-2 date lock and pax-decrease banner', async ({ page }) => {
+  await mockBookingApi(page, {
+    manageOverrides: {
+      reservedDate: kstYmd(1),
+      pax: 12,
+      depositStatus: 'AUTHORIZED',
+      totalAuthorizedAmountUsd: 200,
+      depositExpiresAt: new Date(Date.now() + 20 * 86_400_000).toISOString(),
+      cancellationPreview: { tier: 'D1', penaltyRate: 100, penaltyAmountUsd: 200, releaseAmountUsd: 0 },
+    },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+
+  const deposit = page.getByTestId('deposit-section');
+  await expect(page.getByTestId('deposit-status')).toHaveText('Hold Active');
+  await expect(page.getByTestId('deposit-total')).toHaveText('$200 USD');
+  await expect(deposit).toContainText('Hold valid until');
+  await expect(page.getByTestId('deposit-retained')).toContainText('$200 USD');
+
+  // Time-zone notice once at the top instead of a "KST" suffix after each time.
+  await expect(page.getByTestId('timezone-notice')).toContainText('All times are Korea Standard Time (Seoul)');
+  await expect(page.locator('main')).not.toContainText('KST');
+
+  // Group (penalty window): the common branch notice plus the no-penalty email route.
+  const hint = page.getByTestId('branch-hint').first();
+  await expect(hint).toContainText("A reservation's branch can't be changed.");
+  await expect(hint.getByTestId('branch-penalty-hint')).toContainText('without one');
+  await expect(hint.getByRole('link')).toHaveAttribute('href', /^mailto:wangbijib@gmail\.com\?subject=.*WBJ-E2E123/);
+
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await expect(page.getByTestId('date-lock-banner')).toContainText("Date can't be changed from 2 days before your visit");
+  await expect(page.locator('#mod-date')).toBeDisabled();
+  await expect(page.getByTestId('pax-decrease-banner')).toHaveCount(0);
+  await page.locator('#mod-pax').fill('6');
+  await expect(page.getByTestId('pax-decrease-banner')).toContainText('$200 USD');
+
+  // Saving a decrease goes through the confirm modal first (booking-spec.md 4.2).
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const confirm = page.getByTestId('pax-decrease-modal');
+  await expect(confirm).toContainText('$200 USD');
+  await confirm.getByRole('button', { name: 'Back' }).click();
+  await expect(confirm).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await confirm.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
+});
+
+const groupHold = (days: number, amount: number, expiresInDays = 25) => ({
+  initial: { pax: 12, reservedDate: kstYmd(days) },
+  deposit: {
+    depositStatus: 'AUTHORIZED',
+    totalAuthorizedAmountUsd: amount,
+    depositExpiresAt: new Date(Date.now() + expiresInDays * 86_400_000).toISOString(),
+    payments: [
+      { id: 'p0', paymentKind: 'INITIAL', currency: 'USD', authorizedAmountUsd: amount, capturedAmountUsd: null, status: 'AUTHORIZED', expiresAt: null },
+    ],
+    cancellationPreview: { tier: 'D3_OR_EARLIER', penaltyRate: 0, penaltyAmountUsd: 0, releaseAmountUsd: amount },
+  },
+});
+
+async function saveModify(page: Page, pax: string) {
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill(pax);
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+}
+
+test('9+ modify: pax increase -> AdditionalDepositModal -> stub PayPal re-authorization -> two-holds notice', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { ...groupHold(6, 100), patchReauth: 'PAX_INCREASE', serverClockAheadMs: 10 * 60_000 });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await expect(page.getByText('Guests (1–38)')).toBeVisible();
+  await expect(page.locator('#mod-pax')).toHaveAttribute('max', '38');
+  await page.locator('#mod-pax').fill('22');
+  await expect(page.getByTestId('pax-reauth-notice')).toContainText('$200 USD');
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  const modal = page.getByTestId('additional-deposit-modal');
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole('heading', { name: 'Update Deposit Hold' })).toBeVisible();
+  await expect(modal.getByTestId('reauth-current')).toHaveText('$100');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$200');
+  await expect(modal.getByTestId('reauth-summary')).toContainText('your current $100 hold is released right away');
+  await expect(modal.getByTestId('penalty-table')).toBeHidden();
+  await modal.getByText('Cancellation & no-show policy', { exact: true }).click();
+  await expect(modal.getByTestId('penalty-table')).toBeVisible();
+  // Clock offset from the PATCH Date header: server 10 min ahead still shows ~10:00.
+  await expect(modal.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:\d\d)$/);
+  await page.screenshot({ path: `test-results/reauth-modal-${test.info().project.name}.png` });
+
+  const pay = modal.getByTestId('sandbox-paypal-authorize-btn');
+  await expect(pay).toHaveAttribute('aria-disabled', 'true');
+  await modal.getByTestId('deposit-consent').check();
+  await pay.click();
+
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('action-banner')).toContainText('new deposit hold');
+  await expect(page.getByTestId('manage-pax')).toHaveText('22');
+  await expect(page.getByTestId('deposit-total')).toHaveText('$200 USD');
+  await expect(page.getByTestId('two-holds-notice')).toContainText('two holds may show');
+  expect(rec.reauthOrders).toEqual(['ORDER-RE1']);
+  expect(rec.reauthKeys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_reauth'))).toBeNull();
+  await page.screenshot({ path: `test-results/reauth-done-${test.info().project.name}.png`, fullPage: true });
+});
+
+test('9+ modify: re-authorization survives a refresh; closing keeps the original reservation', async ({ page }) => {
+  const rec = await mockBookingApi(page, { ...groupHold(6, 100), patchReauth: 'PAX_INCREASE' });
+  await page.goto('/r/tok-v1?lang=en');
+  await saveModify(page, '22');
+  const modal = page.getByTestId('additional-deposit-modal');
+  await expect(modal).toBeVisible();
+
+  await page.reload();
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$200');
+  await modal.getByRole('button', { name: 'Close' }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('action-banner')).toContainText('original reservation and deposit hold are unchanged');
+  await expect(page.getByTestId('manage-pax')).toHaveText('12');
+  expect(rec.reauthOrders).toEqual([]);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_reauth'))).toBeNull();
+});
+
+test('9+ modify: date past the hold validity shows the pre-notice and a DATE_EXPIRY modal', async ({ page }) => {
+  await mockBookingApi(page, { ...groupHold(6, 100, 8), patchReauth: 'DATE_EXPIRY' });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await expect(page.getByTestId('date-reauth-notice')).toHaveCount(0);
+  await page.locator('#mod-date').fill(kstYmd(7));
+  await expect(page.getByTestId('date-reauth-notice')).toContainText('new card hold');
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const modal = page.getByTestId('additional-deposit-modal');
+  await expect(modal.getByTestId('reauth-summary')).toContainText('released right away');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$100');
+});
+
+for (const [code, expected, formOpen] of [
+  ['PAYMENT_TTL_EXPIRED', 'window ran out', true],
+  ['SLOT_FULL', 'no longer available', true],
+  ['PAYMENT_AUTHORIZATION_FAILED', 'declined', true],
+  ['VERSION_CONFLICT', 'updated elsewhere', true],
+  ['CUTOFF_EXCEEDED', 'deadline', false],
+] as const) {
+  test(`9+ modify: authorize-additional ${code} closes the modal and keeps the reservation`, async ({ page }) => {
+    await mockBookingApi(page, { ...groupHold(6, 100), patchReauth: 'PAX_INCREASE', reauthErrors: [code] });
+    await page.goto('/r/tok-v1?lang=en');
+    await saveModify(page, '22');
+    const modal = page.getByTestId('additional-deposit-modal');
+    await modal.getByTestId('deposit-consent').check();
+    await modal.getByTestId('sandbox-paypal-authorize-btn').click();
+    // Time ran out: the modal shows the expired message first, then its Continue button closes it.
+    if (code === 'PAYMENT_TTL_EXPIRED') await modal.getByTestId('deposit-restart-btn').click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByTestId('action-banner')).toContainText(expected);
+    await expect(page.getByTestId('manage-pax')).toHaveText('12');
+    await expect(page.locator('#mod-pax')).toHaveCount(formOpen ? 1 : 0);
+    if (code === 'VERSION_CONFLICT') await expect(page.locator('#mod-notes')).toHaveValue('Changed in another tab');
+  });
+}
+
+test('9+ modify: PAYMENT_PROVIDER_ERROR stays in the modal and the retry reuses the Idempotency-Key', async ({ page }) => {
+  const rec = await mockBookingApi(page, { ...groupHold(6, 100), patchReauth: 'PAX_INCREASE', reauthErrors: ['PAYMENT_PROVIDER_ERROR'] });
+  await page.goto('/r/tok-v1?lang=en');
+  await saveModify(page, '22');
+  const modal = page.getByTestId('additional-deposit-modal');
+  await modal.getByTestId('deposit-consent').check();
+  await modal.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(modal.getByRole('alert')).toContainText('temporarily unavailable');
+  await modal.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('manage-pax')).toHaveText('22');
+  expect(rec.reauthKeys).toHaveLength(2);
+  expect(rec.reauthKeys[1]).toBe(rec.reauthKeys[0]);
+});
+
+test('modify: MODIFY_RESTRICTED_PENALTY_WINDOW resets the date and shows the contact link', async ({
+  page,
+}) => {
+  await mockBookingApi(page, { ...groupHold(6, 100), patchErrors: ['MODIFY_RESTRICTED_PENALTY_WINDOW'] });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-date').fill(kstYmd(5));
+  await page.locator('#mod-slot').selectOption('19:00');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const banner = page.getByTestId('action-banner');
+  await expect(banner).toContainText("Date can't be changed from 2 days before your visit");
+  await expect(banner.getByRole('link')).toHaveAttribute('href', 'mailto:wangbijib@gmail.com');
+  await expect(page.locator('#mod-date')).toHaveValue(kstYmd(6));
+});
+
+test('modify: a 1–8 booking increased to 9+ is told about the first deposit hold', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill('8');
+  await expect(page.getByTestId('pax-reauth-notice')).toHaveCount(0);
+  await page.locator('#mod-pax').fill('12');
+  await expect(page.getByTestId('pax-reauth-notice')).toContainText('$100 USD');
+});
+
+const withPreview = (days: number, amount: number, rate: 0 | 50 | 100, tier: string) => {
+  const base = groupHold(days, amount);
+  const penalty = (amount * rate) / 100;
+  return {
+    ...base,
+    deposit: {
+      ...base.deposit,
+      cancellationPreview: { tier, penaltyRate: rate, penaltyAmountUsd: penalty, releaseAmountUsd: amount - penalty },
+    },
+  };
+};
+
+test('cancel deposit D-2: red alert, branch-move mailto, required acknowledgement, charge/release summary', async ({
+  page,
+}) => {
+  await mockBookingApi(page, withPreview(2, 200, 50, 'D2'));
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Reservation?' });
+  const alert = dialog.getByTestId('cancel-penalty-alert');
+  await expect(alert).toHaveAttribute('role', 'alert');
+  await expect(alert).toContainText('2 days before (D-2) · 50%');
+  await expect(dialog.getByTestId('cancel-penalty-amount')).toHaveText('$100 USD');
+  await expect(dialog.getByTestId('cancel-release-amount')).toHaveText('$100 USD');
+  await expect(dialog.getByTestId('cancel-branch-hint').getByRole('link')).toHaveAttribute(
+    'href',
+    /^mailto:wangbijib@gmail\.com\?subject=.*WBJ-E2E123/,
+  );
+  const confirm = dialog.getByRole('button', { name: 'Confirm Cancellation' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByTestId('cancel-penalty-ack').check();
+  await page.screenshot({ path: `test-results/cancel-penalty-${test.info().project.name}.png` });
+  await confirm.click();
+
+  const summary = page.getByTestId('cancel-deposit-summary');
+  await expect(summary).toContainText('Charged (50% penalty)');
+  await expect(summary.getByTestId('cancel-charged')).toHaveText('$100 USD');
+  await expect(summary.getByTestId('cancel-released')).toHaveText('$100 USD');
+  await expect(summary.getByTestId('cancel-release-notice')).toHaveText(
+    /^\$100 USD was charged as the cancellation penalty and the remaining \$100 USD of the hold has been released\./,
+  );
+  await expect(page.getByTestId('cancel-retrying')).toHaveCount(0);
+  await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
+  await expect(page.getByTestId('deposit-status')).toHaveText('Charged');
+  // No misleading "$0 USD authorized" row once the hold is charged/released.
+  await expect(page.getByTestId('deposit-total')).toHaveCount(0);
+  await page.screenshot({ path: `test-results/cancel-summary-${test.info().project.name}.png`, fullPage: true });
+});
+
+test('cancel deposit D-1: 100% charge needs acknowledgement; reopening resets it', async ({ page }) => {
+  await mockBookingApi(page, withPreview(1, 100, 100, 'D1'));
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Reservation?' });
+  await expect(dialog.getByTestId('cancel-penalty-amount')).toHaveText('$100 USD');
+  await expect(dialog.getByTestId('cancel-release-amount')).toHaveText('$0 USD');
+  await dialog.getByTestId('cancel-penalty-ack').check();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  await expect(dialog.getByTestId('cancel-penalty-ack')).not.toBeChecked();
+  await expect(dialog.getByRole('button', { name: 'Confirm Cancellation' })).toBeDisabled();
+});
+
+test('cancel deposit D-3+: free release notice without acknowledgement', async ({ page }) => {
+  await mockBookingApi(page, withPreview(6, 200, 0, 'D3_OR_EARLIER'));
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Reservation?' });
+  await expect(dialog.getByTestId('cancel-free-notice')).toContainText('$200 USD');
+  await expect(dialog.getByTestId('cancel-penalty-alert')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  const summary = page.getByTestId('cancel-deposit-summary');
+  await expect(summary.getByTestId('cancel-charged')).toHaveText('$0 USD');
+  await expect(summary.getByTestId('cancel-released')).toHaveText('$200 USD');
+  await expect(summary.getByTestId('cancel-release-notice')).toHaveText(/^The hold has been released\./);
+});
+
+test('cancel deposit: depositProcessing RETRYING shows the automatic-retry notice', async ({ page }) => {
+  await mockBookingApi(page, { ...withPreview(2, 200, 50, 'D2'), cancelRetrying: true });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Cancel Reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Reservation?' });
+  await dialog.getByTestId('cancel-penalty-ack').check();
+  await dialog.getByRole('button', { name: 'Confirm Cancellation' }).click();
+  await expect(page.getByTestId('cancel-retrying')).toContainText('retried automatically');
+  await expect(page.getByTestId('manage-status')).toHaveText('Cancelled');
+});
+
+test('brand header mirrors the official GNB; lookup + language sit in the bar above the stepper', async ({
+  page,
+  isMobile,
+}) => {
+  await mockBookingApi(page);
+  await page.goto('/?lang=en');
+  await expect(page).toHaveTitle('Reservations | Wangbijib Seoul');
+  const official = 'https://www.wangbijib-restaurant.com';
+  let scope = page.locator('header');
+  if (isMobile) {
+    const burger = page.getByRole('button', { name: 'Open Menu' });
+    await burger.click();
+    scope = page.getByRole('dialog', { name: 'Main menu' });
+    await expect(scope.getByRole('button', { name: 'Close Menu' })).toBeFocused();
+  }
+  const nav = scope.getByRole('navigation', { name: 'Main menu' });
+  await expect(nav.getByRole('link', { name: 'Menu', exact: true })).toHaveAttribute('href', `${official}/menu`);
+  await expect(nav.getByRole('link', { name: 'Branches' })).toHaveAttribute('href', `${official}/branches`);
+  await expect(nav.getByRole('link', { name: 'Reservations' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator(`a[href^="${official}"][target]`)).toHaveCount(0);
+  if (isMobile) {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open Menu' })).toBeFocused();
+  }
+  // Lookup + language sit in the bar under the header, above the stepper, not in the GNB.
+  await expect(page.locator('header').getByRole('link', { name: 'Find My Reservation' })).toHaveCount(0);
+  await expect(page.locator('header').getByRole('combobox')).toHaveCount(0);
+  const bar = page.getByTestId('locale-bar');
+  const barBox = (await bar.boundingBox())!;
+  const headerBox = (await page.locator('header').boundingBox())!;
+  const stepperBox = (await page.getByRole('list', { name: 'Booking progress' }).boundingBox())!;
+  expect(barBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 1);
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(stepperBox.y + 1);
+  // Both items sit on the right: lookup link immediately left of the language selector.
+  const findBox = (await bar.getByRole('link', { name: 'Find My Reservation' }).boundingBox())!;
+  const langBox = (await bar.getByRole('combobox', { name: 'Language' }).boundingBox())!;
+  expect(findBox.x + findBox.width).toBeLessThanOrEqual(langBox.x);
+  expect(findBox.x).toBeGreaterThan(barBox.x + barBox.width / 3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // Custom listbox (no native <select>): click to open, pick an option; keyboard works too.
+  await bar.getByRole('combobox', { name: 'Language' }).click();
+  await bar.getByRole('option', { name: '한국어' }).click();
+  await expect(bar.getByRole('link', { name: '예약 조회' })).toBeVisible();
+  const langKo = bar.getByRole('combobox', { name: '언어' });
+  await expect(langKo).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await bar.getByRole('link', { name: 'Find My Reservation' }).click();
+  await expect(page).toHaveURL(/\/manage\/find$/);
+  await expect(page.getByTestId('locale-bar').getByRole('combobox', { name: 'Language' })).toBeVisible();
+  // Footer is logo only (no links, no ticker).
+  await expect(page.locator('footer').getByRole('img', { name: 'Wangbijib' })).toBeVisible();
+  await expect(page.locator('footer a')).toHaveCount(0);
+});
+
+test('Step 3 focus: Full Name on arrival, domain pick jumps to the next field, Custom focuses its input', async ({
+  page,
+}) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel(/Full Name/i)).toBeFocused();
+
+  await page.getByLabel(/Email Address/i).fill('jane');
+  const domain = page.getByRole('combobox', { name: 'Email domain' });
+  await domain.click();
+  await domain.pressSequentially('gm');
+  const list = page.getByTestId('email-domain-select-listbox');
+  await expect(list.getByRole('option')).toHaveText(['gmail.com', 'Custom domain']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(domain).toHaveValue('gmail.com');
+  await expect(page.getByRole('combobox', { name: 'Country dial code' })).toBeFocused();
+  await expect(page.getByTestId('email-submit-preview')).toContainText('jane@gmail.com');
+
+  // Custom is pinned at the bottom even when the filter matches nothing.
+  await domain.click();
+  await domain.pressSequentially('nomatch');
+  await expect(list.getByRole('option')).toHaveText(['Custom domain']);
+  await list.getByRole('option', { name: 'Custom domain' }).click();
+  const custom = page.getByTestId('email-custom-domain');
+  await expect(custom).toBeFocused();
+  await custom.fill('company.com');
+  await expect(page.getByTestId('email-submit-preview')).toContainText('jane@company.com');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('Back sits top-right in the step header on Steps 2, 3 and 4', async ({ page }) => {
+  await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  expect((await back.boundingBox())!.y).toBeLessThan((await page.getByLabel(/Full Name/i).boundingBox())!.y);
+
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  await expect(back).toHaveCount(1);
+  // Above the reservation summary and the PayPal button, like Steps 2/3.
+  const backBox = (await back.boundingBox())!;
+  expect(backBox.y).toBeLessThan((await page.getByTestId('deposit-amount').boundingBox())!.y);
+  expect(backBox.y).toBeLessThan((await page.getByTestId('sandbox-paypal-authorize-btn').boundingBox())!.y);
+});
+
+test('top clock shows "Current time" in Seoul and turns over within a second of the minute change', async ({ page }) => {
+  // 2026-12-07 15:29:58 KST
+  await page.clock.install({ time: new Date('2026-12-07T06:29:58Z') });
+  await mockBookingApi(page);
+  await page.goto('/?lang=en');
+  const now = page.getByTestId('seoul-now');
+  await expect(now).toHaveText('Current timeMon, Dec 7, 3:29 PM');
+  await page.clock.fastForward(3_000);
+  await expect(now).toHaveText('Current timeMon, Dec 7, 3:30 PM');
+});
+
+test('one bottom selection bar on Steps 2 and 3; Step 3 CTA lives in it and waits for valid input', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  // Meal tabs carry no remaining-slot counts.
+  await expect(page.getByRole('tab')).toHaveText(['Lunch (~4:50 PM)', 'Dinner (5:00 PM~)']);
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  const bar = page.getByTestId('selection-bar').filter({ visible: true });
+  await expect(bar).toContainText('Wangbijib Myeongdong Central Branch');
+  await expect(bar).toContainText('6:00 PM');
+  await bar.getByRole('button', { name: 'Continue' }).click();
+
+  // Step 3: no summary at the top, no submit button in the page body; the bar holds the CTA.
+  await expect(page.getByTestId('step3-summary-datetime')).toHaveCount(0);
+  await expect(page.locator('form button[type=submit]')).toHaveCount(0);
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toContainText('Wangbijib Myeongdong Central Branch');
+  await expect(bar).toContainText('2 guests');
+  const cta = bar.getByRole('button', { name: 'Confirm Reservation' });
+  await expect(cta).toBeDisabled();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await expect(cta).toBeDisabled();
+  await page.getByRole('checkbox').check();
+  await expect(cta).toBeEnabled();
+  await page.getByLabel(/Full Name/i).fill('홍길동');
+  await expect(cta).toBeDisabled();
+});
+
+test('Step 3 fields: blue focus, red border + glow when invalid (kept after blur), untouched empty fields stay neutral', async ({
+  page,
+}) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  const name = page.getByLabel(/Full Name/i);
+  const email = page.getByLabel(/Email Address/i);
+  await expect(name).toBeFocused();
+  await expect(name).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
+  await expect(name).not.toHaveAttribute('aria-invalid', 'true');
+
+  await name.fill('홍길동');
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+  await expect(name).toHaveAccessibleDescription(/English letters only/);
+  await email.click();
+  // Still red after blur, with the glow.
+  await expect(name).toHaveCSS('border-top-color', 'rgb(239, 68, 68)');
+  await expect(name).toHaveCSS('box-shadow', /rgba\(239, 68, 68/);
+  // Email is focused and untouched: blue, not red.
+  await expect(email).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(email).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
+
+  // Leaving the email group with an incomplete address marks it (and its domain Combobox) invalid.
+  await email.fill('jane');
+  await page.getByLabel(/Mobile Phone/i).click();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('combobox', { name: 'Email domain' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('Please enter a valid email address.')).toBeVisible();
+
+  await name.fill('Jane Doe');
+  await expect(name).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('9+ group: Step 4 consent gates the pay button with a visible hint; paying goes loading -> confirmed with no other screen', async ({
+  page,
+}) => {
+  await mockBookingApi(page, { authorizeDelayMs: 800 });
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+
+  // Unchecked consent: the button reads as disabled; clicking it explains why and marks the checkbox.
+  const pay = page.getByTestId('sandbox-paypal-authorize-btn');
+  const consent = page.getByTestId('deposit-consent');
+  await expect(pay).toHaveAttribute('aria-disabled', 'true');
+  await pay.click({ force: true }); // aria-disabled stays clickable so it can explain itself
+  await expect(page.getByText('Please agree to the terms above to continue.')).toBeVisible();
+  await expect(consent).toHaveAttribute('aria-invalid', 'true');
+  await expect(consent).toBeFocused();
+  await consent.check();
+  await expect(page.getByText('Please agree to the terms above to continue.')).toHaveCount(0);
+  await expect(pay).not.toHaveAttribute('aria-disabled', 'true');
+
+  // Record every screen shown between paying and the confirmed page.
+  await page.evaluate(() => {
+    const w = window as unknown as { seen: string[] };
+    w.seen = [];
+    const note = () => {
+      const name = document.getElementById('guest-name');
+      if (name && name.offsetParent !== null) w.seen.push('step3');
+      if (document.querySelector('[data-testid="deposit-expired"]')) w.seen.push('expired');
+      if (document.querySelector('[role="alert"]')) w.seen.push('alert');
+      if (document.querySelector('#pax-input')) w.seen.push('step2');
+    };
+    new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  await pay.click();
+  await expect(page.getByTestId('deposit-authorizing')).toBeVisible();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  await expect(page.getByTestId('confirmed-code')).toHaveText('WBJ-GRP1');
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([]);
+});
+
+test('9+ group: Back from Step 4 (also after a refresh) returns to Step 3 with every entered detail kept', async ({
+  page,
+}) => {
+  await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  // Custom domain, non-default dial code and notes: every field the guest can fill.
+  await page.getByLabel(/Email Address/i).fill('jane');
+  const domain = page.getByRole('combobox', { name: 'Email domain' });
+  await domain.click();
+  await page.getByTestId('email-domain-select-listbox').getByRole('option', { name: 'Custom domain' }).click();
+  await page.getByTestId('email-custom-domain').fill('company.com');
+  const dial = page.getByRole('combobox', { name: 'Country dial code' });
+  await dial.click();
+  await dial.pressSequentially('82');
+  await page.keyboard.press('Enter');
+  await page.getByLabel(/Mobile Phone/i).fill('1012345678');
+  await page.locator('#guest-notes').fill('Window seat please');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+
+  const expectKept = async () => {
+    await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+    await expect(page.getByLabel(/Full Name/i)).toHaveValue('Jane Doe');
+    await expect(page.getByLabel(/Email Address/i)).toHaveValue('jane');
+    await expect(domain).toHaveValue('Custom domain');
+    await expect(page.getByTestId('email-custom-domain')).toHaveValue('company.com');
+    await expect(dial).toHaveValue('+82');
+    await expect(page.getByLabel(/Mobile Phone/i)).toHaveValue('1012345678');
+    await expect(page.locator('#guest-notes')).toHaveValue('Window seat please');
+  };
+  const goBackFromStep4 = async () => {
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByTestId('leave-deposit-modal').getByRole('button', { name: 'Go back' }).click();
+  };
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' });
+
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  await goBackFromStep4();
+  await expectKept();
+
+  // A refresh on Step 4 releases the hold and remounts the wizard on Step 3, rebuilt from storage.
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+  await page.reload();
+  await expectKept();
+});
+
+async function submitGroupStep3(page: Page, amount = 100) {
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: `Continue to Deposit Hold ($${amount} USD)` }).click();
+  await expect(page.getByTestId('deposit-amount')).toBeVisible();
+}
+
+async function backToStep3(page: Page) {
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByTestId('leave-deposit-modal').getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('heading', { name: 'Guest Details' })).toBeVisible();
+}
+
+test('9+ group: Back -> resubmit reuses the hold with resumePendingToken; the countdown continues, not restarts', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+  await expect(page.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:5\d)$/);
+  await page.waitForTimeout(2_200);
+
+  await backToStep3(page);
+  await submitGroupStep3(page);
+  // Same hold (code + expiry from the latest response): the timer kept running instead of jumping back to 10:00.
+  await expect(page.getByTestId('deposit-timer')).toHaveText(/^09:5[0-7]$/);
+  expect(rec.resumeTokens).toEqual([null, 'ptok-WBJ-GRP1']);
+  expect(rec.reservationKeys[1]).not.toBe(rec.reservationKeys[0]);
+  expect(rec.releases).toEqual([]);
+
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1']);
+});
+
+test('9+ group: starting over from Step 4 (Reservations / logo reset) releases the hold', async ({ page, isMobile }) => {
+  const rec = await mockBookingApi(page);
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+
+  if (isMobile) await page.getByRole('button', { name: 'Open Menu' }).click();
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Reservations' }).click();
+  await expect(page.getByRole('heading', { name: 'Select a Branch' })).toBeVisible();
+  await expect.poll(() => rec.releases).toEqual([{ code: 'WBJ-GRP1', pendingToken: 'ptok-WBJ-GRP1' }]);
+  expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
+});
+
+test('9+ group: a superseded PayPal order shows the retry message; Back -> resubmit continues with the latest order', async ({
+  page,
+}) => {
+  const rec = await mockBookingApi(page, { authorizeErrors: ['PAYMENT_ORDER_SUPERSEDED'] });
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(page.getByText('This payment was replaced by a newer one')).toBeVisible();
+  await expect(page).not.toHaveURL(/\/confirmed\//);
+
+  await backToStep3(page);
+  await submitGroupStep3(page);
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  expect(rec.resumeTokens).toEqual([null, 'ptok-WBJ-GRP1']);
+  expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1', 'ORDER-WBJ-GRP1']);
+});
+
+// i18n: ja / zh-Hans / zh-Hant through Steps 1–4 with no horizontal overflow (also at 360px) and no raw keys.
+const SHOT_DIR = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.I18N_SHOT_DIR;
+const EN_KEY_NAMES = (function names(o: unknown): string[] {
+  return o && typeof o === 'object'
+    ? Object.entries(o).flatMap(([k, v]) => (Array.isArray(v) || typeof v !== 'object' ? [k] : [k, ...names(v)]))
+    : [];
+})(en).filter((k) => /^[a-z]+[A-Z]/.test(k) && k.length > 6);
+
+for (const [code, L, branchHeading] of [
+  ['ja', ja, '店舗を選択'],
+  ['zh-hans', zhHans, '选择门店'],
+  ['zh-Hant', zhHant, '選擇分店'],
+] as const) {
+  test(`i18n ${code}: Steps 1–4 render translated, without overflow or raw keys`, async ({ page, isMobile }) => {
+    await mockBookingApi(page);
+    const canonical = code === 'zh-hans' ? 'zh-Hans' : code; // ?lang= accepts lowercase variants
+    const check = async (step: number) => {
+      await page.waitForTimeout(200);
+      const text = await page.locator('body').innerText();
+      expect(text).not.toMatch(/\b(?:common|booking|manage|errors)[:.][a-zA-Z]/);
+      for (const key of EN_KEY_NAMES) expect(text, key).not.toContain(key);
+      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await overflow()).toBeLessThanOrEqual(0);
+      if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/i18n-${canonical}-${isMobile ? 'mobile' : 'desktop'}-step${step}.png`, fullPage: true });
+      if (isMobile) {
+        await page.setViewportSize({ width: 360, height: 780 });
+        expect(await overflow(), `360px step ${step}`).toBeLessThanOrEqual(0);
+        await page.setViewportSize({ width: 390, height: 664 });
+      }
+    };
+
+    await page.goto(`/?lang=${code}`);
+    await expect(page.getByRole('heading', { name: branchHeading })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', canonical);
+    await expect(page).toHaveTitle(L.common.pageTitle);
+    // Branch names are never translated.
+    await expect(page.getByTestId('branch-card-myeongdong-central')).toContainText('Wangbijib Myeongdong Central Branch');
+    await check(1);
+
+    await page.getByTestId('branch-card-myeongdong-central').getByRole('button', { name: L.booking.selectBranch }).click();
+    await expect(page.getByRole('heading', { name: 'Wangbijib Myeongdong Central Branch' })).toBeVisible();
+    await page.locator('#pax-input').fill('10');
+    await page.getByTestId(`date-opt-${kstYmd(5)}`).click();
+    await page.getByRole('tab').filter({ hasText: L.booking.dinnerSection }).click();
+    await page.getByTestId('slot-18:00').click();
+    await check(2);
+
+    await page.getByRole('button', { name: L.common.continue, exact: true }).click();
+    await expect(page.getByRole('heading', { name: L.booking.step3Title })).toBeVisible();
+    await page.locator('#guest-name').fill('Jane Doe');
+    await page.locator('#guest-email').fill('jane@gmail.com');
+    await page.locator('#guest-phone').fill('4155550199');
+    await page.getByRole('checkbox').first().check();
+    await page.getByTestId('group-deposit-consent').check();
+    await check(3);
+
+    await page.getByRole('button', { name: L.booking.continueToDeposit.replace('{{amount}}', '100') }).click();
+    await expect(page.getByTestId('deposit-amount')).toBeVisible();
+    await page.getByText(L.booking.policyDisclosure, { exact: true }).click();
+    await expect(page.getByTestId('penalty-table')).toContainText(L.booking.penaltyTableRows[1].tier);
+    await check(4);
+  });
+}
+
+test('unknown URL shows the shared 404 page with booking and lookup links', async ({ page }) => {
+  await page.goto('/no-such-page');
+  const p = page.getByTestId('status-page');
+  await expect(p).toHaveAttribute('data-kind', 'notFound');
+  await expect(p).toContainText('404');
+  await expect(p.getByRole('link')).toHaveCount(2);
+});

@@ -1,7 +1,7 @@
 # Wangbijib RMS Booking
 
-**버전:** Draft 0.9  
-**최근작성일:** 2026.12.04 10:07:57  
+**버전:** Draft 0.11  
+**최근작성일:** 2026.12.05 22:32:05  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집(Wangbijib) 및 한식 왕비집(Hansik Wangbijib) **해외(외국인) 고객** 을 위한 온라인 예약 웹 애플리케이션입니다. *(국내 고객은 캐치테이블·네이버예약 별도 운영)* 기존 Elfsight 예약 위젯을 대체하며, Cloudflare Pages(`https://booking.wangbijib-restaurant.com`)에 배포됩니다.
@@ -9,7 +9,7 @@
 ## 주요 기능
 
 - **실시간 온라인 예약:** 지점별 예약 모드(`bookingMode`: `ONLINE` / `WALK_IN_ONLY`)·요일 운영시간·브레이크타임(`branch_operating_hours`)·한국 공휴일(지점 설정 시 일요일 운영시간 적용, 날짜 선택기 `Public holiday` 라벨)·일자별 슬롯 오버라이드(`slot_overrides`)·최대 인원(1~79인, 최대 21일 전, 신규 예약 방문 **6시간 전** 마감) 및 **10분 단위** **Lunch (~16:50) / Dinner (17:00~)** 2섹션 슬롯(기본 슬롯당 1팀) 실시간 조회
-- **단체 예약 보증금 가승인 (9인 이상):** PayPal JS SDK 지연 로딩 및 어댑터(`DepositPaymentAdapter`) 기반 인라인 게스트 카드 가승인(`AUTHORIZE`, `depositAmountUsd` 기준, 15분 결제 TTL)
+- **단체 예약 보증금 가승인 (9인 이상):** PayPal JS SDK 지연 로딩 및 어댑터(`DepositPaymentAdapter`) 기반 인라인 게스트 카드 가승인(`AUTHORIZE`, `depositAmountUsd` 기준, 10분 결제 TTL, Step 4 남은 시간 카운트다운)
 - **비회원 셀프 예약 관리:** 확인 이메일 전용 보안 링크(`/r/:token`)로 예약 조회 및 셀프 **변경(방문 30분 전 마감, 일시 변경 대상 슬롯은 신규 6시간 전 기준 적용)** · **취소(방문 1분 전 마감)** ·이메일 주소 셀프 수정(방문 시각 전까지, 30분 변경 마감과 별도), 보증금 예약의 인원 증가 또는 보증금 유효기간을 넘는 날짜 연기 시 인라인 카드 재승인(`AdditionalDepositModal`, 재승인 1회로 함께 처리), 예약 조회(`/manage/find`: 예약번호 + 이메일 또는 전화번호로 즉시 조회, 이메일만 입력 시 예약 목록·기존 관리 링크 메일 발송), 고객당 방문 예정 예약 1건 제한(`409 ACTIVE_RESERVATION_EXISTS`). 예약자 이름은 영문만 입력(영문·공백·`.`·`-`·`'`), 이름·전화번호·지점은 셀프 변경 불가(지점 변경은 취소 후 재예약)
 - **다국어 · 글로벌 입력 보조 · 한국 표준시(KST):** 통합 JSONB 지점 다국어(`nameI18n`, `descriptionI18n`, `promoTextI18n`) 및 영어 기본·한국어 우선 지원(일본어·중국어 확장 및 `en` 폴백), Damerau-Levenshtein 기반 글로벌·아시아 15개 도메인 이메일 오타 감지, 전 구간 `Asia/Seoul (KST)` 표기 및 Step 2 Live KST 시계 제공
 
@@ -18,6 +18,15 @@
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS
 - **Hosting:** Cloudflare Pages (`booking.wangbijib-restaurant.com`)
 - **API 연동:** `wangbijib-rms-api` (`https://api.wangbijib-restaurant.com/api/v1`, `wangbijib-rms-api`에 커밋된 `openapi.json` 스냅샷 기반 타입 생성 및 CI 드리프트 검증 — 운영 서버 `/openapi.json`은 비활성화)
+
+## 테스트
+
+- `pnpm test` (Vitest 단위), `pnpm test:e2e` (Playwright, API는 `page.route` 목 — CI에서 실행)
+- **Live E2E (실제 스택, `pnpm test:e2e:live`):** `tests/e2e-live/` + `playwright.live.config.ts`. 목 없이 로컬 API·DB·booking dev 서버에 붙어 예약 생성·조회·변경·이메일 수정·취소, 9인+ 스텁 가승인·재가승인·위약금 3구간 취소, 오류(슬롯 마감·중복 예약·마감 시간·무효 링크·`429`), ko/en, ESC를 모바일·데스크톱으로 검증한다. CI 대상이 아니다.
+  - 준비: api `.env`에 `APP_ENV=local`, `TURNSTILE_SECRET_KEY`·PayPal 키 비움(우회 토큰·`FakePaymentAdapter`), `EMAIL_DRY_RUN=true`, **`TRUST_PROXY=true`** → `pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm dev`. booking `.env`는 `.env.example` 그대로(`VITE_API_BASE_URL=http://localhost:3000/api/v1`, Turnstile·PayPal 키 비움) → `pnpm dev`(5174).
+  - API는 IP 기준 Rate Limit이 있어 스위트가 브라우저 컨텍스트마다 API 요청에 임의의 `X-Forwarded-For`를 붙인다(응답은 건드리지 않는 통과 라우트). 그래서 API를 `TRUST_PROXY=true`로 띄워야 한다(로컬 전용, 운영·dev 서버 설정과 무관).
+  - 환경변수: `LIVE_BOOKING_URL`(기본 `http://localhost:5174`), `LIVE_API_URL`(기본 `http://localhost:3000`). 고유 이메일 `qa+<run>-<n>@example.com`·임의 전화번호·KST 기준 날짜를 쓰고, `myeongdong-central`·`hansik-central`·`myeongdong-yukho` 지점만 예약한다(console 실제 스택 스위트가 나머지 지점 설정을 바꾼다).
+  - 시간 의존: 신규 예약 마감(6시간) 테스트는 오늘 남은 슬롯이 없으면 skip 된다. 9인+ `D-1`·`D-2` 위약금 테스트는 내일·모레 빈 슬롯이 필요하다.
 
 ## 관련 문서
 
