@@ -1,4 +1,4 @@
-import { ExternalLink, Mail, Pencil, XCircle } from 'lucide-react';
+import { CalendarX, ExternalLink, Mail, MapPin, Pencil, XCircle } from 'lucide-react';
 import { primaryBtn, StatusPage } from '../../components/StatusPage';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -166,7 +166,14 @@ export function ManageDetailPage() {
           setModDate(detail.reservedDate);
           setModSlot(detail.slotTime);
           void query.refetch();
-          setActionBanner({ type: 'err', text: <Trans i18nKey="manage:dateLockedBanner" components={{ mail: contactMailLink }} /> });
+          setActionBanner({
+            type: 'err',
+            text: (
+              <>
+                <strong>{t('manage:dateLockedTitle')}</strong> <Trans i18nKey="manage:dateLockedBanner" components={{ mail: contactMailLink }} />
+              </>
+            ),
+          });
           return;
         }
         setActionBanner({
@@ -365,17 +372,27 @@ export function ManageDetailPage() {
   const branchMailHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
     t('manage:branchChangeMailSubject', { code: detail.reservationCode }),
   )}`;
-  const branchHint = penaltyNow ? (
-    <p data-testid="branch-hint" className="pt-1 font-medium text-red-800">
-      <Trans
-        i18nKey="manage:changeBranchPenaltyHint"
-        components={{ mail: <a href={branchMailHref} className="font-semibold underline" translate="no" /> }}
-      />
-    </p>
-  ) : (
-    <p data-testid="branch-hint" className="pt-1 text-stone-500">
-      {t('manage:changeBranchHint')}
-    </p>
+  // Same notice for every reservation; inside the penalty window it adds the no-penalty email route.
+  const branchHint = (
+    <div
+      role="note"
+      data-testid="branch-hint"
+      className="flex gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sm text-sky-950"
+    >
+      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+      <div className="space-y-1">
+        <p className="font-semibold">{t('manage:changeBranchTitle')}</p>
+        <p>{t('manage:changeBranchHint')}</p>
+        {penaltyNow && (
+          <p data-testid="branch-penalty-hint" className="font-medium text-red-800">
+            <Trans
+              i18nKey="manage:changeBranchPenaltyHint"
+              components={{ mail: <a href={branchMailHref} className="font-semibold underline" translate="no" /> }}
+            />
+          </p>
+        )}
+      </div>
+    </div>
   );
 
   return (
@@ -487,7 +504,7 @@ export function ManageDetailPage() {
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:dateLabel')}</span>
           <span className="font-semibold text-stone-900" data-testid="manage-datetime" translate="no">
-            {detail.reservedDate} ({days[getKstWeekdayIndex(detail.reservedDate)]}) · {detail.slotTime} KST
+            {detail.reservedDate} ({days[getKstWeekdayIndex(detail.reservedDate)]}) · {detail.slotTime}
           </span>
         </div>
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
@@ -562,7 +579,7 @@ export function ManageDetailPage() {
             <div className="flex justify-between gap-4 text-xs">
               <span className="text-stone-600">{t('manage:depositExpiresAt')}</span>
               <span className="font-semibold text-stone-800">
-                {formatKstDateTime(detail.depositExpiresAt, i18n.language)} KST
+                {formatKstDateTime(detail.depositExpiresAt, i18n.language)}
               </span>
             </div>
           )}
@@ -596,8 +613,8 @@ export function ManageDetailPage() {
           <div className="space-y-1 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs text-stone-600">
             <p>{t('manage:modifyCutoffNotice', { time: formatKstDateTime(detail.modifyCutoffAt, i18n.language) })}</p>
             <p>{t('manage:cancelCutoffNotice', { time: formatKstDateTime(detail.cancelCutoffAt, i18n.language) })}</p>
-            {branchHint}
           </div>
+          {branchHint}
 
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <button
@@ -671,12 +688,22 @@ export function ManageDetailPage() {
               </button>
             </div>
           )}
-          <div className="text-xs">{branchHint}</div>
           {dateLocked && (
-            <p role="note" data-testid="date-lock-banner" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-              <Trans i18nKey="manage:dateLockedBanner" components={{ mail: mailLink }} />
-            </p>
+            <div
+              role="note"
+              data-testid="date-lock-banner"
+              className="flex gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-950"
+            >
+              <CalendarX className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="font-semibold">{t('manage:dateLockedTitle')}</p>
+                <p>
+                  <Trans i18nKey="manage:dateLockedBanner" components={{ mail: mailLink }} />
+                </p>
+              </div>
+            </div>
           )}
+          {branchHint}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="mod-date" className="block text-xs font-semibold text-stone-700">
@@ -747,7 +774,7 @@ export function ManageDetailPage() {
               {modifySlots.map((s) => {
                 const selectable = s.status === 'AVAILABLE' || isOwnSlot(s.slotTime);
                 const label = selectable
-                  ? `${s.slotTime} KST`
+                  ? s.slotTime
                   : `${s.slotTime} · ${s.status === 'BREAK_TIME' ? t('booking:breakTimeLabel') : t('booking:soldOut')}`;
                 return (
                   <option key={s.slotTime} value={s.slotTime} disabled={!selectable}>

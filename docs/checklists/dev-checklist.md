@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.23  
-**최근작성일:** 2026.12.06 10:09:34  
+**버전:** Draft 0.24  
+**최근작성일:** 2026.12.06 15:58:33  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -116,4 +116,5 @@
 - [ ] prod Pages 배포, `booking.` CNAME
 - [ ] Squarespace `/reservations`에서 Elfsight 제거 → 새 예약 페이지로 교체 (7절 대체 매핑표 확인)
 - [ ] Squarespace 내비게이션 `Reservations` 링크를 `https://booking.wangbijib-restaurant.com` 으로 변경하고 **새 탭에서 열기 끄기**. 모바일 메뉴 헤더 버튼 `Reservations`(현재 `dev-booking.`)도 운영 주소·같은 탭으로 변경 (booking-spec 1.2절)
+- [x] 시간대·관리 화면 안내 피드백(2026.12.06): 시각 뒤 `KST` 전부 제거 + 모든 화면 상단 "한국 표준시(서울) 기준 · 현재 HH:mm" 안내(Step 2 개별 시계 제거), 단체 D-2 날짜 변경 불가 안내 간결화(제목 + 한 줄, 주황 상자), 지점 변경 안내를 일반·단체 공통 파란 상자로 강조(위약금 구간은 이메일 문의 줄 추가) — 5개 언어
 - [x] 공통 상태 화면 `StatusPage`(콘솔과 동일 디자인): 404·렌더링 오류·지점/관리 상세 첫 로딩 실패·새 버전(청크 로드 실패 1회 자동 새로고침), 다국어 `updateTitle`/`updateBody`, e2e 404 (2026.12.06, 로컬 미커밋)

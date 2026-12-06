@@ -803,6 +803,9 @@ test('manage: after the cutoff the buttons stay visible but disabled with the po
   await expect(page.getByRole('button', { name: 'Modify Reservation' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Cancel Reservation' })).toBeEnabled();
   await expect(page.getByTestId('cutoff-notice')).toContainText('30 minutes before your visit');
+  // Regular reservation: the same prominent branch notice, without the penalty line.
+  await expect(page.getByTestId('branch-hint')).toContainText('Please cancel this reservation and make a new booking.');
+  await expect(page.getByTestId('branch-penalty-hint')).toHaveCount(0);
 });
 
 test('manage: after the cancel cutoff both buttons are disabled with a contact link', async ({ page }) => {
@@ -1042,7 +1045,7 @@ test('9+ group: Step 4 countdown; at 00:00 back to Step 2 with the still-free sl
   // One bar: the countdown sits in the shared selection bar, which floats in view wherever the page is scrolled.
   await expect(page.getByTestId('selection-bar').filter({ visible: true })).toHaveCount(0);
   await expect(bar).toContainText('Myeongdong Central');
-  await expect(bar).toContainText('18:00 KST');
+  await expect(bar).toContainText('18:00');
   const vh = page.viewportSize()!.height;
   for (const y of [0, 100_000]) {
     await page.evaluate((top) => window.scrollTo(0, top), y);
@@ -1075,7 +1078,7 @@ test('9+ group: Step 4 countdown; at 00:00 back to Step 2 with the still-free sl
   // Step 2 re-fetches slots; 18:00 is still free, so it stays selected with no banner.
   await expect(page.locator('#pax-input')).toBeVisible();
   await expect.poll(() => rec.availabilitySessions.length).toBeGreaterThan(before);
-  await expect(page.getByTestId('selection-bar').filter({ visible: true })).toContainText('18:00 KST');
+  await expect(page.getByTestId('selection-bar').filter({ visible: true })).toContainText('18:00');
   await expect(page.getByText('That time slot is no longer available')).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -1146,12 +1149,18 @@ test('manage: deposit section, penalty branch hint, D-2 date lock and pax-decrea
   await expect(deposit).toContainText('Hold valid until');
   await expect(page.getByTestId('deposit-retained')).toContainText('$200 USD');
 
+  // Time-zone notice once at the top instead of a "KST" suffix after each time.
+  await expect(page.getByTestId('timezone-notice')).toContainText('All times are Korea Standard Time (Seoul)');
+  await expect(page.locator('main')).not.toContainText('KST');
+
+  // Group (penalty window): the common branch notice plus the no-penalty email route.
   const hint = page.getByTestId('branch-hint').first();
-  await expect(hint).toContainText("please don't cancel");
+  await expect(hint).toContainText('Please cancel this reservation and make a new booking.');
+  await expect(hint.getByTestId('branch-penalty-hint')).toContainText('without one');
   await expect(hint.getByRole('link')).toHaveAttribute('href', /^mailto:wangbijib@gmail\.com\?subject=.*WBJ-E2E123/);
 
   await page.getByRole('button', { name: 'Modify Reservation' }).click();
-  await expect(page.getByTestId('date-lock-banner')).toBeVisible();
+  await expect(page.getByTestId('date-lock-banner')).toContainText("Date can't be changed from 2 days before your visit");
   await expect(page.locator('#mod-date')).toBeDisabled();
   await expect(page.getByTestId('pax-decrease-banner')).toHaveCount(0);
   await page.locator('#mod-pax').fill('6');
@@ -1311,7 +1320,7 @@ test('modify: MODIFY_RESTRICTED_PENALTY_WINDOW resets the date and shows the con
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
   const banner = page.getByTestId('action-banner');
-  await expect(banner).toContainText('cannot be changed online');
+  await expect(banner).toContainText("Date can't be changed from 2 days before your visit");
   await expect(banner.getByRole('link')).toHaveAttribute('href', 'mailto:wangbijib@gmail.com');
   await expect(page.locator('#mod-date')).toHaveValue(kstYmd(6));
 });
@@ -1531,7 +1540,7 @@ test('one bottom selection bar on Steps 2 and 3; Step 3 CTA lives in it and wait
   await page.getByTestId('slot-18:00').click();
   const bar = page.getByTestId('selection-bar').filter({ visible: true });
   await expect(bar).toContainText('Wangbijib Myeongdong Central Branch');
-  await expect(bar).toContainText('18:00 KST');
+  await expect(bar).toContainText('18:00');
   await bar.getByRole('button', { name: 'Continue' }).click();
 
   // Step 3: no summary at the top, no submit button in the page body; the bar holds the CTA.

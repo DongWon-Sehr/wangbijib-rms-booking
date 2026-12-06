@@ -2,6 +2,7 @@ import { Globe, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { Combobox } from '../ui/Combobox';
+import { LiveKstClock } from '../ui/LiveKstClock';
 import { currentLocale, LOCALE_LABELS, setAppLocale, SUPPORTED_LOCALES, type SupportedLocale } from '../../i18n';
 
 const LOCALE_OPTIONS = SUPPORTED_LOCALES.map((code) => ({ value: code, label: LOCALE_LABELS[code], lang: code }));
@@ -19,8 +20,9 @@ export function LocaleBar() {
   return (
     <div
       data-testid="locale-bar"
-      className="mx-auto flex max-w-4xl items-center justify-end gap-3 px-4 pt-3 text-[13px] text-stone-600 sm:text-sm"
+      className="mx-auto flex max-w-4xl flex-wrap items-center justify-end gap-x-3 px-4 pt-3 text-[13px] text-stone-600 sm:text-sm"
     >
+      <LiveKstClock className="order-last w-full sm:order-first sm:mr-auto sm:w-auto" />
       <Link
         to="/manage/find"
         aria-current={pathname === '/manage/find' ? 'page' : undefined}

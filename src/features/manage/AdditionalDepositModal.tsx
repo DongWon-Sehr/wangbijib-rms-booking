@@ -109,7 +109,7 @@ export function AdditionalDepositModal({
         onBack={onClose}
       >
         <p className="-mt-2 text-sm text-stone-600" translate="no">
-          {changes.reservedDate} · {changes.slotTime} KST · {t('common:guestCount', { count: changes.pax })}
+          {changes.reservedDate} · {changes.slotTime} · {t('common:guestCount', { count: changes.pax })}
         </p>
         <div data-testid="reauth-summary" className="space-y-3 rounded-xl border-2 border-[#8B2635]/30 bg-[#FAF8F5] p-4">
           <div className="flex items-center justify-center gap-4 text-center">

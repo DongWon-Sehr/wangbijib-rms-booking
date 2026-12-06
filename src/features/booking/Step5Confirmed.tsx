@@ -115,7 +115,7 @@ export function Step5Confirmed() {
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">
           <span className="text-stone-500">{t('booking:dateLabel')}</span>
           <span className="font-semibold text-stone-900">
-            {summary.reservedDate} ({days[getKstWeekdayIndex(summary.reservedDate)]}) · {summary.slotTime} KST
+            {summary.reservedDate} ({days[getKstWeekdayIndex(summary.reservedDate)]}) · {summary.slotTime}
           </span>
         </div>
         <div className="flex justify-between gap-4 border-b border-stone-100 pb-2.5">

@@ -5,7 +5,6 @@ import { ApiError } from '../../api/client';
 import { useAvailability, type PublicBranch } from '../../api/queries';
 import { useBookingSession } from '../../api/useBookingSession';
 import { BackButton } from '../../components/ui/BackButton';
-import { LiveKstClock } from '../../components/ui/LiveKstClock';
 import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { addDaysYmd, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
@@ -272,8 +271,6 @@ export function Step2DateTimePax({
           </div>
         )}
       </div>
-
-      <LiveKstClock />
 
       {!sessionReady && <TurnstileBox onToken={session.onToken} resetSignal={session.resetSignal} />}
 
