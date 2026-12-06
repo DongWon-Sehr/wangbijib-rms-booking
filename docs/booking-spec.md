@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.38  
-**최근작성일:** 2026.12.06 10:09:34  
+**버전:** Draft 0.39  
+**최근작성일:** 2026.12.06 15:58:33  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -30,7 +30,7 @@
     - 기존 헤더의 `Official Site` 새 탭 링크는 제거했다(로고·메뉴가 공식 사이트로 같은 탭 복귀). Step 5의 `Back to Official Site` 링크도 같은 탭이다. 예약 사이트 → 공식 사이트 링크는 모두 같은 탭이며, 새 탭은 외부 소셜(Instagram)과 Google 지도만 허용한다.
   - **푸터(`BrandFooter`):** 공식 푸터(영업시간·지점·소셜 3열, 하단 스크롤 띠)는 따라 하지 않고 가운데 공식 로고만 둔다(높이 70px, 상하 여백 48px, 대체 텍스트 `Wangbijib`, 링크 없음). 링크·주소·소셜·띠·저작권 문구는 두지 않는다.
   - **파비콘·제목·글꼴:** 공식 사이트 파비콘(소유주 로고, Squarespace에 올린 1000×1000 이미지)을 받아 `public/favicon.png`(48px)·`public/apple-touch-icon.png`(180px)로 둔다(공식에는 apple-touch-icon 지정이 없어 같은 이미지로 생성). 문서 제목은 공식 패턴 `<페이지> | <사이트>` 를 따라 `Reservations | Wangbijib Seoul`(ko `예약 | Wangbijib Seoul`, ja `ご予約 | Wangbijib Seoul`, zh-Hans `预订 | Wangbijib Seoul`, zh-Hant `線上訂位 | Wangbijib Seoul`)이며 언어 변경 시 제목과 `<html lang>`(활성 코드)을 함께 갱신한다. 공식 글꼴은 Squarespace 라이선스의 Adobe Fonts(Typekit) `acumin-pro-semi-condensed`(본문·메뉴)와 `kepler-std-condensed-display`(대형 제목)라 재사용할 수 없으므로, Playwright로 무료 후보(Barlow·Archivo·IBM Plex·Fira·Roboto·Open Sans·Sofia·Saira 등 Semi/Condensed 계열)를 공식 메뉴 글자 폭·모양과 비교해 가장 가까운 **Encode Sans Semi Condensed** (OFL, 400·600, `@fontsource` 자체 호스팅, CSP 변경 없음, 15px 기준 `Menu`·`Reservations` 폭이 공식과 1px 이내)를 사이트 전체 기본 글꼴로 쓴다(한글은 시스템 글꼴로 대체). Encode Sans에는 CJK 글리프가 없으므로 `body:lang(ja|zh-Hans|zh-Hant)`에서 언어별 시스템 글꼴(ja `Hiragino Sans`·`Noto Sans JP`·`Yu Gothic`·`Meiryo`, zh-Hans `PingFang SC`·`Noto Sans SC`·`Microsoft YaHei`, zh-Hant `PingFang TC`·`Noto Sans TC`·`Microsoft JhengHei`)로 대체해 한자가 한국어 자형(`Noto Sans KR`)으로 그려지지 않게 한다(웹폰트 추가 없음). 페이지 배경은 공식과 같은 흰색(`#FFFFFF`)이며 버튼 등 예약 UI 강조색(`#8B2635`)은 유지한다.
-  - **가독성 (구체화):** 고령 외국인 고객도 읽기 쉽게 Step 1~3 본문은 16px 이상, 지점명·섹션 제목 18~20px, 지점 메타(최대 인원·오늘 영업시간·주소)·도움말·오류 문구는 14~16px에 `stone-700` 이상 진한 색(실제 내용에 `stone-400/500` 금지, WCAG AA 4.5:1 이상)을 쓴다. 버튼·날짜 칩·시간 버튼·인원 스테퍼는 터치 영역 48px 이상, 입력칸은 16px(iOS 확대 방지)·높이 48px. Step 1 안내는 한 줄("방문일 기준 최대 21일 전부터 예약할 수 있습니다(한국 시간).")로 줄이고 신규 6시간·변경 30분·취소 1분 전 마감은 접이식 "예약 마감 시간" 안에 둔다. Step 2 KST 안내는 한 줄("한국 시간(KST) 기준 · 현재 HH:mm"), Turnstile 위젯은 가운데 정렬. 스텝바 라벨은 진행·완료 단계를 굵고 진하게 표시한다. 레이아웃·브랜드색은 그대로다.
+  - **가독성 (구체화):** 고령 외국인 고객도 읽기 쉽게 Step 1~3 본문은 16px 이상, 지점명·섹션 제목 18~20px, 지점 메타(최대 인원·오늘 영업시간·주소)·도움말·오류 문구는 14~16px에 `stone-700` 이상 진한 색(실제 내용에 `stone-400/500` 금지, WCAG AA 4.5:1 이상)을 쓴다. 버튼·날짜 칩·시간 버튼·인원 스테퍼는 터치 영역 48px 이상, 입력칸은 16px(iOS 확대 방지)·높이 48px. Step 1 안내는 한 줄("방문일 기준 최대 21일 전부터 예약할 수 있습니다(한국 시간).")로 줄이고 신규 6시간·변경 30분·취소 1분 전 마감은 접이식 "예약 마감 시간" 안에 둔다. 시간대 안내는 모든 화면 상단(예약 조회·언어 선택 줄)에 한 줄("모든 시간은 한국 표준시(서울) 기준입니다 · 현재 HH:mm")로 표시한다(5.2절), Turnstile 위젯은 가운데 정렬. 스텝바 라벨은 진행·완료 단계를 굵고 진하게 표시한다. 레이아웃·브랜드색은 그대로다.
   - **Squarespace 측 설정(운영 컷오버 시):** 공식 사이트 `Reservations` 메뉴 링크를 `https://booking.wangbijib-restaurant.com` 으로 바꾸고 **새 탭에서 열기(Open in new tab)를 끈다**. 모바일 메뉴 상단의 헤더 버튼 `Reservations`(현재 `https://dev-booking.wangbijib-restaurant.com/`)도 운영 주소로 바꾸고 새 탭을 끈다.
   - **교차 도메인 분석(analytics):** 보류. 공식 사이트 제작자와 협의 후 결정한다(예약 사이트에는 현재 분석 스크립트 없음).
   - 해외 여행객 대다수가 모바일 브라우저·인앱 브라우저로 접속하므로 360px~430px 뷰포트를 기본 레이아웃으로 설계하고, 데스크톱에서는 중앙 정렬 컨테이너(`max-w-2xl` / Step 1 카드 그리드 `max-w-4xl`)로 확장한다.
@@ -119,7 +119,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 #### 2) 날짜(`reservedDate`) 선택
 - 모든 날짜 계산은 **KST(`Asia/Seoul`) 자정** 기준으로 수행한다.
 - **선택 가능 범위 (`maxAdvanceDays = 21`, 전 인원 통일):** `todayKST`부터 `todayKST + 21일`까지만 선택 가능하며, **과거 날짜와 21일 초과 날짜는 캘린더에서 비활성화** 한다.
-- 상단에 `All dates and times are in Korea Standard Time (KST, UTC+9)` 고정 배너와 함께 **Live KST 시계** (예: `Current Seoul Time: 20:20 KST`, 1초/1분 자동 갱신)를 표시해 해외 체류 고객의 시차 착오를 방지한다.
+- 시간대 안내는 Step 2가 아니라 모든 화면 상단 공통 줄에 표시한다(5.2절). 날짜 라벨에는 `(KST)`를 붙이지 않는다.
 - 날짜 또는 인원이 변경될 때마다 `GET /public/branches/:slug/availability?date=YYYY-MM-DD&pax=N`을 호출한다(TanStack Query v5 `placeholderData: keepPreviousData` 적용으로 슬롯 전환 시 깜빡임 방지).
 - **공휴일 표시:** 선택한 날짜의 `availability` 응답이 `isPublicHoliday: true`이면 날짜 선택기의 해당 날짜와 슬롯 목록 상단에 작은 `Public holiday` 라벨(`holidayName` 병기, 예: `Public holiday · 추석`)을 표시한다. 라벨은 안내용이며 선택 가능 여부는 `slots[]` 결과를 그대로 따른다.
 
@@ -252,7 +252,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 - **헤더:** 체크 아이콘 + `Reservation Confirmed` + 예약번호(`reservationCode`, 예: `WBJ-8K3P2M`, 원클릭 복사 버튼). 공통 `CopyButton`: 처음 `복사`(Copy), 한 번 복사한 뒤에는 `다시 복사`(Copy again)로 바뀌고 되돌아가지 않는다. 결과는 화면 위 가운데 토스트(약 2초, 하단 선택 바와 겹치지 않음, `role="status"`/`aria-live`)로 "클립보드에 복사되었습니다"를, 실패하면 빨간 토스트로 "복사하지 못했습니다. 직접 복사해 주세요."를 알린다.
 - **예약번호 보관 강조:** 예약번호를 큰 글꼴·강조 박스로 표시하고 "예약번호를 꼭 보관해 주세요. 예약 조회(`/manage/find`)에서 예약번호와 이메일 또는 전화번호로 언제든 예약을 확인·변경·취소할 수 있습니다." 안내를 함께 노출한다.
-- **예약 상세 카드:** 지점명, 주소 + `Google Maps` 링크, 방문 일시(`YYYY-MM-DD HH:mm KST`), 인원, 예약자명·이메일·연락처, 요청사항.
+- **예약 상세 카드:** 지점명, 주소 + `Google Maps` 링크, 방문 일시(`YYYY-MM-DD HH:mm`, 시각 뒤 `KST` 없음), 인원, 예약자명·이메일·연락처, 요청사항.
 - **단체 보증금 카드 (9인 이상):** `${depositAmountUsd} USD — Card Hold Active` + "정상 방문 시 매장에서 수동 즉시 해제(`Void`)하거나, **방문 예정일 후 3일 이내 노쇼 처리가 없으면 시스템이 자동 해제(`Auto-Void`, 청구 `$0`)** 합니다. 방문 3일 전(`D-3 23:59 KST`) 이전 취소 시에도 100% 해제(`Void`, 수수료 `$0`)되며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일 소요될 수 있습니다. `D-2` 취소 시 50% 청구(`Partial Capture`), `D-1`·당일 취소 및 노쇼 시 100% 청구(`Full Capture`). `D-2` 이후 날짜 변경은 셀프 불가(인원 축소 시 기존 보증금 변동 없이 유지, 인원 증가로 구간 상승 시 새 전체 보증금으로 재가승인 가능)." 안내.
 - **관리 링크 이메일 안내:** "`{guestEmail}`로 예약 확인 메일(`noreply@wangbijib-restaurant.com`)을 발송했습니다. 메일 내 **Manage Reservation** 링크를 통해 회원가입 없이 예약을 조회·변경·취소할 수 있습니다. 메일이 보이지 않으면 스팸함을 확인하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요. 이메일 주소가 틀렸다면 조회 후 직접 수정할 수 있습니다."
 - **하단 액션:** 캘린더 추가(`.ics` 파일 다운로드, `TZID=Asia/Seoul`), `View My Reservation`(`/manage/find` 예약 조회로 이동, 확인 메일의 **Manage Reservation** 링크로도 관리 가능 안내), `Back to Official Website`. *(고객당 방문 예정 예약 1건 제한 때문에 추가 예약 버튼은 두지 않는다.)*
@@ -292,20 +292,20 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - **지점 확장 정보 (`branch`):** 응답의 `branch` 확장 필드(`slug`, `nameI18n`, `address`, `googleMapLink`, `maxPax`, `bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`, `maxAdvanceDays`)를 활용해 추가 API 호출 없이 지점 주소·Google Maps 링크·최대 인원·마감 기준을 렌더링한다.
   - 예약번호, 방문 일시(KST), 인원, 예약자 정보, 요청사항.
   - **지점 이동된 원래 예약 (`transferredTo !== null`):** 매장이 다른 지점으로 이동 처리한 원래 예약(`status = "CANCELLED"`, `depositStatus = "TRANSFERRED"`)은 일반 취소 화면 대신 *"이 예약은 {transferredTo.branchNameI18n.en}으로 이동되었습니다 — 새 예약 확인 메일을 확인하세요."* (`This reservation has been moved to {branch}. Please check the new confirmation email.`) 안내 카드를 표시한다. 새 예약번호·새 관리 링크는 이 화면에 노출하지 않으며(`BOOKING_TRANSFERRED` 메일로만 전달), 변경·취소 버튼은 숨긴다. 메일을 찾지 못한 고객을 위해 `/manage/find`(예약 조회·링크 재발송) 이동 버튼만 둔다.
-  - **지점 변경 안내 (조회 화면 상시 표시, `CONFIRMED` 예약):** 예약 상세 아래에 *"다른 지점으로 변경을 원하시면 기존 예약을 취소한 뒤 새로 예약해 주세요."* (`To change to a different branch, please cancel this reservation and make a new booking.`)를 표시한다(고객당 방문 예정 예약 1건 제한 때문에 취소가 먼저여야 새 예약이 가능하다). 단, 지금 취소하면 위약금이 발생하는 경우(`cancellationPreview.penaltyAmountUsd > 0`)에는 이 문구 대신 *"지금 취소하면 위약금이 발생합니다. 지점 변경은 취소하지 말고 예약번호와 함께 wangbijib@gmail.com으로 문의해 주세요."* (`Cancelling now incurs a penalty. To change branches, please don't cancel — email wangbijib@gmail.com with your reservation code.`)와 `mailto:` 링크(제목에 예약번호 자동 입력)를 표시한다. 희망하는 새 날짜가 현재 보증금 가승인 유효기간을 넘으면 매장이 바로 이동할 수 없으며(`409 REAUTHORIZATION_REQUIRED`), 고객에게 관리 링크에서 날짜 변경(카드 재승인)을 먼저 하도록 안내한다.
+  - **지점 변경 안내 (조회 화면 상시 표시, `CONFIRMED` 예약 — 일반·단체 공통):** 변경·취소 마감 박스 아래, 버튼 위에 눈에 띄는 파란 안내 상자(지도 핀 아이콘, 14px)로 제목 *"지점을 바꾸고 싶으신가요?"* (`Want a different branch?`)와 *"지점은 온라인으로 변경할 수 없습니다. 이 예약을 취소한 뒤 새로 예약해 주세요."* (`Branches can't be changed online. Please cancel this reservation and make a new booking.`)를 표시한다(고객당 방문 예정 예약 1건 제한 때문에 취소가 먼저여야 새 예약이 가능하다). 지금 취소하면 위약금이 발생하는 경우(`cancellationPreview.penaltyAmountUsd > 0`)에는 같은 상자 안에 빨간 줄로 *"지금 취소하면 위약금이 발생합니다. 위약금 없이 지점을 바꾸려면 취소하지 말고 예약번호와 함께 wangbijib@gmail.com으로 문의해 주세요."* 와 `mailto:` 링크(제목에 예약번호 자동 입력)를 **추가** 한다. 희망하는 새 날짜가 현재 보증금 가승인 유효기간을 넘으면 매장이 바로 이동할 수 없으며(`409 REAUTHORIZATION_REQUIRED`), 고객에게 관리 링크에서 날짜 변경(카드 재승인)을 먼저 하도록 안내한다.
   - 변경·취소 가능 마감 시각 및 위약금 상태 안내: 변경 마감(`Modify available until {modifyCutoffAt in KST}`, 기존 방문 시각 **30분 전** ) 및 취소 마감(`Cancel available until {cancelCutoffAt in KST}`, 기존 방문 시각 **1분 전** )을 각각 표시하며, 보증금이 걸린 예약인 경우 `cancellationPreview` 기준 현재 취소 위약금 구간(`0%` / `50%` / `100%`, 원래 `totalAuthorizedAmountUsd` 기준)과 `D-2` 이후 **날짜 변경 제한** 여부를 함께 안내한다.
 
 ### 4.2 셀프 예약 변경 (`PATCH /public/manage/:token`)
 - `canModify === true`인 `CONFIRMED` 예약(기존 방문 시각 **30분 전** 이전)에서만 `Modify Reservation` 버튼 활성화.
 - 변경 요청에는 마지막으로 조회한 `version`을 포함한다. `409 VERSION_CONFLICT`(다른 탭·매장에서 먼저 변경됨, 또는 증원 재가승인 대기 중 다른 변경 발생) 시 최신 예약을 재조회해 변경 폼을 다시 채우고 재시도를 안내한다. 대기 중이던 재가승인 주문은 서버에서 자동 만료되며 새 카드 홀드는 남지 않는다.
-- 동일 지점 내에서 날짜·시간(해당 지점 `availability` 실시간 재조회)·인원(`1..min(branch.maxPax, 79)`)·요청사항 수정 가능. **지점 변경은 고객이 직접 할 수 없으며** 변경 폼 상단에도 4.1절과 같은 지점 변경 안내(기본: 취소 후 새로 예약 / 위약금 발생 시: 취소하지 말고 이메일 문의)를 표시한다. 이메일 문의 시 매장 직원이 위약금 없이 지점 이동을 처리한다(새 예약번호와 새 관리 링크가 담긴 이동 안내 메일 1통이 발송되고 보증금 홀드는 그대로 옮겨짐). 단, 새 날짜가 현재 보증금 가승인 유효기간을 넘으면 매장이 바로 이동할 수 없어(`409 REAUTHORIZATION_REQUIRED`) 고객에게 관리 링크에서 날짜 변경(카드 재승인)을 먼저 요청한다.
+- 동일 지점 내에서 날짜·시간(해당 지점 `availability` 실시간 재조회)·인원(`1..min(branch.maxPax, 79)`)·요청사항 수정 가능. **지점 변경은 고객이 직접 할 수 없으며** 변경 폼 상단에도 4.1절과 같은 지점 변경 안내 상자(공통: 취소 후 새로 예약 / 위약금 발생 시 이메일 문의 줄 추가)를 표시한다. 이메일 문의 시 매장 직원이 위약금 없이 지점 이동을 처리한다(새 예약번호와 새 관리 링크가 담긴 이동 안내 메일 1통이 발송되고 보증금 홀드는 그대로 옮겨짐). 단, 새 날짜가 현재 보증금 가승인 유효기간을 넘으면 매장이 바로 이동할 수 없어(`409 REAUTHORIZATION_REQUIRED`) 고객에게 관리 링크에서 날짜 변경(카드 재승인)을 먼저 요청한다.
 - **이메일 주소 수정 (`guestEmail`):** `Modify Reservation` 버튼(`canModify`·30분 마감 적용)과 분리된 별도 `이메일 주소 수정` 버튼을 관리 화면에 두어, `CONFIRMED` 예약이면 방문 시각 전까지 고객이 직접 이메일 오타 등을 고칠 수 있다(이메일 링크·예약 조회 어느 경로로 들어와도 가능, 이메일만 바꾸는 요청은 30분 변경 마감과 무관하게 허용). 이름·전화번호는 고객이 수정할 수 없으며 매장 문의로 안내한다.
   - Step 3과 같은 형식 검증·도메인 오타 감지를 적용하고, 저장 전 확인 모달에 "이메일을 바꾸면 기존 관리 링크는 모두 무효화되고 새 주소로 새 확인 메일이 발송됩니다." 안내를 표시한다.
   - 성공 시 응답의 새 `manageToken`으로 현재 URL을 `/r/:newToken`으로 교체(`history.replace`)해 세션을 이어가고, "이메일 주소가 변경되었습니다. 이전 링크는 더 이상 사용할 수 없으며, 새 주소로 새 확인 메일을 보냈습니다." 안내를 표시한다.
 - **위약금 구간 진입 후 날짜 변경(연기) 우회 차단 (`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`):**
   - 인원 축소로 보증금이 줄어들지 않으므로 `D-2` 이후 위약금 구간 차단(`409 MODIFY_RESTRICTED_PENALTY_WINDOW`)은 **날짜 변경(연기)에만 적용** 된다.
   - 보증금 예약(`depositStatus === "AUTHORIZED"`)이 `D-2 00:00 KST` 이후(`daysUntilVisit <= 2`)에 진입하면 변경 폼에서 **날짜 선택기만 비활성화** 하고, **동일 날짜 내 시간 변경** (새 대상 슬롯이 방문 6시간 전 마감 충족 시), **인원 증감** (구간 상승 시 새 전체 금액 재가승인 포함, 인원 축소 시 기존 보증금 유지), **요청사항(`notes`) 수정** 은 변경 마감(30분 전)까지 모두 셀프로 허용한다.
-  - 날짜 선택기 비활성 영역에 안내 배너("방문 2일 전(`D-2 KST`) 이후 위약금 구간에서는 날짜 변경이 온라인으로 불가합니다. 날짜 조정이 필요하시면 `wangbijib@gmail.com`으로 문의해 주세요.")를 노출하며, 서버가 `409 MODIFY_RESTRICTED_PENALTY_WINDOW`를 반환할 때도 동일한 안내와 문의 링크를 표시한다.
+  - 변경 폼 맨 위에 눈에 띄는 주황 안내 상자(달력 아이콘, 14px)로 굵은 제목 "방문 2일 전부터는 날짜를 변경할 수 없습니다"와 짧은 본문 "시간·인원·요청사항은 변경할 수 있습니다. 날짜 변경은 `wangbijib@gmail.com`으로 문의해 주세요."를 노출하며, 서버가 `409 MODIFY_RESTRICTED_PENALTY_WINDOW`를 반환할 때도 동일한 안내와 문의 링크를 표시한다.
 - **일시 변경 시 대상 슬롯 제약:**
   - 새로 선택하는 대상 슬롯은 **신규 예약 마감(방문 6시간 전, `bookingCutoffHours = 6`)** 및 **최대 21일 이내(`maxAdvanceDays = 21`)** 조건을 충족해야 한다.
   - **보증금 예약 날짜 연기 시 필요할 때만 카드 재승인 (`D-3 23:59 KST`까지 가능):** 새 방문일 + 3일이 기존 활성 가승인 만료일(`depositExpiresAt`) 이내이면 결제 없이 바로 변경한다. 넘으면 저장 전 "선택한 날짜는 기존 보증금 승인 유효기간을 넘어 새 카드 승인이 필요합니다. 승인 후 기존 홀드는 해제됩니다." 안내를 미리 보여 주고, 서버가 `requiresAdditionalDeposit: true` + `reauthorizationReason: "DATE_EXPIRY"`(인원 증가 동반 시 `"BOTH"`)를 반환하면 아래 인원 증가와 **같은 인라인 재가승인 흐름(`AdditionalDepositModal` → `authorize-additional`)** 으로 `MAX(새 인원 기준 보증금, 현재 활성 가승인액)`을 승인받는다(재승인으로 가승인액이 줄어들지 않음). 승인 취소·이탈·10분 만료 시 기존 예약과 기존 보증금은 그대로 유지된다. 새 승인은 29일 유효기간을 새로 시작한다.
@@ -382,7 +382,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 ### 5.2 타임존 정책 (`Asia/Seoul, KST`)
 - 모든 예약 날짜(`reservedDate`), 시간 슬롯(`slotTime`), 변경·취소 마감 시각(`modifyCutoffAt`, `cancelCutoffAt`), 사전 예약 가능 기간(`todayKST ~ todayKST + 21일`), **9인 이상 단체 보증금 4단계 취소 위약금 및 변경 제한 D-Day 달력 일수(`daysUntilVisit = reserved_date_kst - today_kst`)** 는 **항상 `Asia/Seoul (KST, UTC+9)` 기준** 으로 계산·표시한다.
 - 해외 고객의 브라우저 로컬 타임존(예: 미국 PST, 유럽 CET)으로 자동 변환하면 방문 날짜가 하루 어긋나는 치명적 혼동이 발생하므로, `Intl.DateTimeFormat(..., { timeZone: 'Asia/Seoul' })`으로 강제 고정한다.
-- **Step 2 Live KST 시계 표시:** Step 2 상단에 실시간 서울 현재 시각(`Current Seoul Time: HH:mm KST`)을 노출하고, Step 3 요약, Step 5 확정 화면, `/r/:token` 관리 화면에 `KST (Seoul Time, UTC+9)` 표기를 일관되게 유지한다.
+- **시간대 표기 (2026.12.06 사용자 피드백 — 일반 고객에게 `KST` 약어가 낯섦):** 모든 화면 상단(예약 조회·언어 선택 줄, 모바일은 그 아래 한 줄)에 `LiveKstClock` 안내 "모든 시간은 한국 표준시(서울) 기준입니다 · 현재 HH:mm"(`All times are Korea Standard Time (Seoul) · now HH:mm`, 15초 갱신)를 표시한다. 개별 시각·날짜 라벨·안내 문구에는 `KST`를 붙이지 않는다(선택 바, Step 5, 관리 화면 방문 일시·가승인 만료·변경/취소 마감, 변경 폼 시간 목록, 추가 보증금 모달).
 
 ---
 

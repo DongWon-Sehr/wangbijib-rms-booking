@@ -29,7 +29,7 @@ export function SelectionBar({ branchName, date, slotTime, pax, children, ...res
           <span translate="no">
             {date} ({days[getKstWeekdayIndex(date)]})
           </span>{' '}
-          · {slotTime ? <span translate="no">{slotTime} KST</span> : t('booking:selectTime')}
+          · {slotTime ? <span translate="no">{slotTime}</span> : t('booking:selectTime')}
         </div>
         <div className="text-sm text-stone-600">{t('common:guestCount', { count: pax })}</div>
       </div>

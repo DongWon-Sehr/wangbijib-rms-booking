@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatKstClock } from '../../utils/kst';
 
-export function LiveKstClock() {
+/** Every time on the site is Seoul time; shown on all pages (LocaleBar) instead of a suffix after each time. */
+export function LiveKstClock({ className = '' }: { className?: string }) {
   const { t } = useTranslation('common');
   const [time, setTime] = useState(() => formatKstClock());
 
@@ -13,8 +14,11 @@ export function LiveKstClock() {
   }, []);
 
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-base text-amber-950">
-      <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
+    <p
+      data-testid="timezone-notice"
+      className={`flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg bg-amber-50 px-3 py-2 font-medium text-amber-950 ${className}`}
+    >
+      <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{t('kstNotice')}</span>
       <span className="font-semibold tabular-nums">
         · {t('currentSeoulTime')} {time}
