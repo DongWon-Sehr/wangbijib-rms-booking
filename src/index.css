@@ -16,6 +16,17 @@ body {
   color: #1C1917;
 }
 
+/* Encode Sans has no CJK glyphs: per-language system CJK fallbacks so Han characters get ja/SC/TC glyph forms (not the KR ones from "Noto Sans KR"). */
+body:lang(ja) {
+  font-family: "Encode Sans Semi Condensed", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", Meiryo, sans-serif;
+}
+body:lang(zh-Hans) {
+  font-family: "Encode Sans Semi Condensed", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+body:lang(zh-Hant) {
+  font-family: "Encode Sans Semi Condensed", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif;
+}
+
 /* Shared text fields and Combobox: blue focus; red border + glow while aria-invalid (stays after blur). Unlayered, so it beats utility border colors. */
 .wbj-field {
   transition: border-color 0.15s, box-shadow 0.15s;

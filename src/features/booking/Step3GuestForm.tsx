@@ -11,7 +11,6 @@ import { Modal } from '../../components/ui/Modal';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
-import { currentLocale } from '../../i18n';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { isValidE164, toE164 } from '../../utils/phone';
 import { calcDepositUsd, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
@@ -73,7 +72,7 @@ export function Step3GuestForm({
   onPendingDeposit,
   onConfirmed,
 }: Step3GuestFormProps) {
-  const { t, i18n } = useTranslation(['booking', 'common', 'errors']);
+  const { t } = useTranslation(['booking', 'common', 'errors']);
   const [guestName, setGuestName] = useState(initialDraft?.guestName ?? '');
   const [guestEmail, setGuestEmail] = useState(initialDraft?.guestEmail ?? '');
   const [dialCode, setDialCode] = useState(initialDraft?.dialCode ?? '+1');
@@ -127,8 +126,7 @@ export function Step3GuestForm({
   const emailInvalid = touched.email && !normalizedEmailPreview;
   const formId = useId();
 
-  const isKo = i18n.language.startsWith('ko');
-  const branchName = isKo ? branch.nameI18n.ko : branch.nameI18n.en;
+  const branchName = branch.nameI18n.en;
 
   // Session normally comes from Step 2; on 401 it re-runs Turnstile and the request is retried once.
   const session = useBookingSession(false);
@@ -156,7 +154,6 @@ export function Step3GuestForm({
 
     setSubmitting(true);
     try {
-      const locale = currentLocale();
       const body: Omit<CreateReservationBody, 'turnstileToken'> = {
         branchSlug: branch.slug,
         reservedDate: date,
@@ -166,7 +163,6 @@ export function Step3GuestForm({
         guestEmail: guestEmail.trim().toLowerCase(),
         guestPhone: e164Phone,
         notes: notes.trim() ? notes.trim() : null,
-        locale,
         policyAgreed: true,
         policyVersion: POLICY_VERSION,
       };

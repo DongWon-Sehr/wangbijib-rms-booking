@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { primaryBtn, secondaryBtn, StatusPage } from './components/StatusPage';
 import { BrandFooter } from './components/layout/BrandFooter';
 import { BrandHeader } from './components/layout/BrandHeader';
 import { LocaleBar } from './components/layout/LocaleBar';
@@ -22,26 +23,19 @@ const queryClient = new QueryClient({
 function NotFoundPage() {
   const { t } = useTranslation(['common', 'booking']);
   return (
-    <main className="mx-auto max-w-md px-4 py-14 text-center">
-      <div className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6">
-        <h1 className="text-xl font-bold text-stone-900">{t('common:notFoundTitle')}</h1>
-        <p className="text-sm text-stone-600">{t('common:notFoundBody')}</p>
-        <div className="flex justify-center gap-3">
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white"
-          >
+    <StatusPage
+      kind="notFound"
+      actions={
+        <>
+          <Link to="/" className={primaryBtn}>
             {t('common:newBooking')}
           </Link>
-          <Link
-            to="/manage/find"
-            className="inline-flex min-h-11 items-center rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700"
-          >
+          <Link to="/manage/find" className={secondaryBtn}>
             {t('booking:lookupTabBtn')}
           </Link>
-        </div>
-      </div>
-    </main>
+        </>
+      }
+    />
   );
 }
 

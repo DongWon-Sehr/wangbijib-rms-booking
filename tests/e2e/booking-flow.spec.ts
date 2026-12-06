@@ -1,4 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { en } from '../../src/i18n/locales/en';
+import { ja } from '../../src/i18n/locales/ja';
+import { zhHans } from '../../src/i18n/locales/zh-Hans';
+import { zhHant } from '../../src/i18n/locales/zh-Hant';
 
 const BRANCHES = [
   {
@@ -322,7 +326,6 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
             guestEmail: state.guestEmail,
             guestPhone: state.guestPhone,
             notes: state.notes,
-            locale: 'en',
             status: state.status,
             ...deposit,
             transferredTo: null,
@@ -403,7 +406,6 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
             guestEmail: state.guestEmail,
             guestPhone: state.guestPhone,
             notes: state.notes,
-            locale: 'en',
             status: state.status,
             depositStatus: 'NA',
             totalAuthorizedAmountUsd: 0,
@@ -645,7 +647,7 @@ test('deep link (?store=&lang=ko), active reservation conflict modal, and resend
   await page.goto('/?store=myeongdong-central&lang=ko');
 
   // Deep link opens directly on Step 2 in Korean
-  await expect(page.getByRole('heading', { name: '왕비집 명동 센터점' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wangbijib Myeongdong Central Branch' })).toBeVisible();
   await page.getByRole('tab', { name: /저녁/ }).click();
   await page.getByTestId('slot-18:00').click();
   await page.getByRole('button', { name: '다음' }).click();
@@ -1744,4 +1746,76 @@ test('9+ group: a superseded PayPal order shows the retry message; Back -> resub
   await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
   expect(rec.resumeTokens).toEqual([null, 'ptok-WBJ-GRP1']);
   expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1', 'ORDER-WBJ-GRP1']);
+});
+
+// i18n: ja / zh-Hans / zh-Hant through Steps 1–4 with no horizontal overflow (also at 360px) and no raw keys.
+const SHOT_DIR = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.I18N_SHOT_DIR;
+const EN_KEY_NAMES = (function names(o: unknown): string[] {
+  return o && typeof o === 'object'
+    ? Object.entries(o).flatMap(([k, v]) => (Array.isArray(v) || typeof v !== 'object' ? [k] : [k, ...names(v)]))
+    : [];
+})(en).filter((k) => /^[a-z]+[A-Z]/.test(k) && k.length > 6);
+
+for (const [code, L, branchHeading] of [
+  ['ja', ja, '店舗を選択'],
+  ['zh-hans', zhHans, '选择门店'],
+  ['zh-Hant', zhHant, '選擇分店'],
+] as const) {
+  test(`i18n ${code}: Steps 1–4 render translated, without overflow or raw keys`, async ({ page, isMobile }) => {
+    await mockBookingApi(page);
+    const canonical = code === 'zh-hans' ? 'zh-Hans' : code; // ?lang= accepts lowercase variants
+    const check = async (step: number) => {
+      await page.waitForTimeout(200);
+      const text = await page.locator('body').innerText();
+      expect(text).not.toMatch(/\b(?:common|booking|manage|errors)[:.][a-zA-Z]/);
+      for (const key of EN_KEY_NAMES) expect(text, key).not.toContain(key);
+      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await overflow()).toBeLessThanOrEqual(0);
+      if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/i18n-${canonical}-${isMobile ? 'mobile' : 'desktop'}-step${step}.png`, fullPage: true });
+      if (isMobile) {
+        await page.setViewportSize({ width: 360, height: 780 });
+        expect(await overflow(), `360px step ${step}`).toBeLessThanOrEqual(0);
+        await page.setViewportSize({ width: 390, height: 664 });
+      }
+    };
+
+    await page.goto(`/?lang=${code}`);
+    await expect(page.getByRole('heading', { name: branchHeading })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', canonical);
+    await expect(page).toHaveTitle(L.common.pageTitle);
+    // Branch names are never translated.
+    await expect(page.getByTestId('branch-card-myeongdong-central')).toContainText('Wangbijib Myeongdong Central Branch');
+    await check(1);
+
+    await page.getByTestId('branch-card-myeongdong-central').getByRole('button', { name: L.booking.selectBranch }).click();
+    await expect(page.getByRole('heading', { name: 'Wangbijib Myeongdong Central Branch' })).toBeVisible();
+    await page.locator('#pax-input').fill('10');
+    await page.getByTestId(`date-opt-${kstYmd(5)}`).click();
+    await page.getByRole('tab').filter({ hasText: L.booking.dinnerSection }).click();
+    await page.getByTestId('slot-18:00').click();
+    await check(2);
+
+    await page.getByRole('button', { name: L.common.continue, exact: true }).click();
+    await expect(page.getByRole('heading', { name: L.booking.step3Title })).toBeVisible();
+    await page.locator('#guest-name').fill('Jane Doe');
+    await page.locator('#guest-email').fill('jane@gmail.com');
+    await page.locator('#guest-phone').fill('4155550199');
+    await page.getByRole('checkbox').first().check();
+    await page.getByTestId('group-deposit-consent').check();
+    await check(3);
+
+    await page.getByRole('button', { name: L.booking.continueToDeposit.replace('{{amount}}', '100') }).click();
+    await expect(page.getByTestId('deposit-amount')).toBeVisible();
+    await page.getByText(L.booking.policyDisclosure, { exact: true }).click();
+    await expect(page.getByTestId('penalty-table')).toContainText(L.booking.penaltyTableRows[1].tier);
+    await check(4);
+  });
+}
+
+test('unknown URL shows the shared 404 page with booking and lookup links', async ({ page }) => {
+  await page.goto('/no-such-page');
+  const p = page.getByTestId('status-page');
+  await expect(p).toHaveAttribute('data-kind', 'notFound');
+  await expect(p).toContainText('404');
+  await expect(p.getByRole('link')).toHaveCount(2);
 });
