@@ -137,6 +137,7 @@ export const ja = {
     selectTime: '時間を選択してください',
     depositTitle: '団体予約デポジットの仮押さえ',
     paypalCheckoutError: 'PayPal の決済でエラーが発生しました。もう一度お試しください。',
+    cardCountryHint: 'カード発行国',
     authorizingHold: '仮押さえを処理中...',
     depositConsentRequired: '続行するには上記の内容に同意してください。',
     authorizeHoldButton: 'PayPal で ${{amount}} USD を仮押さえ',

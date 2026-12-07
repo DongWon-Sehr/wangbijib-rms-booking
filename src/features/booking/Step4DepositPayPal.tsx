@@ -1,4 +1,4 @@
-import { AlertTriangle, CreditCard, Loader2, ShieldCheck, Timer } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CreditCard, Loader2, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
@@ -104,6 +104,7 @@ declare global {
   interface Window {
     paypal?: {
       Buttons: (opts: {
+        fundingSource?: string;
         style?: Record<string, unknown>;
         createOrder: () => Promise<string>;
         onApprove: (data: { orderID: string }) => Promise<void>;
@@ -156,6 +157,15 @@ export function Step4DepositPayPal({
   const requireConsentRef = useRef(requireConsent);
   requireConsentRef.current = requireConsent;
   const [sdkFailed, setSdkFailed] = useState(false);
+  // The SDK iframe grows when the inline card form opens; the form itself is cross-origin and unreadable.
+  const [cardFormOpen, setCardFormOpen] = useState(false);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setCardFormOpen(entry!.contentRect.height > 300));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [sdkFailed, paypalClientId]);
   const [sdkAttempt, setSdkAttempt] = useState(0);
   const [idemKey] = useState(() => crypto.randomUUID());
   const [secondsLeft, setSecondsLeft] = useState(() => Math.max(0, Math.floor(remainingMs(pending) / 1000)));
@@ -212,7 +222,9 @@ export function Step4DepositPayPal({
       containerRef.current.innerHTML = '';
       void window.paypal
         .Buttons({
-          style: { layout: 'vertical', shape: 'rect', label: 'paypal' },
+          // Card only (no PayPal login button). Fixed height keeps the card form at a known offset (country hint).
+          fundingSource: 'card',
+          style: { layout: 'vertical', shape: 'rect', height: 48 },
           createOrder: async () => pending.orderId,
           // Disabled (no popup) until the penalty consent is checked; a click then explains why.
           onInit: (_data, actions) => {
@@ -475,12 +487,26 @@ export function Step4DepositPayPal({
             ) : (
               // Dimmed while consent is unchecked (the SDK buttons are disabled via onInit actions).
               // `isolate` traps the SDK iframe's z-index (100) here so the bottom selection bar stays on top.
-              <div
-                ref={containerRef}
-                aria-disabled={!consented}
-                hidden={authorizing}
-                className={`relative isolate min-h-[48px] transition ${consented ? '' : 'opacity-40 grayscale'}`}
-              />
+              <div className="relative" hidden={authorizing}>
+                <div
+                  ref={containerRef}
+                  aria-disabled={!consented}
+                  className={`relative isolate min-h-[48px] transition ${consented ? '' : 'opacity-40 grayscale'}`}
+                />
+                {/* Points at the form's small country flag ("Billing address" row), which defaults to the visitor's
+                    IP country. shortcut: offsets measured from PayPal's card form (48px button, 400px column);
+                    re-measure if PayPal changes that layout. */}
+                {cardFormOpen && (
+                  <p
+                    data-testid="card-country-hint"
+                    className="pointer-events-none absolute top-[254px] z-10 flex -translate-y-1/2 items-center gap-1 rounded-full bg-[#8B2635] px-2.5 py-1 text-[11px] font-bold text-white shadow-md motion-safe:animate-pulse"
+                    style={{ right: 'calc(max(0px, (100% - 400px) / 2) + 62px)' }}
+                  >
+                    {t('booking:cardCountryHint')}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </p>
+                )}
+              </div>
             )
           ) : (
             !authorizing && (

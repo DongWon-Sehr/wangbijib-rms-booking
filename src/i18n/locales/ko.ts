@@ -137,6 +137,7 @@ export const ko = {
     selectTime: '시간을 선택해 주세요',
     depositTitle: '단체 예약 보증금 가승인',
     paypalCheckoutError: 'PayPal 결제 창 오류가 발생했습니다. 다시 시도해 주세요.',
+    cardCountryHint: '카드 발급 국가',
     authorizingHold: '가승인 처리 중...',
     depositConsentRequired: '위 내용에 동의해야 계속할 수 있습니다.',
     authorizeHoldButton: 'PayPal 보증금 가승인 완료 (${{amount}} USD)',
