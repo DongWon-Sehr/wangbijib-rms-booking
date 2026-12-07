@@ -117,6 +117,7 @@ export const en = {
     ],
     confirmReservation: 'Confirm Reservation',
     submitting: 'Submitting...',
+    securityChecking: 'Security check...',
     confirmedHeading: 'Reservation Confirmed',
     reservationCodeLabel: 'Reservation Code',
     keepCodeNotice: 'Please keep your reservation code. You can view, modify, or cancel anytime on Find My Reservation using your code and email or phone number.',

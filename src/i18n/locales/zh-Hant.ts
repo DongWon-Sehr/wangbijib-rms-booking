@@ -116,6 +116,7 @@ export const zhHant = {
     ],
     confirmReservation: '確認訂位',
     submitting: '送出中...',
+    securityChecking: '安全驗證中...',
     confirmedHeading: '訂位完成',
     reservationCodeLabel: '訂位代碼',
     keepCodeNotice: '請妥善保存您的訂位代碼。您可隨時於「查詢我的訂位」使用訂位代碼及電子郵件或電話號碼查看、修改或取消訂位。',

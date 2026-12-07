@@ -116,6 +116,7 @@ export const ja = {
     ],
     confirmReservation: '予約を確定する',
     submitting: '送信中...',
+    securityChecking: 'セキュリティ確認中...',
     confirmedHeading: 'ご予約が確定しました',
     reservationCodeLabel: '予約番号',
     keepCodeNotice: '予約番号は大切に保管してください。「予約の確認」から、予約番号とメールアドレスまたは電話番号でいつでも確認・変更・キャンセルできます。',

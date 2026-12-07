@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.43  
-**최근작성일:** 2026.12.07 18:10:56  
+**버전:** Draft 0.44  
+**최근작성일:** 2026.12.07 18:18:22  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -150,6 +150,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 #### 포커스 이동(구체화)
 - Step 3에 들어오면(슬롯 선택 후 `Continue`) **성명(`Full Name`) 입력칸에 자동 포커스** 한다.
+- **제출 버튼 활성 조건·로딩 표시(구체화):** 하단 바 제출 버튼은 입력·동의가 모두 유효하고 **Turnstile 토큰을 받은 뒤에만** 활성화한다. 나머지는 다 채웠는데 토큰만 기다리는 동안에는 버튼에 스피너 + `보안 확인 중...`(`booking:securityChecking`)을 표시한다(토큰 만료·오류·`TURNSTILE_FAILED` 리셋 시에도 같은 상태로 돌아간다). 제출하면 예약 생성 응답이 올 때까지 버튼에 스피너 + `처리 중...` 을 표시하고, 화면 전체를 반투명 흰색으로 덮은 로딩 안내(`role="status"`, `step3-submitting-overlay`)를 띄워 처리 중임을 알린다.
 - 이메일 도메인을 고르면 폼 순서상 **다음 입력칸(전화번호 국가 번호 칸)으로 포커스를 옮긴다.** `직접 입력`(Custom domain)을 고르면 그 아래 나타나는 **도메인 직접 입력칸에 포커스** 한다. 붙여넣기·오타 교정 버튼으로 직접 입력 도메인이 채워질 때는 포커스를 옮기지 않는다.
 - 포커스는 `focus({ preventScroll: true })` 후 화면 밖일 때만 `scrollIntoView({ block: "nearest" })` 로 부드럽게 보이게 해 화면이 튀지 않게 한다. 모바일은 사용자 터치 직후가 아니면 키보드가 자동으로 뜨지 않을 수 있다(브라우저 정책).
 
