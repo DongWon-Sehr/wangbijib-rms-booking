@@ -137,6 +137,7 @@ export const zhHans = {
     selectTime: '请选择时间',
     depositTitle: '团体押金预授权',
     paypalCheckoutError: 'PayPal 支付出现错误，请重试。',
+    cardCountryHint: '发卡国家',
     authorizingHold: '正在进行预授权...',
     depositConsentRequired: '请同意以上条款后继续。',
     authorizeHoldButton: '通过 PayPal 预授权 ${{amount}} USD',

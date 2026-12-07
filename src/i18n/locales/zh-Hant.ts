@@ -137,6 +137,7 @@ export const zhHant = {
     selectTime: '請選擇時間',
     depositTitle: '團體訂金預先授權',
     paypalCheckoutError: 'PayPal 付款發生錯誤，請再試一次。',
+    cardCountryHint: '發卡國家',
     authorizingHold: '預先授權處理中...',
     depositConsentRequired: '請同意上述條款後繼續。',
     authorizeHoldButton: '以 PayPal 預先授權 ${{amount}} USD',
