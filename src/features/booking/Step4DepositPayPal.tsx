@@ -1,4 +1,4 @@
-import { AlertTriangle, CreditCard, Loader2, ShieldCheck, Timer } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CreditCard, Loader2, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
@@ -104,6 +104,8 @@ declare global {
   interface Window {
     paypal?: {
       Buttons: (opts: {
+        fundingSource?: string;
+        hideSubmitButtonForCardForm?: boolean;
         style?: Record<string, unknown>;
         createOrder: () => Promise<string>;
         onApprove: (data: { orderID: string }) => Promise<void>;
@@ -111,7 +113,7 @@ declare global {
         onClick?: () => void;
         onCancel?: () => void;
         onError?: (err: unknown) => void;
-      }) => { render: (el: HTMLElement) => Promise<void> };
+      }) => { render: (el: HTMLElement) => Promise<void>; submitCardForm?: () => Promise<void> };
     };
   }
 }
@@ -156,6 +158,28 @@ export function Step4DepositPayPal({
   const requireConsentRef = useRef(requireConsent);
   requireConsentRef.current = requireConsent;
   const [sdkFailed, setSdkFailed] = useState(false);
+  const submitCardFormRef = useRef<(() => Promise<void>) | null>(null);
+  const [ownSubmit, setOwnSubmit] = useState(false);
+  const [cardSubmitting, setCardSubmitting] = useState(false);
+  const submitCard = () => {
+    if (!requireConsent() || cardSubmitting) return;
+    setError(null);
+    setNotice(null);
+    setCardSubmitting(true);
+    // shortcut: submitCardForm resolves right after field validation (valid or not) and PayPal reports nothing
+    // until onApprove, so the busy state is a fixed 3s; replace it if the SDK exposes a validation result.
+    const done = () => window.setTimeout(() => setCardSubmitting(false), 3000);
+    void submitCardFormRef.current?.().then(done, done);
+  };
+  // The SDK iframe grows when the inline card form opens; the form itself is cross-origin and unreadable.
+  const [cardFormOpen, setCardFormOpen] = useState(false);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setCardFormOpen(entry!.contentRect.height > 300));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [sdkFailed, paypalClientId]);
   const [sdkAttempt, setSdkAttempt] = useState(0);
   const [idemKey] = useState(() => crypto.randomUUID());
   const [secondsLeft, setSecondsLeft] = useState(() => Math.max(0, Math.floor(remainingMs(pending) / 1000)));
@@ -210,9 +234,12 @@ export function Step4DepositPayPal({
     const renderButtons = () => {
       if (cancelled || !window.paypal || !containerRef.current) return;
       containerRef.current.innerHTML = '';
-      void window.paypal
-        .Buttons({
-          style: { layout: 'vertical', shape: 'rect', label: 'paypal' },
+      const buttons = window.paypal.Buttons({
+          // Card only (no PayPal login button). Fixed height keeps the card form at a known offset (country hint).
+          fundingSource: 'card',
+          // PayPal's blue Pay button is replaced by our own brand-colored button (submitCardForm below).
+          hideSubmitButtonForCardForm: true,
+          style: { layout: 'vertical', shape: 'rect', height: 48 },
           createOrder: async () => pending.orderId,
           // Disabled (no popup) until the penalty consent is checked; a click then explains why.
           onInit: (_data, actions) => {
@@ -227,8 +254,11 @@ export function Step4DepositPayPal({
           },
           onCancel: () => setNotice(t('booking:paypalCancelled')),
           onError: () => setError(t('booking:paypalCheckoutError')),
-        })
-        .render(containerRef.current);
+        });
+      // If the SDK ever drops submitCardForm it also ignores the hide option, so PayPal's own button shows again.
+      submitCardFormRef.current = buttons.submitCardForm ? () => buttons.submitCardForm!() : null;
+      setOwnSubmit(!!buttons.submitCardForm);
+      void buttons.render(containerRef.current);
     };
 
     if (window.paypal) {
@@ -475,12 +505,39 @@ export function Step4DepositPayPal({
             ) : (
               // Dimmed while consent is unchecked (the SDK buttons are disabled via onInit actions).
               // `isolate` traps the SDK iframe's z-index (100) here so the bottom selection bar stays on top.
-              <div
-                ref={containerRef}
-                aria-disabled={!consented}
-                hidden={authorizing}
-                className={`relative isolate min-h-[48px] transition ${consented ? '' : 'opacity-40 grayscale'}`}
-              />
+              <div className="relative" hidden={authorizing}>
+                <div
+                  ref={containerRef}
+                  aria-disabled={!consented}
+                  className={`relative isolate min-h-[48px] transition ${consented ? '' : 'opacity-40 grayscale'}`}
+                />
+                {/* Points at the form's small country flag ("Billing address" row), which defaults to the visitor's
+                    IP country. shortcut: offsets measured from PayPal's card form (48px button, 400px column);
+                    re-measure if PayPal changes that layout. */}
+                {cardFormOpen && (
+                  <p
+                    data-testid="card-country-hint"
+                    className="pointer-events-none absolute top-[254px] z-10 flex -translate-y-1/2 items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2 py-1 text-right text-[11px] font-bold leading-tight text-amber-900 shadow-sm motion-safe:animate-pulse"
+                    // Fits between the "Billing address" label and the flag; wraps to two lines on narrow screens.
+                    style={{ right: 'calc(max(0px, (100% - 400px) / 2) + 62px)', maxWidth: 'calc(min(100%, 400px) - 195px)' }}
+                  >
+                    {t('booking:cardCountryHint')}
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </p>
+                )}
+                {cardFormOpen && ownSubmit && (
+                  <button
+                    type="button"
+                    data-testid="card-submit-btn"
+                    aria-disabled={!consented || cardSubmitting}
+                    onClick={submitCard}
+                    className="mx-auto mt-3 flex min-h-12 w-full max-w-[400px] items-center justify-center gap-2 rounded-xl bg-[#8B2635] px-4 py-3 text-sm font-bold text-white hover:bg-[#711E2A] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                  >
+                    {cardSubmitting && <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />}
+                    {t('booking:authorizeHoldButton', { amount })}
+                  </button>
+                )}
+              </div>
             )
           ) : (
             !authorizing && (
@@ -511,8 +568,8 @@ export function Step4DepositPayPal({
           pax={pending.summary.pax}
         >
           <div
-            className={`flex shrink-0 items-center justify-between gap-4 rounded-xl px-4 py-2 text-white ${
-              urgent ? 'bg-red-600' : 'bg-[#8B2635]'
+            className={`flex shrink-0 items-center justify-between gap-4 rounded-xl px-4 py-2 ${
+              urgent ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-900'
             }`}
           >
             <span className="flex items-center gap-2 text-sm font-bold">

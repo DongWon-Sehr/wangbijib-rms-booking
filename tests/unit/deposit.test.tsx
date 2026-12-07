@@ -118,6 +118,42 @@ describe('Step4DepositPayPal', () => {
     expect(screen.queryByTestId('paypal-sdk-error')).not.toBeInTheDocument();
   });
 
+  it('renders only the card button and shows the country hint while the inline card form is open', () => {
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', 'sandbox-client');
+    let resize: (h: number) => void = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: (e: Array<{ contentRect: { height: number } }>) => void) {
+          resize = (h) => act(() => cb([{ contentRect: { height: h } }]));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const submitCardForm = vi.fn(() => Promise.resolve());
+    const Buttons = vi.fn(() => ({ render: () => Promise.resolve(), submitCardForm }));
+    vi.stubGlobal('paypal', { Buttons });
+    try {
+      render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+      expect(Buttons).toHaveBeenCalledWith(expect.objectContaining({ fundingSource: 'card' }));
+      expect(screen.queryByTestId('card-country-hint')).not.toBeInTheDocument();
+      resize(659);
+      expect(screen.getByTestId('card-country-hint')).toHaveTextContent('Card issuing country');
+      // Our own pay button replaces PayPal's: blocked until consent, then submits the card form.
+      expect(Buttons).toHaveBeenCalledWith(expect.objectContaining({ hideSubmitButtonForCardForm: true }));
+      fireEvent.click(screen.getByTestId('card-submit-btn'));
+      expect(submitCardForm).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('deposit-consent'));
+      fireEvent.click(screen.getByTestId('card-submit-btn'));
+      expect(submitCardForm).toHaveBeenCalledTimes(1);
+      resize(48);
+      expect(screen.queryByTestId('card-country-hint')).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('counts down and, at 00:00, swaps the payment controls for a start-again message', () => {
     vi.useFakeTimers();
     try {
