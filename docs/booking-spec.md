@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.42  
-**최근작성일:** 2026.12.07 18:02:16  
+**버전:** Draft 0.43  
+**최근작성일:** 2026.12.07 18:10:56  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -192,7 +192,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 1. **결제 SDK 어댑터(`src/payments/DepositPaymentAdapter`) 및 지연 로딩(Lazy Load):**
    - PayPal JS SDK(`@paypal/react-paypal-js`)는 초기 번들에 포함하지 않고 **Step 4 진입 시 동적 지연 로딩(Lazy Load)** 하여 1~8인 예약자(대다수 트래픽)의 초기 로딩 성능을 보호한다.
    - **카드 버튼만 표시(구체화):** PayPal 버튼 묶음 대신 `fundingSource: 'card'` 로 `Debit or Credit Card` 버튼 하나만 렌더링한다(PayPal 로그인 버튼 없음, 버튼 높이 `48px` 고정). 누르면 같은 페이지 안에서 PayPal 카드 폼이 펼쳐진다. 폼을 처음부터 펼치는 `expandCardForm` 은 공식 문서에만 있고 배포된 SDK(`5.0.585`)에는 없어 적용하지 않았다.
-   - **카드 발급 국가 안내(플로팅):** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 접속 IP 기준으로 잡혀 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 폼은 PayPal iframe(교차 출처)이라 내부를 읽거나 바꿀 수 없으므로, 폼이 펼쳐지면(iframe 컨테이너 높이 `300px` 초과를 `ResizeObserver` 로 감지) 국기 바로 왼쪽에 브랜드색 알약 안내(`booking:cardCountryHint`, en `Card's country` · ko `카드 발급 국가` + 화살표)를 띄운다. 위치는 PayPal 폼 실측값(버튼 `48px` 기준 위에서 `254px`, 폼 열 최대 `400px` 가운데 정렬, 오른쪽에서 `62px`)이며 `pointer-events: none` 이라 클릭을 막지 않는다. 폼을 닫으면 사라진다. PayPal이 폼 배치를 바꾸면 다시 측정해야 한다.
+   - **카드 발급 국가 안내(플로팅):** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 접속 IP 기준으로 잡혀 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 폼은 PayPal iframe(교차 출처)이라 내부를 읽거나 바꿀 수 없으므로, 폼이 펼쳐지면(iframe 컨테이너 높이 `300px` 초과를 `ResizeObserver` 로 감지) 국기 바로 왼쪽에 연한 호박색(`amber-100` · 글자 `amber-900`) 알약 안내(`booking:cardCountryHint`, en `Card's country` · ko `카드 발급 국가` + 화살표)를 띄운다. 위치는 PayPal 폼 실측값(버튼 `48px` 기준 위에서 `254px`, 폼 열 최대 `400px` 가운데 정렬, 오른쪽에서 `62px`)이며 `pointer-events: none` 이라 클릭을 막지 않는다. 폼을 닫으면 사라진다. PayPal이 폼 배치를 바꾸면 다시 측정해야 한다.
    - 결제 UI·승인 흐름을 `src/payments/DepositPaymentAdapter.ts` 인터페이스로 추상화하고 기본 구현체 `PayPalDepositAdapter`를 분리해, 향후 **WeChat Pay · Alipay · Line Pay** 등 아시아권 결제 수단 추가·교체 시 위저드 코어 수정 없이 확장할 수 있게 한다.
 2. **`sessionStorage` 결제 상태 영속화 (새로고침 · 3DS 복구):**
    - `wbj_pending_payment` 키로 `reservationCode`, `paymentExpiresAt`, `orderId`, `depositAmountUsd`, `clockOffsetMs`, 예약 요약 정보, 홀드 재사용·해제용 `pendingToken`(api 생성 응답, 9인+ `PENDING_PAYMENT` 만), Step 3 입력값(`guestDraft`)을 `sessionStorage`에 저장하고, 결제 대기 상태가 지워질 때 함께 지운다.
@@ -201,7 +201,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 3. **서버 `Date` 헤더 기반 10분 카운트다운 타이머 오차 보정:**
    - 해외 여행객 단말기의 로컬 시계 오차(Clock Skew)로 남은 시간이 잘못 계산되는 문제를 막기 위해, `POST /public/reservations` 응답의 HTTP `Date` 헤더와 `Date.now()`의 차분(`clockOffsetMs`)을 저장해 `remainingMs = Date.parse(paymentExpiresAt) - (Date.now() + clockOffsetMs)`로 보정 표시한다.
    - **API 전제(구체화):** 예약 페이지와 API가 다른 출처(origin)이므로 브라우저는 `Date` 헤더를 기본적으로 읽을 수 없다. API는 CORS 응답에 `Access-Control-Expose-Headers: Date`를 포함해야 하며, 헤더를 읽지 못하면 `clockOffsetMs = 0`(단말기 시계 기준)으로 표시한다.
-   - 결제 대기 시간은 10분(API 상수)이며, 화면은 생성 응답의 `paymentExpiresAt` 기준 남은 시간을 **Step 2·3과 같은 하단 선택 요약 바(`SelectionBar`) 안의 카운트다운** 으로 표시한다(모든 화면 폭, Step 4 진행 중이고 만료·완료 전일 때만, 바를 두 개 쌓지 않음). 바 왼쪽은 선택 요약(지점·날짜·시각·인원), 오른쪽은 브랜드색(`#8B2635`) 칸에 타이머 아이콘·"남은 시간"·큰 `mm:ss`이며, 1분 이하에서는 빨간 칸(`red-600`) + 아이콘 깜빡임으로 바뀐다. sticky 바라 페이지 끝에서는 PayPal 버튼 아래·푸터 위에 자리 잡아 둘 다 가리지 않는다. PayPal 버튼은 본문에 둔다. PayPal SDK iframe(펼쳐지는 카드 입력 폼 포함)은 `z-index: 100` 을 쓰므로 PayPal 버튼 컨테이너에 `isolation: isolate`(새 쌓임 맥락)를 주어 그 안에 가두고, 하단 바가 항상 그 위에 보이게 한다. 바는 `z-20` 그대로라 확인 모달 등 `Modal`(`z-50`)은 바 위에 뜬다. 헤더의 작은 타이머는 제거했다. 재승인 모달(`AdditionalDepositModal`)은 고정 바 대신 모달 헤더 우측에 작은 타이머를 유지한다.
+   - 결제 대기 시간은 10분(API 상수)이며, 화면은 생성 응답의 `paymentExpiresAt` 기준 남은 시간을 **Step 2·3과 같은 하단 선택 요약 바(`SelectionBar`) 안의 카운트다운** 으로 표시한다(모든 화면 폭, Step 4 진행 중이고 만료·완료 전일 때만, 바를 두 개 쌓지 않음). 바 왼쪽은 선택 요약(지점·날짜·시각·인원), 오른쪽은 연한 호박색(`amber-100` · 글자 `amber-900`, 브랜드색 남용 방지) 칸에 타이머 아이콘·"남은 시간"·큰 `mm:ss`이며, 1분 이하에서는 빨간 칸(`red-600`) + 아이콘 깜빡임으로 바뀐다. sticky 바라 페이지 끝에서는 PayPal 버튼 아래·푸터 위에 자리 잡아 둘 다 가리지 않는다. PayPal 버튼은 본문에 둔다. PayPal SDK iframe(펼쳐지는 카드 입력 폼 포함)은 `z-index: 100` 을 쓰므로 PayPal 버튼 컨테이너에 `isolation: isolate`(새 쌓임 맥락)를 주어 그 안에 가두고, 하단 바가 항상 그 위에 보이게 한다. 바는 `z-20` 그대로라 확인 모달 등 `Modal`(`z-50`)은 바 위에 뜬다. 헤더의 작은 타이머는 제거했다. 재승인 모달(`AdditionalDepositModal`)은 고정 바 대신 모달 헤더 우측에 작은 타이머를 유지한다.
    - `00:00` 도달(또는 승인 요청이 `409 PAYMENT_TTL_EXPIRED`) 시 위약금 동의 체크와 PayPal/스텁 버튼을 숨기고 `role="alert"` 안내(제목 "결제 시간이 지났습니다", 본문: "보증금 결제 시간(10분)이 지나 예약이 완료되지 않았습니다. 청구된 금액은 없습니다. 입력하신 정보는 저장되어 있으니 예약 시간을 다시 확인해 주세요.")와 **예약 시간 다시 확인하기** (`Check the time slot`) 버튼을 표시한다. 자동 화면 전환은 하지 않는다.
    - 버튼을 누르면 결제 대기 상태(`sessionStorage`)를 지우고 새 `Idempotency-Key` 를 쓰도록 한 뒤 **Step 2** 로 돌아가 `['public-availability']` 쿼리를 무효화해 슬롯을 다시 불러온다. 새 슬롯 목록에서 이전에 고른 시간(같은 날짜·인원)이 아직 `AVAILABLE` 이면 그대로 선택된 채 배너 없이 두고, 마감·불가이면 선택을 지우고 Step 2 상단에 `SLOT_FULL` 문구("선택하신 시간대가 마감되었습니다. 다른 시간대를 선택해 주세요.")를 표시한다. Step 3 입력값(이름·이메일·전화번호·요청사항)은 위저드가 보관해 Step 3으로 다시 가면 채워져 있다(동의 체크는 다시 받는다). 사용자가 스스로 Step 4를 떠나는 경우(`Back` → 확인 모달 `Go back`)는 기존대로 Step 3으로 돌아간다. 재승인 모달(`AdditionalDepositModal`)의 만료 안내는 `reauthExpired` 문구(기존 예약·보증금 유지)와 `Continue` 버튼을 쓴다.
 4. **뒤로가기(Step 4 → Step 3) 재제출 처리:**

@@ -499,7 +499,7 @@ export function Step4DepositPayPal({
                 {cardFormOpen && (
                   <p
                     data-testid="card-country-hint"
-                    className="pointer-events-none absolute top-[254px] z-10 flex -translate-y-1/2 items-center gap-1 rounded-full bg-[#8B2635] px-2.5 py-1 text-[11px] font-bold text-white shadow-md motion-safe:animate-pulse"
+                    className="pointer-events-none absolute top-[254px] z-10 flex -translate-y-1/2 items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 shadow-sm motion-safe:animate-pulse"
                     style={{ right: 'calc(max(0px, (100% - 400px) / 2) + 62px)' }}
                   >
                     {t('booking:cardCountryHint')}
@@ -537,8 +537,8 @@ export function Step4DepositPayPal({
           pax={pending.summary.pax}
         >
           <div
-            className={`flex shrink-0 items-center justify-between gap-4 rounded-xl px-4 py-2 text-white ${
-              urgent ? 'bg-red-600' : 'bg-[#8B2635]'
+            className={`flex shrink-0 items-center justify-between gap-4 rounded-xl px-4 py-2 ${
+              urgent ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-900'
             }`}
           >
             <span className="flex items-center gap-2 text-sm font-bold">
