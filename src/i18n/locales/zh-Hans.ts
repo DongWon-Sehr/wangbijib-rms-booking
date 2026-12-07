@@ -116,6 +116,7 @@ export const zhHans = {
     ],
     confirmReservation: '确认预订',
     submitting: '提交中...',
+    securityChecking: '安全验证中...',
     confirmedHeading: '预订成功',
     reservationCodeLabel: '预订编号',
     keepCodeNotice: '请妥善保管您的预订编号。您可以随时在“查询我的预订”中使用预订编号和电子邮箱或电话号码查看、修改或取消预订。',

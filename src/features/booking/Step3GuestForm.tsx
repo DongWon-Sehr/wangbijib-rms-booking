@@ -1,4 +1,4 @@
-import { Mail } from 'lucide-react';
+import { Loader2, Mail } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
@@ -121,6 +121,9 @@ export function Step3GuestForm({
   }, [guestEmail]);
   const e164Phone = useMemo(() => toE164(dialCode, localPhone), [dialCode, localPhone]);
   const phoneValid = isValidE164(e164Phone);
+  const formComplete = nameValid && !!normalizedEmailPreview && phoneValid && consentsOk;
+  // The CTA waits for the Turnstile token; show that wait once everything else is filled in.
+  const securityChecking = formComplete && !turnstileToken;
   const phoneInvalid = (touched.phone || localPhone.length > 0) && !phoneValid;
   // Email: only after leaving the field, since it is incomplete until a domain is picked.
   const emailInvalid = touched.email && !normalizedEmailPreview;
@@ -227,6 +230,7 @@ export function Step3GuestForm({
           idempotencyRef.current = null;
         }
         if (err.code === 'TURNSTILE_FAILED') {
+          setTurnstileToken('');
           setResetSignal((n) => n + 1);
         }
         setSubmitError(t(`errors:${err.code}`, { defaultValue: err.message }));
@@ -416,16 +420,35 @@ export function Step3GuestForm({
         <button
           type="submit"
           form={formId}
-          disabled={submitting || !nameValid || !normalizedEmailPreview || !phoneValid || !consentsOk}
-          className={CTA_BTN}
+          disabled={submitting || !formComplete || !turnstileToken}
+          className={`${CTA_BTN} inline-flex items-center justify-center gap-2`}
         >
+          {(submitting || securityChecking) && (
+            <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+          )}
           {submitting
             ? t('booking:submitting')
-            : isGroup
-              ? t('booking:continueToDeposit', { amount: depositEstimate })
-              : t('booking:confirmReservation')}
+            : securityChecking
+              ? t('booking:securityChecking')
+              : isGroup
+                ? t('booking:continueToDeposit', { amount: depositEstimate })
+                : t('booking:confirmReservation')}
         </button>
       </SelectionBar>
+
+      {/* Creating the reservation can take a few seconds: dim the page so it clearly reads as working. */}
+      {submitting && (
+        <div
+          role="status"
+          data-testid="step3-submitting-overlay"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-white/70"
+        >
+          <p className="flex items-center gap-3 rounded-2xl border border-[#E7E2DA] bg-white px-6 py-4 text-base font-semibold text-stone-800 shadow-lg">
+            <Loader2 className="h-6 w-6 text-[#8B2635] motion-safe:animate-spin" aria-hidden="true" />
+            {t('booking:submitting')}
+          </p>
+        </div>
+      )}
 
       {showPolicyModal && (
         <Modal

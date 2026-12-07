@@ -116,6 +116,7 @@ export const ko = {
     ],
     confirmReservation: '예약 확정하기',
     submitting: '처리 중...',
+    securityChecking: '보안 확인 중...',
     confirmedHeading: '예약이 확정되었습니다',
     reservationCodeLabel: '예약번호',
     keepCodeNotice: '예약번호를 꼭 보관해 주세요. 예약 조회에서 예약번호와 이메일 또는 전화번호로 언제든 확인·변경·취소할 수 있습니다.',
