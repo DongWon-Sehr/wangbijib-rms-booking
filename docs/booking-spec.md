@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.40  
-**최근작성일:** 2026.12.07 03:14:43  
+**버전:** Draft 0.41  
+**최근작성일:** 2026.12.07 12:39:27  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -508,13 +508,14 @@ wangbijib-rms-booking/
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com; frame-src https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com https://maps.google.com https://www.google.com; connect-src 'self' https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com https://www.paypal.com https://www.sandbox.paypal.com https://challenges.cloudflare.com; img-src 'self' data: https://www.paypalobjects.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
 ```
 
 | 대상 구간 | 방어 방식 | 목적 / 구현 원칙 |
 |---|---|---|
-| **전 구간 공통** | HTTPS (TLS 1.3) + CORS 화이트리스트 + `public/_headers` | `Referrer-Policy: no-referrer`로 `/r/:token` 외부 링크 클릭 시 토큰 리퍼러 유출 원천 차단, CSP로 허용 스크립트·프레임 최소화 |
+| **전 구간 공통** | HTTPS (TLS 1.3) + CORS 화이트리스트 + `public/_headers` | `Referrer-Policy: no-referrer`로 `/r/:token` 외부 링크 클릭 시 토큰 리퍼러 유출 원천 차단, CSP로 허용 스크립트·프레임 최소화. 검색 엔진 비노출: `X-Robots-Tag: noindex, nofollow` + `index.html` `<meta name="robots">` (공식 홈페이지 링크·메일 링크로만 진입, `robots.txt` 차단은 noindex를 못 읽게 하므로 쓰지 않음) |
 | **지점 목록 (`GET /public/branches`)** | IP 기반 Rate Limit | 과도한 크롤링 차단 |
 | **슬롯 조회 (`availability`)** | **Step 2 진입 시 Turnstile → 30분 예약 세션 토큰(`X-Booking-Session`)** + IP·토큰 단위 Rate Limit | 봇의 슬롯 수집·조회 폭주를 예약 흐름 입구에서 차단 |
 | **예약 생성 (`POST /public/reservations`)** | **Cloudflare Turnstile** + 강한 Rate Limit + **`Idempotency-Key` 헤더** + 고객당 방문 예정 예약 1건 제한(`409 ACTIVE_RESERVATION_EXISTS`) | Turnstile 1회성 토큰 검증으로 봇/매크로 차단, UUID `Idempotency-Key`로 더블클릭·재시도 중복 예약 방지 |
