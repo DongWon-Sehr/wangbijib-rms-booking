@@ -141,7 +141,7 @@ export const ja = {
     cardCountryHint: 'カード発行国',
     authorizingHold: '仮押さえを処理中...',
     depositConsentRequired: '続行するには上記の内容に同意してください。',
-    authorizeHoldButton: 'PayPal で ${{amount}} USD を仮押さえ',
+    authorizeHoldButton: '${{amount}} USD を仮押さえする',
     timerLabel: 'デポジット仮押さえの残り時間',
     timerFiveMinutes: 'デポジットの仮押さえ完了まで残り5分です。',
     timerTwoMinutes: 'デポジットの仮押さえ完了まで残り2分です。',

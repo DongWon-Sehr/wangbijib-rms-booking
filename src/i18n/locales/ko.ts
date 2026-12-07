@@ -141,7 +141,7 @@ export const ko = {
     cardCountryHint: '카드 발급 국가',
     authorizingHold: '가승인 처리 중...',
     depositConsentRequired: '위 내용에 동의해야 계속할 수 있습니다.',
-    authorizeHoldButton: 'PayPal 보증금 가승인 완료 (${{amount}} USD)',
+    authorizeHoldButton: '${{amount}} USD 보증금 가승인하기',
     timerLabel: '보증금 가승인 남은 시간',
     timerFiveMinutes: '보증금 가승인 완료까지 5분 남았습니다.',
     timerTwoMinutes: '보증금 가승인 완료까지 2분 남았습니다.',

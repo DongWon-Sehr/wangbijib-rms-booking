@@ -141,7 +141,7 @@ export const zhHans = {
     cardCountryHint: '发卡国家',
     authorizingHold: '正在进行预授权...',
     depositConsentRequired: '请同意以上条款后继续。',
-    authorizeHoldButton: '通过 PayPal 预授权 ${{amount}} USD',
+    authorizeHoldButton: '预授权 ${{amount}} USD',
     timerLabel: '完成押金预授权的剩余时间',
     timerFiveMinutes: '距离完成押金预授权还剩5分钟。',
     timerTwoMinutes: '距离完成押金预授权还剩2分钟。',
