@@ -141,7 +141,7 @@ export const zhHant = {
     cardCountryHint: '發卡國家',
     authorizingHold: '預先授權處理中...',
     depositConsentRequired: '請同意上述條款後繼續。',
-    authorizeHoldButton: '以 PayPal 預先授權 ${{amount}} USD',
+    authorizeHoldButton: '預先授權 ${{amount}} USD',
     timerLabel: '完成訂金預先授權的剩餘時間',
     timerFiveMinutes: '距離完成訂金預先授權還剩5分鐘。',
     timerTwoMinutes: '距離完成訂金預先授權還剩2分鐘。',

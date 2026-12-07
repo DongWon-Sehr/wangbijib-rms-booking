@@ -142,7 +142,7 @@ export const en = {
     cardCountryHint: 'Card issuing country',
     authorizingHold: 'Authorizing hold...',
     depositConsentRequired: 'Please agree to the terms above to continue.',
-    authorizeHoldButton: 'Authorize ${{amount}} USD Hold with PayPal',
+    authorizeHoldButton: 'Place a ${{amount}} USD Hold',
     timerLabel: 'Time remaining to complete the deposit hold',
     timerFiveMinutes: '5 minutes left to complete the deposit hold.',
     timerTwoMinutes: '2 minutes left to complete the deposit hold.',
