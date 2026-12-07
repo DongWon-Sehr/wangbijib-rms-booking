@@ -131,14 +131,22 @@ describe('Step4DepositPayPal', () => {
         disconnect() {}
       },
     );
-    const Buttons = vi.fn(() => ({ render: () => Promise.resolve() }));
+    const submitCardForm = vi.fn(() => Promise.resolve());
+    const Buttons = vi.fn(() => ({ render: () => Promise.resolve(), submitCardForm }));
     vi.stubGlobal('paypal', { Buttons });
     try {
       render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
       expect(Buttons).toHaveBeenCalledWith(expect.objectContaining({ fundingSource: 'card' }));
       expect(screen.queryByTestId('card-country-hint')).not.toBeInTheDocument();
       resize(659);
-      expect(screen.getByTestId('card-country-hint')).toHaveTextContent("Card's country");
+      expect(screen.getByTestId('card-country-hint')).toHaveTextContent('Card issuing country');
+      // Our own pay button replaces PayPal's: blocked until consent, then submits the card form.
+      expect(Buttons).toHaveBeenCalledWith(expect.objectContaining({ hideSubmitButtonForCardForm: true }));
+      fireEvent.click(screen.getByTestId('card-submit-btn'));
+      expect(submitCardForm).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('deposit-consent'));
+      fireEvent.click(screen.getByTestId('card-submit-btn'));
+      expect(submitCardForm).toHaveBeenCalledTimes(1);
       resize(48);
       expect(screen.queryByTestId('card-country-hint')).not.toBeInTheDocument();
     } finally {

@@ -139,7 +139,7 @@ export const en = {
     selectTime: 'Select a time',
     depositTitle: 'Group Deposit Hold',
     paypalCheckoutError: 'PayPal checkout encountered an error. Please try again.',
-    cardCountryHint: "Card's country",
+    cardCountryHint: 'Card issuing country',
     authorizingHold: 'Authorizing hold...',
     depositConsentRequired: 'Please agree to the terms above to continue.',
     authorizeHoldButton: 'Authorize ${{amount}} USD Hold with PayPal',

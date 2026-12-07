@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.44  
-**최근작성일:** 2026.12.07 18:18:22  
+**버전:** Draft 0.45  
+**최근작성일:** 2026.12.07 18:28:53  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -193,7 +193,8 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 1. **결제 SDK 어댑터(`src/payments/DepositPaymentAdapter`) 및 지연 로딩(Lazy Load):**
    - PayPal JS SDK(`@paypal/react-paypal-js`)는 초기 번들에 포함하지 않고 **Step 4 진입 시 동적 지연 로딩(Lazy Load)** 하여 1~8인 예약자(대다수 트래픽)의 초기 로딩 성능을 보호한다.
    - **카드 버튼만 표시(구체화):** PayPal 버튼 묶음 대신 `fundingSource: 'card'` 로 `Debit or Credit Card` 버튼 하나만 렌더링한다(PayPal 로그인 버튼 없음, 버튼 높이 `48px` 고정). 누르면 같은 페이지 안에서 PayPal 카드 폼이 펼쳐진다. 폼을 처음부터 펼치는 `expandCardForm` 은 공식 문서에만 있고 배포된 SDK(`5.0.585`)에는 없어 적용하지 않았다.
-   - **카드 발급 국가 안내(플로팅):** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 접속 IP 기준으로 잡혀 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 폼은 PayPal iframe(교차 출처)이라 내부를 읽거나 바꿀 수 없으므로, 폼이 펼쳐지면(iframe 컨테이너 높이 `300px` 초과를 `ResizeObserver` 로 감지) 국기 바로 왼쪽에 연한 호박색(`amber-100` · 글자 `amber-900`) 알약 안내(`booking:cardCountryHint`, en `Card's country` · ko `카드 발급 국가` + 화살표)를 띄운다. 위치는 PayPal 폼 실측값(버튼 `48px` 기준 위에서 `254px`, 폼 열 최대 `400px` 가운데 정렬, 오른쪽에서 `62px`)이며 `pointer-events: none` 이라 클릭을 막지 않는다. 폼을 닫으면 사라진다. PayPal이 폼 배치를 바꾸면 다시 측정해야 한다.
+   - **자체 결제 버튼(구체화):** 카드 폼 안의 PayPal 파란 `Pay` 버튼은 `hideSubmitButtonForCardForm: true` 로 숨기고, 폼이 펼쳐져 있는 동안 폼 바로 아래에 브랜드색 자체 버튼(`card-submit-btn`, 문구 `booking:authorizeHoldButton`)을 둔다. 누르면 위약금 동의를 확인한 뒤 `paypal.Buttons()` 반환 객체의 `submitCardForm()` 을 호출한다(입력 오류는 PayPal 폼이 칸마다 표시, 승인되면 기존 `onApprove` 흐름). `submitCardForm()` 은 검증 직후 값 없이 끝나므로 버튼의 처리 중 표시(스피너)는 3초 고정이다. SDK에 `submitCardForm` 이 없으면 자체 버튼을 그리지 않는다(그 경우 SDK가 숨김 옵션도 무시해 PayPal 버튼이 다시 보인다). `Debit or Credit Card` 버튼 자체는 PayPal이 검정·흰색만 허용해 브랜드색으로 바꿀 수 없다. 샌드박스에서 테스트 카드로 자체 버튼 제출 → `onApprove` 까지 확인했다(2026.12.07).
+   - **카드 발급 국가 안내(플로팅):** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 접속 IP 기준으로 잡혀 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 폼은 PayPal iframe(교차 출처)이라 내부를 읽거나 바꿀 수 없으므로, 폼이 펼쳐지면(iframe 컨테이너 높이 `300px` 초과를 `ResizeObserver` 로 감지) 국기 바로 왼쪽에 연한 호박색(`amber-100` · 글자 `amber-900`) 알약 안내(`booking:cardCountryHint`, en `Card issuing country` · ko `카드 발급 국가` + 화살표, 좁은 화면에서는 두 줄로 줄바꿈)를 띄운다. 위치는 PayPal 폼 실측값(버튼 `48px` 기준 위에서 `254px`, 폼 열 최대 `400px` 가운데 정렬, 오른쪽에서 `62px`)이며 `pointer-events: none` 이라 클릭을 막지 않는다. 폼을 닫으면 사라진다. PayPal이 폼 배치를 바꾸면 다시 측정해야 한다.
    - 결제 UI·승인 흐름을 `src/payments/DepositPaymentAdapter.ts` 인터페이스로 추상화하고 기본 구현체 `PayPalDepositAdapter`를 분리해, 향후 **WeChat Pay · Alipay · Line Pay** 등 아시아권 결제 수단 추가·교체 시 위저드 코어 수정 없이 확장할 수 있게 한다.
 2. **`sessionStorage` 결제 상태 영속화 (새로고침 · 3DS 복구):**
    - `wbj_pending_payment` 키로 `reservationCode`, `paymentExpiresAt`, `orderId`, `depositAmountUsd`, `clockOffsetMs`, 예약 요약 정보, 홀드 재사용·해제용 `pendingToken`(api 생성 응답, 9인+ `PENDING_PAYMENT` 만), Step 3 입력값(`guestDraft`)을 `sessionStorage`에 저장하고, 결제 대기 상태가 지워질 때 함께 지운다.
