@@ -118,7 +118,7 @@ describe('Step4DepositPayPal', () => {
     expect(screen.queryByTestId('paypal-sdk-error')).not.toBeInTheDocument();
   });
 
-  it('renders only the card button and shows the country hint while the inline card form is open', () => {
+  it('renders only the card button and shows our own pay button while the inline card form is open', () => {
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', 'sandbox-client');
     let resize: (h: number) => void = () => {};
     vi.stubGlobal(
@@ -137,9 +137,10 @@ describe('Step4DepositPayPal', () => {
     try {
       render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
       expect(Buttons).toHaveBeenCalledWith(expect.objectContaining({ fundingSource: 'card' }));
-      expect(screen.queryByTestId('card-country-hint')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('card-submit-btn')).not.toBeInTheDocument();
+      resize(386); // PayPal's loading spinner
+      expect(screen.queryByTestId('card-submit-btn')).not.toBeInTheDocument();
       resize(659);
-      expect(screen.getByTestId('card-country-hint')).toHaveTextContent('Card issuing country');
       // Our own pay button replaces PayPal's: blocked until consent, then submits the card form.
       expect(Buttons).toHaveBeenCalledWith(expect.objectContaining({ hideSubmitButtonForCardForm: true }));
       fireEvent.click(screen.getByTestId('card-submit-btn'));
@@ -148,7 +149,7 @@ describe('Step4DepositPayPal', () => {
       fireEvent.click(screen.getByTestId('card-submit-btn'));
       expect(submitCardForm).toHaveBeenCalledTimes(1);
       resize(48);
-      expect(screen.queryByTestId('card-country-hint')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('card-submit-btn')).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

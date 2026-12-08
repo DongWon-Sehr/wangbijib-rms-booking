@@ -5,10 +5,12 @@ import { OFFICIAL_INSTAGRAM_URL, OFFICIAL_SITE_URL } from '../../config/env';
 import { Modal } from '../ui/Modal';
 
 /** Official Squarespace GNB order (booking-spec.md 1.2). Same-tab links; Reservations is this app. */
+// Labels stay English in every language, like the official site (it has no language switch).
 const OFFICIAL_NAV = [
-  { key: 'navMenu', path: '/menu' },
-  { key: 'navBranches', path: '/branches' },
+  { label: 'Menu', path: '/menu' },
+  { label: 'Branches', path: '/branches' },
 ] as const;
+const RESERVATIONS_LABEL = 'Reservations';
 
 const LOGO_SRC = '/brand/wangbijib-logo.png';
 // Measured from the official header with Playwright: desktop layout from 800px, padding 2vw/4vw (mobile 6vw),
@@ -72,9 +74,9 @@ export function BrandHeader() {
         <nav aria-label={t('siteNavLabel')} className="hidden items-center min-[800px]:flex">
           <ul className="flex items-center gap-[1.5vw] text-[15px] leading-[21px]">
             {OFFICIAL_NAV.map((item) => (
-              <li key={item.key}>
+              <li key={item.path}>
                 <a href={`${OFFICIAL_SITE_URL}${item.path}`} className="block py-[1.5px]">
-                  {t(item.key)}
+                  {item.label}
                 </a>
               </li>
             ))}
@@ -86,7 +88,7 @@ export function BrandHeader() {
                 className="block py-[1.5px]"
                 style={ACTIVE_UNDERLINE}
               >
-                {t('reservations')}
+                {RESERVATIONS_LABEL}
               </Link>
             </li>
           </ul>
@@ -132,15 +134,15 @@ export function BrandHeader() {
           <nav aria-label={t('siteNavLabel')} className="flex flex-1 flex-col justify-center">
             <ul className="text-center text-[8.5vw] leading-none min-[576px]:text-[6.6vw] md:text-[6vw]">
               {OFFICIAL_NAV.map((item) => (
-                <li key={item.key}>
+                <li key={item.path}>
                   <a href={`${OFFICIAL_SITE_URL}${item.path}`} className="inline-block py-[3vw]">
-                    {t(item.key)}
+                    {item.label}
                   </a>
                 </li>
               ))}
               <li>
                 <Link to="/" onClick={goBookingHome} aria-current="page" className="inline-block py-[3vw]">
-                  {t('reservations')}
+                  {RESERVATIONS_LABEL}
                 </Link>
               </li>
             </ul>

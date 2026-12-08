@@ -30,7 +30,7 @@ export function SelectionBar({ branchName, date, slotTime, pax, children, ...res
           </span>{' '}
           · {slotTime ? <span translate="no">{formatTime12(slotTime)}</span> : t('booking:selectTime')}
         </div>
-        <div className="text-sm text-stone-600">{t('common:guestCount', { count: pax })}</div>
+        <div className="text-base font-semibold text-stone-800">{t('common:guestCount', { count: pax })}</div>
       </div>
       {children}
     </div>
