@@ -91,9 +91,9 @@ describe('AdditionalDepositModal', () => {
     expect(screen.getByTestId('reauth-current')).toHaveTextContent('$100');
     expect(screen.getByTestId('reauth-new')).toHaveTextContent('$200');
     expect(screen.getByTestId('reauth-summary')).toHaveTextContent(
-      'Once the new $200 hold is approved, your current $100 hold is released right away — it is never charged.',
+      'Once the new $200 USD hold is approved, your current $100 USD hold is released right away — it is never charged.',
     );
-    expect(screen.getByText('I agree to the cancellation policy and a $200 temporary hold on my card.')).toBeInTheDocument();
+    expect(screen.getByText('I agree to the cancellation policy and a $200 USD temporary hold on my card.')).toBeInTheDocument();
     // No duplicate code/amount block; the long notice and penalty table sit in a closed disclosure.
     expect(screen.queryByTestId('deposit-amount')).not.toBeInTheDocument();
     expect(screen.getByTestId('policy-disclosure')).not.toHaveAttribute('open');

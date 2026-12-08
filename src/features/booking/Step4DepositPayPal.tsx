@@ -387,7 +387,7 @@ export function Step4DepositPayPal({
       {!modalTitleId && (
         <div className="space-y-3 rounded-xl border-2 border-[#8B2635]/30 bg-[#FAF8F5] p-4">
           <p data-testid="deposit-amount" className="text-2xl font-bold text-[#8B2635]">
-            <span className="font-mono">${amount}</span> {t('booking:holdAmountLabel')}
+            <span className="font-mono">${amount} USD</span> {t('booking:holdAmountLabel')}
           </p>
           <p className="text-sm leading-relaxed text-stone-800">{t('booking:holdNotChargeSentence')}</p>
           <ul data-testid="cancel-summary" className="space-y-1.5 border-t border-stone-200 pt-3 text-sm">
@@ -554,23 +554,22 @@ export function Step4DepositPayPal({
           slotTime={pending.summary.slotTime}
           pax={pending.summary.pax}
         >
-          <div
-            className={`flex shrink-0 items-center justify-between gap-4 rounded-xl px-4 py-2 ${
-              urgent ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-900'
-            }`}
-          >
-            <span className="flex items-center gap-2 text-sm font-bold">
-              <Timer className={`h-5 w-5 shrink-0 ${urgent ? 'animate-pulse' : ''}`} aria-hidden="true" />
-              {t('booking:timerVisibleLabel')}
-            </span>
-            <span
-              role="timer"
-              aria-label={t('booking:timerLabel')}
-              data-testid="deposit-timer"
-              className="font-mono text-2xl font-bold tabular-nums"
-            >
-              {formatCountdown(secondsLeft)}
-            </span>
+          <div className={`shrink-0 rounded-xl px-4 py-2 ${urgent ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-900'}`}>
+            <div className="flex items-center justify-between gap-4">
+              <span className="flex items-center gap-2 text-sm font-bold">
+                <Timer className={`h-5 w-5 shrink-0 ${urgent ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                {t('booking:timerBarLabel')}
+              </span>
+              <span
+                role="timer"
+                aria-label={t('booking:timerLabel')}
+                data-testid="deposit-timer"
+                className="font-mono text-2xl font-bold tabular-nums"
+              >
+                {formatCountdown(secondsLeft)}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs opacity-80">{t('booking:timerBarNote')}</p>
           </div>
         </SelectionBar>
       )}
