@@ -117,14 +117,14 @@ export function AdditionalDepositModal({
             <div>
               <div className="text-xs text-stone-500">{t('manage:reauthCurrentHold')}</div>
               <div data-testid="reauth-current" className="font-mono text-lg font-semibold text-stone-500">
-                ${reauth.currentAuthorizedTotalUsd}
+                ${reauth.currentAuthorizedTotalUsd} USD
               </div>
             </div>
             <ArrowRight className="h-5 w-5 shrink-0 text-stone-400" aria-hidden="true" />
             <div>
               <div className="text-xs font-semibold text-[#8B2635]">{t('manage:reauthNewHold')}</div>
               <div data-testid="reauth-new" className="font-mono text-2xl font-bold text-[#8B2635]">
-                ${reauth.newDepositAmountUsd}
+                ${reauth.newDepositAmountUsd} USD
               </div>
             </div>
           </div>

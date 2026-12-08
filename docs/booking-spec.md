@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.47  
-**최근작성일:** 2026.12.08 11:46:23  
+**버전:** Draft 0.48  
+**최근작성일:** 2026.12.08 14:06:22
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -99,7 +99,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 선택한 지점 요약 바(지점 변경 버튼 포함) 아래에 **인원 → 날짜 → 시간 슬롯** 순으로 배치한다.
 
-- **하단 선택 요약 바(공통 `SelectionBar`, Step 2·3·4):** Step 2부터 화면 하단에 떠 있는(sticky) 같은 바 1개를 둔다. 왼쪽에 선택한 **지점명(브랜드색)·KST 날짜(요일)·시작 시각** 을 크게(날짜·시각 18~20px 굵게) 표시하고 그 아래 인원(16px 굵게)을 표시한다. 오른쪽(모바일은 아래 전체 폭)에는 단계별 주요 버튼 또는 카운트다운을 둔다: Step 2 `Continue`, Step 3 제출 버튼, Step 4 결제 남은 시간(라벨 `booking:timerVisibleLabel` — en `Time left to pay` · ko `결제 남은 시간`). sticky 이므로 페이지 끝에서는 본문 흐름 안에 자리 잡아 버튼·푸터를 가리지 않는다(별도 하단 여백 불필요).
+- **하단 선택 요약 바(공통 `SelectionBar`, Step 2·3·4):** Step 2부터 화면 하단에 떠 있는(sticky) 같은 바 1개를 둔다. 왼쪽에 선택한 **지점명(브랜드색)·KST 날짜(요일)·시작 시각** 을 크게(날짜·시각 18~20px 굵게) 표시하고 그 아래 인원(16px 굵게)을 표시한다. 오른쪽(모바일은 아래 전체 폭)에는 단계별 주요 버튼 또는 카운트다운을 둔다: Step 2 `Continue`, Step 3 제출 버튼, Step 4 결제 남은 시간(라벨 `booking:timerBarLabel` — en `Complete your booking in` · ko `예약 완료까지 남은 시간`, 그 아래 작은 글씨 `booking:timerBarNote` — "시간이 지나면 예약 시간 선택부터 다시 진행해야 합니다."). 인원 증가 재승인 창의 작은 타이머는 `booking:timerVisibleLabel`(`Time left`)을 쓴다. sticky 이므로 페이지 끝에서는 본문 흐름 안에 자리 잡아 버튼·푸터를 가리지 않는다(별도 하단 여백 불필요).
 
 #### 1) 인원(`pax`) 선택
 - **스테퍼 1개:** `−` 버튼 · 숫자 입력칸 · `+` 버튼(각 44px, 원형 버튼)과 라벨 아래 `Up to {maxPax} guests` 안내만 둔다(이전의 `1`~`8` 빠른 선택 버튼은 제거). 허용 범위는 `1` ~ `min(branch.maxPax, 79)`.
@@ -193,7 +193,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 1. **결제 SDK 어댑터(`src/payments/DepositPaymentAdapter`) 및 지연 로딩(Lazy Load):**
    - PayPal JS SDK(`@paypal/react-paypal-js`)는 초기 번들에 포함하지 않고 **Step 4 진입 시 동적 지연 로딩(Lazy Load)** 하여 1~8인 예약자(대다수 트래픽)의 초기 로딩 성능을 보호한다.
    - **카드 버튼만 표시(구체화):** PayPal 버튼 묶음 대신 `fundingSource: 'card'` 로 `Debit or Credit Card` 버튼 하나만 렌더링한다(PayPal 로그인 버튼 없음, 버튼 높이 `48px` 고정). 누르면 같은 페이지 안에서 PayPal 카드 폼이 펼쳐진다. 폼을 처음부터 펼치는 `expandCardForm` 은 공식 문서에만 있고 배포된 SDK(`5.0.585`)에는 없어 적용하지 않았다.
-   - **자체 결제 버튼(구체화):** 카드 폼 안의 PayPal 파란 `Pay` 버튼은 `hideSubmitButtonForCardForm: true` 로 숨기고, 폼이 펼쳐져 있는 동안(iframe 컨테이너 높이 `450px` 초과를 `ResizeObserver` 로 감지 — 운영 폼 실측: 로딩 스피너 `386px`, 입력칸 표시 후 `538px` 이상) 폼 바로 아래에 브랜드색 자체 버튼(`card-submit-btn`, 문구 `booking:authorizeHoldButton` — en `Place Deposit Hold ($100 USD)` · ko `보증금 가승인하기 ($100 USD)`, Step 3 제출 버튼 `Continue to Deposit Hold ($100 USD)` 와 같은 형식, PayPal 표기 없음)을 둔다. 누르면 위약금 동의를 확인한 뒤 `paypal.Buttons()` 반환 객체의 `submitCardForm()` 을 호출한다(입력 오류는 PayPal 폼이 칸마다 표시, 승인되면 기존 `onApprove` 흐름). `submitCardForm()` 은 검증 직후 값 없이 끝나므로 버튼의 처리 중 표시(스피너)는 3초 고정이다. SDK에 `submitCardForm` 이 없으면 자체 버튼을 그리지 않는다(그 경우 SDK가 숨김 옵션도 무시해 PayPal 버튼이 다시 보인다). `Debit or Credit Card` 버튼 자체는 PayPal이 검정·흰색만 허용해 브랜드색으로 바꿀 수 없다. 샌드박스에서 테스트 카드로 자체 버튼 제출 → `onApprove` 까지 확인했다(2026.12.07).
+   - **자체 결제 버튼(구체화):** 카드 폼 안의 PayPal 파란 `Pay` 버튼은 `hideSubmitButtonForCardForm: true` 로 숨기고, 폼이 펼쳐져 있는 동안(iframe 컨테이너 높이 `450px` 초과를 `ResizeObserver` 로 감지 — 운영 폼 실측: 로딩 스피너 `386px`, 입력칸 표시 후 `538px` 이상) 폼 바로 아래에 브랜드색 자체 버튼(`card-submit-btn`, 문구 `booking:authorizeHoldButton` — en `Place Deposit Hold ($100 USD)` · ko `보증금 결제하기 ($100 USD)`, Step 3 제출 버튼 `Continue to Deposit Hold ($100 USD)` 와 같은 형식, PayPal 표기 없음)을 둔다. 누르면 위약금 동의를 확인한 뒤 `paypal.Buttons()` 반환 객체의 `submitCardForm()` 을 호출한다(입력 오류는 PayPal 폼이 칸마다 표시, 승인되면 기존 `onApprove` 흐름). `submitCardForm()` 은 검증 직후 값 없이 끝나므로 버튼의 처리 중 표시(스피너)는 3초 고정이다. SDK에 `submitCardForm` 이 없으면 자체 버튼을 그리지 않는다(그 경우 SDK가 숨김 옵션도 무시해 PayPal 버튼이 다시 보인다). `Debit or Credit Card` 버튼 자체는 PayPal이 검정·흰색만 허용해 브랜드색으로 바꿀 수 없다. 샌드박스에서 테스트 카드로 자체 버튼 제출 → `onApprove` 까지 확인했다(2026.12.07).
    - **카드 폼 기본 국가:** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 api가 PayPal 주문을 만들 때 넣는 결제자 국가(Step 3 전화번호의 국가, api `payer.address.country_code`)로 열린다. 국가를 넣지 않으면 접속 IP 기준이라 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 2026.12.08 운영 폼 실측(203개국)에서 국가에 따라 폼 위쪽 구성이 달라(미국은 Email 칸, 브라질은 Email·전화번호 칸이 맨 위) 국기 위치가 `253px`·`313px`·`373px` 로 바뀌고, 폼은 PayPal iframe(교차 출처)이라 위치를 읽을 수 없어 국기 옆 플로팅 안내(`card-country-hint`)는 삭제했다.
    - 결제 UI·승인 흐름을 `src/payments/DepositPaymentAdapter.ts` 인터페이스로 추상화하고 기본 구현체 `PayPalDepositAdapter`를 분리해, 향후 **WeChat Pay · Alipay · Line Pay** 등 아시아권 결제 수단 추가·교체 시 위저드 코어 수정 없이 확장할 수 있게 한다.
 2. **`sessionStorage` 결제 상태 영속화 (새로고침 · 3DS 복구):**
@@ -208,9 +208,9 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
    - 버튼을 누르면 결제 대기 상태(`sessionStorage`)를 지우고 새 `Idempotency-Key` 를 쓰도록 한 뒤 **Step 2** 로 돌아가 `['public-availability']` 쿼리를 무효화해 슬롯을 다시 불러온다. 새 슬롯 목록에서 이전에 고른 시간(같은 날짜·인원)이 아직 `AVAILABLE` 이면 그대로 선택된 채 배너 없이 두고, 마감·불가이면 선택을 지우고 Step 2 상단에 `SLOT_FULL` 문구("선택하신 시간대가 마감되었습니다. 다른 시간대를 선택해 주세요.")를 표시한다. Step 3 입력값(이름·이메일·전화번호·요청사항)은 위저드가 보관해 Step 3으로 다시 가면 채워져 있다(동의 체크는 다시 받는다). 사용자가 스스로 Step 4를 떠나는 경우(`Back` → 확인 모달 `Go back`)는 기존대로 Step 3으로 돌아간다. 재승인 모달(`AdditionalDepositModal`)의 만료 안내는 `reauthExpired` 문구(기존 예약·보증금 유지)와 `Continue` 버튼을 쓴다.
 4. **뒤로가기(Step 4 → Step 3) 재제출 처리:**
    - `Back` 버튼은 Step 2·3과 같은 공통 `BackButton` 으로 Step 4 카드 제목 줄 우측 상단에 둔다(이전에는 카드 맨 아래). 화면 제목은 `Group Deposit Hold`/`단체 예약 보증금 가승인` 이다(PayPal 표기 없음). 재승인 모달에서는 모달 맨 아래 `Close` 를 유지한다. Step 5(완료)에는 뒤로가기가 없다.
-   - **Step 4 화면은 짧게(구체화):** 제목·`Back` 아래에 가장 눈에 띄는 카드 1개만 둔다: `$Y 가승인`(`$Y temporary hold`), 한 문장 "실제 결제가 아닌 가승인입니다. 방문하시면 해제되며 청구되지 않습니다.", 3줄 취소 요약(3일 전까지 취소 무료 / 2일 전 50% / 1일 전·당일·노쇼 100%). 위약금 구간이면 재가승인과 같은 짧은 경고 한 줄을 둔다. 가승인 상세 안내·29일 유효기간 안내·위약금 전체 표는 재가승인과 공유하는 기본 닫힌 `<details>` "취소·노쇼 정책 보기" 안에 넣고(별도 표 제목 없음), 동의 문구는 재가승인과 같은 "취소·노쇼 정책과 카드 $Y 가승인에 동의합니다."를 쓴다. 예약번호·금액 중복 블록은 두지 않는다. 동의 전 결제 버튼 차단·하단 바 카운트다운·PayPal 동작은 그대로다.
+   - **Step 4 화면은 짧게(구체화):** 제목·`Back` 아래에 가장 눈에 띄는 카드 1개만 둔다: `$Y USD 가승인`(`$Y USD temporary hold`), 한 문장 "실제 결제가 아닌 가승인입니다. 방문하시면 해제되며 청구되지 않습니다.", 3줄 취소 요약(3일 전까지 취소 무료 / 2일 전 50% / 1일 전·당일·노쇼 100%). 위약금 구간이면 재가승인과 같은 짧은 경고 한 줄을 둔다. 가승인 상세 안내·29일 유효기간 안내·위약금 전체 표는 재가승인과 공유하는 기본 닫힌 `<details>` "취소·노쇼 정책 보기" 안에 넣고(별도 표 제목 없음), 동의 문구는 재가승인과 같은 "취소·노쇼 정책과 카드 $Y 가승인에 동의합니다."를 쓴다. 예약번호·금액 중복 블록은 두지 않는다. 동의 전 결제 버튼 차단·하단 바 카운트다운·PayPal 동작은 그대로다.
    - Step 4에서 `Back` → `Go back` 으로 Step 3에 돌아가면 이름·이메일(로컬·도메인·직접 입력)·국가번호·전화번호·요청사항이 그대로 채워져 있다. 새로고침 후(위 2. `pagehide` 해제) Step 3으로 열릴 때도 같은 입력값이 채워져 있고 동의 체크만 다시 받는다.
-   - Step 4에서 뒤로가기(`Back` 버튼·브라우저 뒤로) 시 확인 모달 `LeaveDepositModal` 을 노출한다: 제목 "결제를 중단하고 이전 단계로 돌아가시겠습니까?", 본문 "남은 시간 동안 좌석은 그대로 유지됩니다. 돌아가서 다시 제출하면 같은 가승인 대기로 이어집니다.", 버튼 `계속 결제하기`(Stay and pay) / `이전 단계로`(Go back). `Go back` 은 Step 3으로 돌아가며 **홀드를 해제하지 않는다** (재사용을 위해 `pendingToken` 을 위저드 메모리에 유지).
+   - Step 4에서 뒤로가기(`Back` 버튼·브라우저 뒤로) 시 확인 모달 `LeaveDepositModal` 을 노출한다: 제목 "결제를 중단하고 이전 단계로 돌아가시겠습니까?", 본문 "남은 시간 동안 좌석은 그대로 유지됩니다. 돌아가서 다시 제출하면 같은 가승인 대기로 이어집니다.", 버튼 `계속 결제하기`(Stay and Place Hold) / `이전 단계로`(Go back). `Go back` 은 Step 3으로 돌아가며 **홀드를 해제하지 않는다** (재사용을 위해 `pendingToken` 을 위저드 메모리에 유지).
    - **재제출 = 같은 홀드 이어 쓰기:** Step 3에서 다시 제출할 때는 **새 `Idempotency-Key`(새 UUID)** 와 새 `turnstileToken` 에 `resumePendingToken`(직전 응답의 `pendingToken`)을 함께 보낸다. 지점·날짜·시간·인원이 같으면 서버가 **같은 예약번호·같은 `paypal.orderId`·같은 `paymentExpiresAt`** 을 돌려주므로(TTL 연장 없음) Step 4 카운트다운은 처음부터가 아니라 남은 시간부터 이어진다. 날짜·시간·인원을 바꾸면 서버가 같은 홀드를 옮기며(보증금액이 바뀌면 새 주문), 정원이 없으면 `409 SLOT_FULL` 로 기존 Step 3 슬롯 충돌 처리(Step 2 복귀·재조회)를 따르고 홀드는 원래 슬롯에 남는다. 지점 변경이나 8인 이하로 바꾸면 서버가 기존 홀드를 만료시키고 새로 만든다. 그래서 Step 3에서 Step 1·2로 돌아가 조건을 바꿀 때도 따로 해제하지 않고 재사용 규칙에 맡긴다(그대로 떠나면 10분 TTL로 만료). 항상 마지막 응답의 `orderId`·`paymentExpiresAt` 을 쓴다. 토큰이 무효·해제된 경우(또는 이 필드를 모르는 이전 API)는 서버가 일반 생성으로 처리하므로 무해하다.
    - **명시적 해제:** Step 4(또는 홀드가 남은 Step 3)에서 로고·`Reservations` 로 처음부터 다시 시작하면 `POST /public/reservations/:code/release`(`{ pendingToken }`, 세션·Turnstile·멱등키 없음, `204` 멱등)를 일반 `fetch` 로 보내고 오류(`404 INVALID_PENDING_TOKEN`, `409 RESERVATION_ALREADY_CONFIRMED`, 엔드포인트 없음 등)는 무시한다.
    - 재제출 시 같은 고객의 다른 `PENDING_PAYMENT` 예약은 서버가 자동 만료 처리(슬롯 반환, 카드 홀드 없음)하므로 `409 ACTIVE_RESERVATION_EXISTS`가 발생하지 않는다. 방문 예정 `CONFIRMED` 예약이 있으면 기존대로 `409 ACTIVE_RESERVATION_EXISTS`가 반환된다.
