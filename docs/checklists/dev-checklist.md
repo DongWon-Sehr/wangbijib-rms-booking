@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.33  
-**최근작성일:** 2026.12.07 18:48:24  
+**버전:** Draft 0.34  
+**최근작성일:** 2026.12.08 11:46:23  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -81,6 +81,8 @@
 - [x] 결제 대기 홀드 수명 주기(api #65): 생성 응답 `pendingToken` 저장(`wbj_pending_payment`), `Back` → 재제출 시 새 `Idempotency-Key` + `resumePendingToken` 으로 같은 홀드 재사용(카운트다운 이어짐, `SLOT_FULL` 은 기존 처리), 처음부터 다시 시작 시 `POST /public/reservations/:code/release`, Step 4 `pagehide` 시 `keepalive` 해제(승인 처리 중 제외, 새로고침은 Step 3으로 복구), `409 PAYMENT_ORDER_SUPERSEDED` 안내, 이전 API·해제 오류 무시 (E2E)
 - [x] PayPal 버튼 컨테이너 `isolation: isolate` — SDK iframe(`z-index: 100`, 카드 폼)이 하단 선택 바를 덮던 문제 수정
 - [x] Step 4 카드 버튼만 표시(`fundingSource: 'card'`, PayPal 로그인 버튼 제거) + 카드 폼이 펼쳐지면 국기 옆 `카드 발급 국가` 플로팅 안내(`card-country-hint`, IP 기준 기본 국가 혼동 방지). 안내 뱃지와 하단 바 `남은 시간` 칸은 브랜드색 대신 연한 호박색(`amber-100`)
+- [x] Step 4 국기 옆 `카드 발급 국가` 플로팅 안내 삭제(운영 폼 실측: 미국·브라질·러시아는 국기 위치가 달라 어긋남) — 대신 api가 Step 3 전화번호 국가를 PayPal 주문의 결제자 국가로 넣어 폼 기본 국가를 맞춤(api #90). 자체 결제 버튼은 PayPal 로딩 스피너(`386px`) 동안 숨김(펼침 기준 `450px`)
+- [x] 화면 다듬기: Step 4 결제 버튼 문구를 Step 3과 같은 형식으로(`Place Deposit Hold ($100 USD)`, 5개 언어), 공통 `Combobox` 옵션 포커스 배경 진하게(`stone-200`), `SelectionBar` 인원 글씨 키움(16px 굵게), 타이머 라벨 `Time left to pay`(5개 언어), GNB 메뉴명 영어 고정(`common:navMenu`·`navBranches`·`reservations` 삭제)
 - [x] 승인 처리 중 `가승인 처리 중...` 로딩(`role="status"`)으로 결제 버튼 대체, 성공 시 위저드 Step 4 상태를 지우지 않고 `/confirmed/:code` 로 이동(이동 직전 Step 3 화면이 한 프레임 보이던 깜빡임 수정)
 - [x] 공용 `CopyButton`(`복사` → 복사 후 `다시 복사`), 화면 위 가운데 토스트 "클립보드에 복사되었습니다"/실패 시 빨간 토스트 — Step 5 예약번호에 적용
 - [x] Step 3 9인+ 추가 동의·예상 보증금·`Continue to Deposit Hold ($XXX USD)` 버튼

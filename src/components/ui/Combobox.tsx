@@ -278,7 +278,7 @@ export function Combobox({
                 onClick={() => choose(o)}
                 className={`flex min-h-11 cursor-pointer items-center px-3 py-2 text-base ${
                   isPinned ? `sticky -bottom-1 ${i === active ? '' : 'bg-white'} ${i > 0 ? 'border-t border-stone-100' : ''}` : ''
-                } ${i === active ? 'bg-[#FAF8F5]' : ''} ${isSel ? 'font-bold text-[#8B2635]' : 'text-stone-700'}`}
+                } ${i === active ? 'bg-stone-200' : ''} ${isSel ? 'font-bold text-[#8B2635]' : 'text-stone-700'}`}
               >
                 {o.content ?? o.label}
               </li>

@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, CreditCard, Loader2, ShieldCheck, Timer } from 'lucide-react';
+import { AlertTriangle, CreditCard, Loader2, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
@@ -172,11 +172,12 @@ export function Step4DepositPayPal({
     void submitCardFormRef.current?.().then(done, done);
   };
   // The SDK iframe grows when the inline card form opens; the form itself is cross-origin and unreadable.
+  // Measured on the live form: 386px while its spinner shows, 538px or more once the fields are up.
   const [cardFormOpen, setCardFormOpen] = useState(false);
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => setCardFormOpen(entry!.contentRect.height > 300));
+    const observer = new ResizeObserver(([entry]) => setCardFormOpen(entry!.contentRect.height > 450));
     observer.observe(el);
     return () => observer.disconnect();
   }, [sdkFailed, paypalClientId]);
@@ -235,7 +236,7 @@ export function Step4DepositPayPal({
       if (cancelled || !window.paypal || !containerRef.current) return;
       containerRef.current.innerHTML = '';
       const buttons = window.paypal.Buttons({
-          // Card only (no PayPal login button). Fixed height keeps the card form at a known offset (country hint).
+          // Card only (no PayPal login button).
           fundingSource: 'card',
           // PayPal's blue Pay button is replaced by our own brand-colored button (submitCardForm below).
           hideSubmitButtonForCardForm: true,
@@ -511,20 +512,6 @@ export function Step4DepositPayPal({
                   aria-disabled={!consented}
                   className={`relative isolate min-h-[48px] transition ${consented ? '' : 'opacity-40 grayscale'}`}
                 />
-                {/* Points at the form's small country flag ("Billing address" row), which defaults to the visitor's
-                    IP country. shortcut: offsets measured from PayPal's card form (48px button, 400px column);
-                    re-measure if PayPal changes that layout. */}
-                {cardFormOpen && (
-                  <p
-                    data-testid="card-country-hint"
-                    className="pointer-events-none absolute top-[254px] z-10 flex -translate-y-1/2 items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2 py-1 text-right text-[11px] font-bold leading-tight text-amber-900 shadow-sm motion-safe:animate-pulse"
-                    // Fits between the "Billing address" label and the flag; wraps to two lines on narrow screens.
-                    style={{ right: 'calc(max(0px, (100% - 400px) / 2) + 62px)', maxWidth: 'calc(min(100%, 400px) - 195px)' }}
-                  >
-                    {t('booking:cardCountryHint')}
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  </p>
-                )}
                 {cardFormOpen && ownSubmit && (
                   <button
                     type="button"

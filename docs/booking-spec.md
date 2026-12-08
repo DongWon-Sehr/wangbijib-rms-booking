@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.46  
-**최근작성일:** 2026.12.07 18:35:43  
+**버전:** Draft 0.47  
+**최근작성일:** 2026.12.08 11:46:23  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -25,7 +25,7 @@
     - 데스크톱(폭 800px 이상, Squarespace 기준과 동일): 왼쪽 공식 로고 이미지(`public/brand/wangbijib-logo.png`, 공식 CDN `wangbijib-logo-2025.png` 와 픽셀 동일, 높이 70px), 여백 좌우 `4vw`·상하 `2vw`(1440px에서 헤더 높이 127.6px), 오른쪽 메뉴 `Menu` → `Branches` → `Reservations`(15px/21px, 검정, 항목 간격 `1.5vw`) 순서와 Instagram 아이콘(Squarespace 기본 Instagram 글리프, 24px, 메뉴와 간격 `2.5vw`, 오른쪽 끝은 `4vw` 여백선에 맞춤). hover 효과는 공식과 같이 없고, 현재 항목만 1px 밑줄(글자 상자 하단에서 1.5px 위)이다. 헤더는 공식과 같이 흰 배경·비고정(스크롤 시 함께 이동)이다.
     - 모바일(800px 미만): 여백 `6vw`, 로고 높이 45px(768~799px는 70px), 오른쪽 두 줄 햄버거(35px·1px 선, 선 간격 11px, 47px 폭 버튼 — 공식 37px 높이를 터치 영역 44px로 키우고 중심은 동일).
     - 링크: 로고는 `https://www.wangbijib-restaurant.com/`, `Menu`·`Branches`는 공식 사이트 절대 URL(`/menu`, `/branches`)로 **같은 탭** 이동(`target="_blank"` 금지). `Reservations`는 현재 항목(`aria-current="page"`, 밑줄)으로 예약 홈(`/`, 위저드 초기화)으로 이동한다. Instagram 아이콘은 공식과 같이 새 탭(`noopener noreferrer`)으로 `@wangbijib_official` 을 연다(공식 헤더 아이콘은 현재 Squarespace 기본값 `instagram.com/squarespace` 를 가리키는 설정 누락이라 예약 사이트는 실제 계정으로 연결).
-    - 헤더(GNB)에는 공식 사이트에 없는 항목을 두지 않는다(공식 메뉴 ↔ 예약 사이트를 오갈 때 헤더가 바뀌지 않도록). 모바일은 헤더에 로고·햄버거(두 줄)만 두고, 햄버거를 누르면 공식과 같은 전체 화면 흰 메뉴를 연다: 상단은 헤더와 같은 위치의 로고와 X 닫기(28px 선 두 개를 ±45° 회전, 햄버거와 같은 자리), 가운데 정렬 `Menu`·`Branches`·`Reservations`(글자 크기 576px 미만 `8.5vw`·576~767px `6.6vw`·768px 이상 `6vw`, 항목 상하 `3vw`, 밑줄 없음), 하단 Instagram 아이콘(25px, 55px 행, 아래 여백 `6vw`). 메뉴는 공통 `Modal` 을 사용해 ESC 닫기·포커스 트랩·닫기 버튼 초기 포커스·햄버거로 포커스 복귀, `aria-expanded`·`aria-label`(`Open Menu`/`Close Menu`)을 적용한다.
+    - 헤더(GNB)에는 공식 사이트에 없는 항목을 두지 않는다. 메뉴명(`Menu`·`Branches`·`Reservations`)은 선택 언어와 관계없이 항상 영어로 표시한다(공식 사이트에 언어 전환이 없음). (공식 메뉴 ↔ 예약 사이트를 오갈 때 헤더가 바뀌지 않도록). 모바일은 헤더에 로고·햄버거(두 줄)만 두고, 햄버거를 누르면 공식과 같은 전체 화면 흰 메뉴를 연다: 상단은 헤더와 같은 위치의 로고와 X 닫기(28px 선 두 개를 ±45° 회전, 햄버거와 같은 자리), 가운데 정렬 `Menu`·`Branches`·`Reservations`(글자 크기 576px 미만 `8.5vw`·576~767px `6.6vw`·768px 이상 `6vw`, 항목 상하 `3vw`, 밑줄 없음), 하단 Instagram 아이콘(25px, 55px 행, 아래 여백 `6vw`). 메뉴는 공통 `Modal` 을 사용해 ESC 닫기·포커스 트랩·닫기 버튼 초기 포커스·햄버거로 포커스 복귀, `aria-expanded`·`aria-label`(`Open Menu`/`Close Menu`)을 적용한다.
     - **예약 조회·언어 선택 바(`LocaleBar`):** `Find My Reservation`(예약 조회, 돋보기 아이콘, `/manage/find`, 해당 페이지에서는 `aria-current="page"`) 링크와 언어 선택(지구본 아이콘 + 자국어 이름 드롭다운, `aria-label` `Language`/`언어`)을 함께 오른쪽 정렬(예약 조회가 언어 선택 바로 왼쪽, 바 왼쪽은 비움)한 작은 바를 헤더 아래·스텝 표시 위에 둔다. 예약 위저드뿐 아니라 완료·관리(`/r/:token`)·예약 조회·404 화면 등 모든 페이지에 같은 위치로 표시한다(13~14px 회색 글씨, 최소 높이 40px 터치 영역, 키보드 포커스 링 `#8B2635`, 360px 폭에서도 가로 넘침 없음).
     - 기존 헤더의 `Official Site` 새 탭 링크는 제거했다(로고·메뉴가 공식 사이트로 같은 탭 복귀). Step 5의 `Back to Official Site` 링크도 같은 탭이다. 예약 사이트 → 공식 사이트 링크는 모두 같은 탭이며, 새 탭은 외부 소셜(Instagram)과 Google 지도만 허용한다.
   - **푸터(`BrandFooter`):** 공식 푸터(영업시간·지점·소셜 3열, 하단 스크롤 띠)는 따라 하지 않고 가운데 공식 로고만 둔다(높이 70px, 상하 여백 48px, 대체 텍스트 `Wangbijib`, 링크 없음). 링크·주소·소셜·띠·저작권 문구는 두지 않는다.
@@ -99,7 +99,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 선택한 지점 요약 바(지점 변경 버튼 포함) 아래에 **인원 → 날짜 → 시간 슬롯** 순으로 배치한다.
 
-- **하단 선택 요약 바(공통 `SelectionBar`, Step 2·3·4):** Step 2부터 화면 하단에 떠 있는(sticky) 같은 바 1개를 둔다. 왼쪽에 선택한 **지점명(브랜드색)·KST 날짜(요일)·시작 시각** 을 크게(날짜·시각 18~20px 굵게) 표시하고 그 아래 인원을 표시한다. 오른쪽(모바일은 아래 전체 폭)에는 단계별 주요 버튼 또는 카운트다운을 둔다: Step 2 `Continue`, Step 3 제출 버튼, Step 4 결제 남은 시간. sticky 이므로 페이지 끝에서는 본문 흐름 안에 자리 잡아 버튼·푸터를 가리지 않는다(별도 하단 여백 불필요).
+- **하단 선택 요약 바(공통 `SelectionBar`, Step 2·3·4):** Step 2부터 화면 하단에 떠 있는(sticky) 같은 바 1개를 둔다. 왼쪽에 선택한 **지점명(브랜드색)·KST 날짜(요일)·시작 시각** 을 크게(날짜·시각 18~20px 굵게) 표시하고 그 아래 인원(16px 굵게)을 표시한다. 오른쪽(모바일은 아래 전체 폭)에는 단계별 주요 버튼 또는 카운트다운을 둔다: Step 2 `Continue`, Step 3 제출 버튼, Step 4 결제 남은 시간(라벨 `booking:timerVisibleLabel` — en `Time left to pay` · ko `결제 남은 시간`). sticky 이므로 페이지 끝에서는 본문 흐름 안에 자리 잡아 버튼·푸터를 가리지 않는다(별도 하단 여백 불필요).
 
 #### 1) 인원(`pax`) 선택
 - **스테퍼 1개:** `−` 버튼 · 숫자 입력칸 · `+` 버튼(각 44px, 원형 버튼)과 라벨 아래 `Up to {maxPax} guests` 안내만 둔다(이전의 `1`~`8` 빠른 선택 버튼은 제거). 허용 범위는 `1` ~ `min(branch.maxPax, 79)`.
@@ -193,8 +193,8 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 1. **결제 SDK 어댑터(`src/payments/DepositPaymentAdapter`) 및 지연 로딩(Lazy Load):**
    - PayPal JS SDK(`@paypal/react-paypal-js`)는 초기 번들에 포함하지 않고 **Step 4 진입 시 동적 지연 로딩(Lazy Load)** 하여 1~8인 예약자(대다수 트래픽)의 초기 로딩 성능을 보호한다.
    - **카드 버튼만 표시(구체화):** PayPal 버튼 묶음 대신 `fundingSource: 'card'` 로 `Debit or Credit Card` 버튼 하나만 렌더링한다(PayPal 로그인 버튼 없음, 버튼 높이 `48px` 고정). 누르면 같은 페이지 안에서 PayPal 카드 폼이 펼쳐진다. 폼을 처음부터 펼치는 `expandCardForm` 은 공식 문서에만 있고 배포된 SDK(`5.0.585`)에는 없어 적용하지 않았다.
-   - **자체 결제 버튼(구체화):** 카드 폼 안의 PayPal 파란 `Pay` 버튼은 `hideSubmitButtonForCardForm: true` 로 숨기고, 폼이 펼쳐져 있는 동안 폼 바로 아래에 브랜드색 자체 버튼(`card-submit-btn`, 문구 `booking:authorizeHoldButton` — en `Place a $100 USD Hold` · ko `$100 USD 보증금 가승인하기`, 쉬운 표현으로 PayPal 표기 없음)을 둔다. 누르면 위약금 동의를 확인한 뒤 `paypal.Buttons()` 반환 객체의 `submitCardForm()` 을 호출한다(입력 오류는 PayPal 폼이 칸마다 표시, 승인되면 기존 `onApprove` 흐름). `submitCardForm()` 은 검증 직후 값 없이 끝나므로 버튼의 처리 중 표시(스피너)는 3초 고정이다. SDK에 `submitCardForm` 이 없으면 자체 버튼을 그리지 않는다(그 경우 SDK가 숨김 옵션도 무시해 PayPal 버튼이 다시 보인다). `Debit or Credit Card` 버튼 자체는 PayPal이 검정·흰색만 허용해 브랜드색으로 바꿀 수 없다. 샌드박스에서 테스트 카드로 자체 버튼 제출 → `onApprove` 까지 확인했다(2026.12.07).
-   - **카드 발급 국가 안내(플로팅):** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 접속 IP 기준으로 잡혀 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 폼은 PayPal iframe(교차 출처)이라 내부를 읽거나 바꿀 수 없으므로, 폼이 펼쳐지면(iframe 컨테이너 높이 `300px` 초과를 `ResizeObserver` 로 감지) 국기 바로 왼쪽에 연한 호박색(`amber-100` · 글자 `amber-900`) 알약 안내(`booking:cardCountryHint`, en `Card issuing country` · ko `카드 발급 국가` + 화살표, 좁은 화면에서는 두 줄로 줄바꿈)를 띄운다. 위치는 PayPal 폼 실측값(버튼 `48px` 기준 위에서 `254px`, 폼 열 최대 `400px` 가운데 정렬, 오른쪽에서 `62px`)이며 `pointer-events: none` 이라 클릭을 막지 않는다. 폼을 닫으면 사라진다. PayPal이 폼 배치를 바꾸면 다시 측정해야 한다.
+   - **자체 결제 버튼(구체화):** 카드 폼 안의 PayPal 파란 `Pay` 버튼은 `hideSubmitButtonForCardForm: true` 로 숨기고, 폼이 펼쳐져 있는 동안(iframe 컨테이너 높이 `450px` 초과를 `ResizeObserver` 로 감지 — 운영 폼 실측: 로딩 스피너 `386px`, 입력칸 표시 후 `538px` 이상) 폼 바로 아래에 브랜드색 자체 버튼(`card-submit-btn`, 문구 `booking:authorizeHoldButton` — en `Place Deposit Hold ($100 USD)` · ko `보증금 가승인하기 ($100 USD)`, Step 3 제출 버튼 `Continue to Deposit Hold ($100 USD)` 와 같은 형식, PayPal 표기 없음)을 둔다. 누르면 위약금 동의를 확인한 뒤 `paypal.Buttons()` 반환 객체의 `submitCardForm()` 을 호출한다(입력 오류는 PayPal 폼이 칸마다 표시, 승인되면 기존 `onApprove` 흐름). `submitCardForm()` 은 검증 직후 값 없이 끝나므로 버튼의 처리 중 표시(스피너)는 3초 고정이다. SDK에 `submitCardForm` 이 없으면 자체 버튼을 그리지 않는다(그 경우 SDK가 숨김 옵션도 무시해 PayPal 버튼이 다시 보인다). `Debit or Credit Card` 버튼 자체는 PayPal이 검정·흰색만 허용해 브랜드색으로 바꿀 수 없다. 샌드박스에서 테스트 카드로 자체 버튼 제출 → `onApprove` 까지 확인했다(2026.12.07).
+   - **카드 폼 기본 국가:** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 api가 PayPal 주문을 만들 때 넣는 결제자 국가(Step 3 전화번호의 국가, api `payer.address.country_code`)로 열린다. 국가를 넣지 않으면 접속 IP 기준이라 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 2026.12.08 운영 폼 실측(203개국)에서 국가에 따라 폼 위쪽 구성이 달라(미국은 Email 칸, 브라질은 Email·전화번호 칸이 맨 위) 국기 위치가 `253px`·`313px`·`373px` 로 바뀌고, 폼은 PayPal iframe(교차 출처)이라 위치를 읽을 수 없어 국기 옆 플로팅 안내(`card-country-hint`)는 삭제했다.
    - 결제 UI·승인 흐름을 `src/payments/DepositPaymentAdapter.ts` 인터페이스로 추상화하고 기본 구현체 `PayPalDepositAdapter`를 분리해, 향후 **WeChat Pay · Alipay · Line Pay** 등 아시아권 결제 수단 추가·교체 시 위저드 코어 수정 없이 확장할 수 있게 한다.
 2. **`sessionStorage` 결제 상태 영속화 (새로고침 · 3DS 복구):**
    - `wbj_pending_payment` 키로 `reservationCode`, `paymentExpiresAt`, `orderId`, `depositAmountUsd`, `clockOffsetMs`, 예약 요약 정보, 홀드 재사용·해제용 `pendingToken`(api 생성 응답, 9인+ `PENDING_PAYMENT` 만), Step 3 입력값(`guestDraft`)을 `sessionStorage`에 저장하고, 결제 대기 상태가 지워질 때 함께 지운다.
