@@ -980,7 +980,7 @@ test('9+ group: Back asks before leaving Step 4 and keeps the hold; a refresh re
   await page.getByTestId('group-deposit-consent').check();
   const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($200 USD)' });
   await submit.click();
-  await expect(page.getByTestId('deposit-amount')).toHaveText('$200 temporary hold');
+  await expect(page.getByTestId('deposit-amount')).toHaveText('$200 USD temporary hold');
 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   const modal = page.getByTestId('leave-deposit-modal');
@@ -1020,7 +1020,7 @@ test('9+ group: browser Back on Step 4 confirms, and resubmitting uses a new Ide
 
   await page.goBack();
   const modal = page.getByTestId('leave-deposit-modal');
-  await modal.getByRole('button', { name: 'Stay and pay' }).click();
+  await modal.getByRole('button', { name: 'Stay and Place Hold' }).click();
   await expect(page.getByTestId('deposit-timer')).toBeVisible();
 
   await page.goBack();
@@ -1043,7 +1043,7 @@ test('9+ group: Step 4 countdown; at 00:00 back to Step 2 with the still-free sl
   const bar = page.getByTestId('deposit-timer-bar');
   const timer = page.getByTestId('deposit-timer');
   await expect(timer).toHaveText(/^(10:00|09:\d\d)$/);
-  await expect(bar).toContainText('Time left');
+  await expect(bar).toContainText('Complete your booking in');
   // One bar: the countdown sits in the shared selection bar, which floats in view wherever the page is scrolled.
   await expect(page.getByTestId('selection-bar').filter({ visible: true })).toHaveCount(0);
   await expect(bar).toContainText('Myeongdong Central');
@@ -1216,9 +1216,9 @@ test('9+ modify: pax increase -> AdditionalDepositModal -> stub PayPal re-author
   const modal = page.getByTestId('additional-deposit-modal');
   await expect(modal).toBeVisible();
   await expect(modal.getByRole('heading', { name: 'Update Deposit Hold' })).toBeVisible();
-  await expect(modal.getByTestId('reauth-current')).toHaveText('$100');
-  await expect(modal.getByTestId('reauth-new')).toHaveText('$200');
-  await expect(modal.getByTestId('reauth-summary')).toContainText('your current $100 hold is released right away');
+  await expect(modal.getByTestId('reauth-current')).toHaveText('$100 USD');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$200 USD');
+  await expect(modal.getByTestId('reauth-summary')).toContainText('your current $100 USD hold is released right away');
   await expect(modal.getByTestId('penalty-table')).toBeHidden();
   await modal.getByText('Cancellation & no-show policy', { exact: true }).click();
   await expect(modal.getByTestId('penalty-table')).toBeVisible();
@@ -1250,7 +1250,7 @@ test('9+ modify: re-authorization survives a refresh; closing keeps the original
   await expect(modal).toBeVisible();
 
   await page.reload();
-  await expect(modal.getByTestId('reauth-new')).toHaveText('$200');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$200 USD');
   await modal.getByRole('button', { name: 'Close' }).click();
   await expect(modal).toHaveCount(0);
   await expect(page.getByTestId('action-banner')).toContainText('original reservation and deposit hold are unchanged');
@@ -1270,7 +1270,7 @@ test('9+ modify: date past the hold validity shows the pre-notice and a DATE_EXP
   await page.getByRole('button', { name: 'Save' }).click();
   const modal = page.getByTestId('additional-deposit-modal');
   await expect(modal.getByTestId('reauth-summary')).toContainText('released right away');
-  await expect(modal.getByTestId('reauth-new')).toHaveText('$100');
+  await expect(modal.getByTestId('reauth-new')).toHaveText('$100 USD');
 });
 
 for (const [code, expected, formOpen] of [

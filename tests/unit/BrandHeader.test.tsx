@@ -39,6 +39,17 @@ describe('BrandHeader', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
+  it('keeps the menu labels in English in other languages', async () => {
+    await i18n.changeLanguage('ko');
+    try {
+      renderHeader();
+      const links = within(screen.getAllByRole('navigation')[0]!).getAllByRole('link');
+      expect(links.slice(0, 3).map((a) => a.textContent)).toEqual(['Menu', 'Branches', 'Reservations']);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
   it('opens the mobile menu as a dialog and closes it on Escape', () => {
     renderHeader();
     const burger = screen.getByRole('button', { name: 'Open Menu' });
