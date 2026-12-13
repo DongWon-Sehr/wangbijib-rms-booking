@@ -31,7 +31,7 @@ export function clearPendingReauth(): void {
   }
 }
 
-/** Stored re-authorization for this manage token while its 15-minute TTL is running; clears stale entries. */
+/** Stored re-authorization for this manage token while its 10-minute TTL is running; clears stale entries. */
 export function loadPendingReauth(token: string, now = Date.now()): PendingReauth | null {
   try {
     const raw = sessionStorage.getItem(REAUTH_KEY);
