@@ -36,10 +36,10 @@ const detail = {
 } as unknown as ManageDetail;
 
 describe('needsDateReauth', () => {
-  it('compares (new date + 3 days) 04:00 KST with the hold expiry', () => {
-    // 2026-12-24 + 3 days 04:00 KST = 2026-12-26T19:00:00Z
-    expect(needsDateReauth('2026-12-24', '2026-12-26T19:00:00.000Z')).toBe(false);
-    expect(needsDateReauth('2026-12-24', '2026-12-26T18:59:59.000Z')).toBe(true);
+  it('compares (new date + 2 days) 04:00 KST with the hold expiry', () => {
+    // 2026-12-24 + 2 days 04:00 KST = 2026-12-25T19:00:00Z
+    expect(needsDateReauth('2026-12-24', '2026-12-25T19:00:00.000Z')).toBe(false);
+    expect(needsDateReauth('2026-12-24', '2026-12-25T18:59:59.000Z')).toBe(true);
     expect(needsDateReauth('2026-12-24', null)).toBe(false);
   });
 });

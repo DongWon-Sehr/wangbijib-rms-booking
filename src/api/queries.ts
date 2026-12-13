@@ -132,7 +132,7 @@ export async function patchManageReservation(
     params: { path: { token } },
     body,
   });
-  // Clock offset corrects the 15-minute re-authorization timer like Step 4.
+  // Clock offset corrects the 10-minute re-authorization timer like Step 4.
   return { ...unwrap(res), clockOffsetMs: clockOffsetFrom(res.response) };
 }
 
