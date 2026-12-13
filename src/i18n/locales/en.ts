@@ -101,7 +101,7 @@ export const en = {
       },
       {
         title: '2. Modifications & Cancellations',
-        body: 'You can modify your reservation online up to 30 minutes before your visit and cancel up to 1 minute before your visit via your management link.',
+        body: 'You can modify your reservation online up to 30 minutes before your visit and cancel up to 1 minute before your visit via your management link. New online reservations close a few hours before the visit time; time slots past the cutoff cannot be selected.',
       },
       {
         title: '3. One Active Reservation per Guest',
@@ -109,7 +109,7 @@ export const en = {
       },
       {
         title: '4. Privacy & Data Retention',
-        body: 'We collect only your name, email, and phone number to manage your reservation and send confirmation notices. Personal data is automatically anonymized 1 year after your visit date.',
+        body: 'We collect only your name, email, and phone number to manage your reservation and send confirmation notices. Personal data is automatically anonymized 1 year after your visit date. For parties that pay a card deposit, payment records (transaction IDs, amounts and status, never card numbers) are kept for 5 years as required for transaction records. To run this service, your data is processed outside your country by Cloudflare (website hosting and bot protection), PayPal (deposit card holds), Brevo (email delivery) and Oracle Cloud (servers and database).',
       },
     ],
     confirmReservation: 'Confirm Reservation',
