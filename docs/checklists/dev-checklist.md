@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.35  
-**최근작성일:** 2026.12.08 14:06:22
+**버전:** Draft 0.36  
+**최근작성일:** 2026.12.14 01:29:07
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.07):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #37(2026.12.07)에 #29~#36(공용 하단 선택 바, 결제 만료 복귀, Step 4 동의 게이팅·홀드 재사용/해제, `StatusPage`·ja/zh 언어, 한국 표준시 안내, 12시간제·월 이름 날짜·`Current time` 칩) 포함. 이어서 2026.12.07 운영 릴리스(#49): #42(Step 4 카드 버튼만 표시 + 카드 발급 국가 플로팅 안내) · #43(안내 뱃지·`남은 시간` 칸 연한 호박색) · #44(Step 3 제출 버튼 Turnstile 토큰 대기 + 제출 중 로딩 표시) · #46(Step 4 자체 결제 버튼 · 안내 문구) · #47(결제 버튼 문구). 현재 `dev`와 `main` 내용이 같다. 남은 작업: 운영 컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기), 신규 언어 원어민 검수.
+> **현재 상태 (2026.12.08):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #37(2026.12.07)에 #29~#36(공용 하단 선택 바, 결제 만료 복귀, Step 4 동의 게이팅·홀드 재사용/해제, `StatusPage`·ja/zh 언어, 한국 표준시 안내, 12시간제·월 이름 날짜·`Current time` 칩) 포함. 이어서 2026.12.07 운영 릴리스(#49): #42(Step 4 카드 버튼만 표시 + 카드 발급 국가 플로팅 안내) · #43(안내 뱃지·`남은 시간` 칸 연한 호박색) · #44(Step 3 제출 버튼 Turnstile 토큰 대기 + 제출 중 로딩 표시) · #46(Step 4 자체 결제 버튼 · 안내 문구) · #47(결제 버튼 문구). 2026.12.08 운영 릴리스(#52): #50(화면 다듬기 · 카드 발급 국가 플로팅 안내 삭제) · #51(USD 단위·한국어 결제 문구·타이머 문구). 현재 `dev`와 `main` 내용이 같다. 남은 작업: 운영 컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기), 신규 언어 원어민 검수.
 >
 > **이전 기록 (2026.12.05~06 기준):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). `main`(운영)은 미배포. 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 보증금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 보증금 카드, `/r/:token` 보증금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. api CORS `Access-Control-Expose-Headers: Date` 는 반영되어 시계 보정이 실제로 동작한다(2026.12.05 로컬 실제 스택에서 응답 헤더 확인). 9인+ 단체 셀프 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 가승인 보증금 셀프 취소 모달(`cancellationPreview` 위약금 경고·확인 체크·청구/해제 요약, api #40)도 반영했다. 공식 홈페이지 GNB·파비콘·글꼴 미러링(브랜드 셸, 공식 링크 같은 탭, 헤더는 Playwright 실측 값으로 정밀 일치, 푸터는 로고만)도 반영했다. 교차 도메인 분석은 보류(공식 사이트 제작자 협의). **2026.12.06:** #29(공용 하단 선택 바·입력 검증 스타일·보증금 문구)·#30(결제 만료 → Step 2 슬롯 재확인·입력 유지·맨 위 스크롤) `dev` 머지·배포 완료. `feat/booking-floating-bar`(Step 4 동의 게이팅·PayPal z-index·완료 직후 깜빡임 수정·`CopyButton` 토스트·Step 4/재가승인 화면 간결화·Step 1~3 가독성·시간 탭 남은 수 제거·Step 4 → 3 입력값 유지·결제 대기 홀드 재사용/해제(api #65 연동))는 사용자 UI 검토 후 `dev` PR로 반영. 남은 작업: 6단계 운영(`prod`) 배포·컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기 포함). 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
@@ -19,7 +19,8 @@
 
 - [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([booking-spec.md](../booking-spec.md) 6.1·6.3절)
 - [ ] `.env.example` 기준 로컬 `.env` 설정 (6.2절)
-- [x] `openapi.json` 기반 API 타입 생성, CI 드리프트 검증 (6.4절)
+- [x] `openapi.json` 기반 API 타입 생성(`pnpm generate:api`), 로컬 드리프트 검증 `pnpm api:check` (6.4절)
+- [ ] CI 드리프트 검증 연동(`ci.yml` 에 `pnpm api:check` 추가) — 구현 예정
 - [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 모바일·데스크톱 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
 - [x] 표준 에러 코드 → i18n 문구 매핑 골격 (6.4절)
 - [x] 다국어(i18n)·KST 타임존 처리 (5절)
@@ -39,7 +40,8 @@
 - [x] 셀프 취소 — `Idempotency-Key` (4.3절)
 - [x] 이메일 주소 셀프 수정
 - [x] 예약 조회 `/manage/find` (4.4절)
-- [x] UX 견고성·접근성·테스트 (6.6절)
+- [x] UX 견고성·접근성·테스트 (6.6절) — 루트 `ErrorBoundary` 1개, 흐름 검증은 Playwright 목 E2E
+- [ ] Step 4 결제 전용 `ErrorBoundary` 분리 (6.6절) — 구현 예정
 - [x] 관리 링크(`/r/:token`) 직접 진입(메일 링크·새 탭, 세션 미보유) 시 슬롯 조회 Turnstile 세션 오류 수정 — 공통 훅 `useBookingSession`(실제 Turnstile 토큰으로만 세션 생성, Step 2·3 `401` 시 Turnstile 재실행 후 1회 재시도)
 - [x] E2E 테스트: 세션 없이 `/r/:token` 직접 진입 → 슬롯 조회·셀프 변경 성공 확인 (목은 `manage-`·`refresh-` 토큰을 `422` 로 거부)
 - [x] 마감 경과 시 변경·취소 버튼 비활성 표시 + 정책 문구 (4.3절)
@@ -48,7 +50,7 @@
 - [x] `/r/:token` 조회 실패: `404`만 무효 링크 화면, 네트워크·`5xx`·`429`는 재시도 화면 / 이동된 예약 카드에 `/manage/find` 버튼
 - [x] Step 2 인원 오류 문구 분리(잘못된 값 / 지점 최대 인원 / 80인 이상 `mailto:`) → 스테퍼 1개로 교체, 지점 상한 초과·앞자리 `0`·음수·소수 입력 자체를 막음(사후 에러 문구 삭제, 상한 도달 시 대형 단체 `mailto:` 안내)
 - [x] 공통 드롭다운 `Combobox`(키보드·`aria-activedescendant`·바깥 클릭 닫기) — 언어 선택, Step 3 이메일 도메인(검색 필터, `직접 입력` 항상 맨 아래 고정), 전화 국가 번호에 적용
-- [x] Step 4 PayPal `Pay` 버튼 숨김(`hideSubmitButtonForCardForm`) + 브랜드색 자체 결제 버튼(`card-submit-btn` → `submitCardForm()`), 국가 안내 영문 문구 `Card issuing country`, 결제 버튼 문구 `Place a $100 USD Hold`(5개 언어 쉬운 표현)
+- [x] Step 4 PayPal `Pay` 버튼 숨김(`hideSubmitButtonForCardForm`) + 브랜드색 자체 결제 버튼(`card-submit-btn` → `submitCardForm()`), 당시 국가 안내 영문 문구 `Card issuing country`·결제 버튼 문구 `Place a $100 USD Hold` 는 이후 삭제·변경됨(현재 버튼 문구 `Place Deposit Hold ($100 USD)`, 4단계 항목 참조)
 - [x] Step 3 제출 버튼 Turnstile 토큰 대기(스피너 + `보안 확인 중...`), 제출 중 스피너 + 전체 화면 로딩 안내(`step3-submitting-overlay`)
 - [x] Step 3 포커스 이동(진입 시 성명, 도메인 선택 후 다음 칸, `직접 입력` 선택 시 도메인 입력칸)
 - [x] Step 4 남은 시간 하단 고정 바(1분 이하 빨간색, iOS safe-area, 본문 하단 여백), `Back` 을 Step 2·3과 같은 우측 상단 공통 `BackButton` 으로 통일 → #29에서 공용 선택 바 안의 카운트다운으로 통합
@@ -71,7 +73,7 @@
 
 ## 4. 9인 이상 보증금 (PayPal)
 
-- [x] Step 4 PayPal 카드 가승인 폼(지연 로딩), 10분 TTL 처리·남은 시간 카운트다운·만료 시 다시 시작하기 (3절 Step 4)
+- [x] Step 4 PayPal 카드 가승인 폼(지연 로딩), 10분 TTL 처리·남은 시간 카운트다운·만료 시 예약 시간 다시 확인하기(Step 2 복귀, 아래 항목) (3절 Step 4)
 - [x] 결제 시간 만료 → `예약 시간 다시 확인하기` 로 Step 2 복귀(결제 대기 삭제·새 `Idempotency-Key`·가용성 재조회, 이전 시간이 `AVAILABLE` 이면 선택 유지·마감이면 해제 + `SLOT_FULL` 배너), 만료 문구에서 "좌석 해제·처음부터" 표현 제거, 재승인 모달은 `reauthExpired` + `Continue` (#30)
 - [x] 고객 문구: 위약금 표 머리글 `When`·`Charged`·`Released (not charged)`(ko `구간`·`청구`·`해제 (청구 안 됨)`), 고객 문구에 `Void` 미사용, Step 4 제목·29일 안내에서 PayPal 제거 (#29)
 - [x] Step 4 위약금 동의 게이팅 — 동의 전 PayPal 버튼 `actions.disable()`·흐림, 클릭 시 `depositConsentRequired` 안내(`role="alert"`)·체크박스 빨간 강조·포커스(`aria-invalid`), 스텁 버튼도 `aria-disabled` + 같은 안내(`inert` 제거)
@@ -80,9 +82,9 @@
 - [x] Step 4 → `Back` → Step 3 입력값(이메일 도메인·직접 입력·국가번호·요청사항 포함) 유지, 새로고침 후에도 결제 대기 기록(`guestDraft`)으로 복구 (E2E)
 - [x] 결제 대기 홀드 수명 주기(api #65): 생성 응답 `pendingToken` 저장(`wbj_pending_payment`), `Back` → 재제출 시 새 `Idempotency-Key` + `resumePendingToken` 으로 같은 홀드 재사용(카운트다운 이어짐, `SLOT_FULL` 은 기존 처리), 처음부터 다시 시작 시 `POST /public/reservations/:code/release`, Step 4 `pagehide` 시 `keepalive` 해제(승인 처리 중 제외, 새로고침은 Step 3으로 복구), `409 PAYMENT_ORDER_SUPERSEDED` 안내, 이전 API·해제 오류 무시 (E2E)
 - [x] PayPal 버튼 컨테이너 `isolation: isolate` — SDK iframe(`z-index: 100`, 카드 폼)이 하단 선택 바를 덮던 문제 수정
-- [x] Step 4 카드 버튼만 표시(`fundingSource: 'card'`, PayPal 로그인 버튼 제거) + 카드 폼이 펼쳐지면 국기 옆 `카드 발급 국가` 플로팅 안내(`card-country-hint`, IP 기준 기본 국가 혼동 방지). 안내 뱃지와 하단 바 `남은 시간` 칸은 브랜드색 대신 연한 호박색(`amber-100`)
+- [x] Step 4 카드 버튼만 표시(`fundingSource: 'card'`, PayPal 로그인 버튼 제거) + 카드 폼이 펼쳐지면 국기 옆 `카드 발급 국가` 플로팅 안내(`card-country-hint`, IP 기준 기본 국가 혼동 방지). 플로팅 안내는 이후 삭제됨(아래 항목). 하단 바 `남은 시간` 칸은 브랜드색 대신 연한 호박색(`amber-100`)
 - [x] Step 4 국기 옆 `카드 발급 국가` 플로팅 안내 삭제(운영 폼 실측: 미국·브라질·러시아는 국기 위치가 달라 어긋남) — 대신 api가 Step 3 전화번호 국가를 PayPal 주문의 결제자 국가로 넣어 폼 기본 국가를 맞춤(api #90). 자체 결제 버튼은 PayPal 로딩 스피너(`386px`) 동안 숨김(펼침 기준 `450px`)
-- [x] 화면 다듬기: Step 4 결제 버튼 문구를 Step 3과 같은 형식으로(`Place Deposit Hold ($100 USD)`, 5개 언어), 공통 `Combobox` 옵션 포커스 배경 진하게(`stone-200`), `SelectionBar` 인원 글씨 키움(16px 굵게), 타이머 라벨 `Time left to pay`(5개 언어), GNB 메뉴명 영어 고정(`common:navMenu`·`navBranches`·`reservations` 삭제)
+- [x] 화면 다듬기: Step 4 결제 버튼 문구를 Step 3과 같은 형식으로(`Place Deposit Hold ($100 USD)`, 5개 언어), 공통 `Combobox` 옵션 포커스 배경 진하게(`stone-200`), `SelectionBar` 인원 글씨 키움(16px 굵게), 타이머 라벨 `Time left to pay`(5개 언어, 이후 `Complete your booking in` 으로 변경 — 아래 항목), GNB 메뉴명 영어 고정(`common:navMenu`·`navBranches`·`reservations` 삭제)
 - [x] 문구 통일(영어는 hold, 한국어 버튼은 짧게 "결제", 가승인 설명은 본문에): 금액에 `USD` 단위 표기(Step 4 상단 `$100 USD temporary hold`, 동의 문구, 인원 증가 재승인 창의 기존·신규 금액과 안내), 뒤로가기 확인 창 버튼 `Stay and Place Hold`(ko `계속 결제하기`), 한국어 버튼 `보증금 결제로 계속`·`보증금 결제하기`, 하단 바 타이머 라벨 `Complete your booking in`(ko `예약 완료까지 남은 시간`) + 작은 안내 "시간이 지나면 예약 시간 선택부터 다시 진행해야 합니다." — 5개 언어
 - [x] 승인 처리 중 `가승인 처리 중...` 로딩(`role="status"`)으로 결제 버튼 대체, 성공 시 위저드 Step 4 상태를 지우지 않고 `/confirmed/:code` 로 이동(이동 직전 Step 3 화면이 한 프레임 보이던 깜빡임 수정)
 - [x] 공용 `CopyButton`(`복사` → 복사 후 `다시 복사`), 화면 위 가운데 토스트 "클립보드에 복사되었습니다"/실패 시 빨간 토스트 — Step 5 예약번호에 적용
@@ -125,5 +127,5 @@
 - [ ] Squarespace `/reservations`에서 Elfsight 제거 → 새 예약 페이지로 교체 (7절 대체 매핑표 확인)
 - [ ] Squarespace 내비게이션 `Reservations` 링크를 `https://booking.wangbijib-restaurant.com` 으로 변경하고 **새 탭에서 열기 끄기**. 모바일 메뉴 헤더 버튼 `Reservations`(현재 `dev-booking.`)도 운영 주소·같은 탭으로 변경 (booking-spec 1.2절)
 - [x] 시간대·관리 화면 안내 피드백(2026.12.06): 시각 뒤 `KST` 전부 제거 + 모든 화면 상단 "한국 표준시(서울) 기준 · 현재 HH:mm" 안내(Step 2 개별 시계 제거), 단체 D-2 날짜 변경 불가 안내 간결화(제목 + 한 줄, 주황 상자), 지점 변경 안내를 일반·단체 공통 파란 상자로 강조(위약금 구간은 이메일 문의 줄 추가) — 5개 언어
-- [x] 시각 표기 12시간제 통일(`dev` 배포): 상단 시계에 날짜 추가("현재 12월 7일 (월) · 2:37 AM"), 영업시간·브레이크·슬롯·시간대 제목·하단 요약 바·확정·예약 관리·마감 안내·점심/저녁 탭을 언어 무관 `h:mm AM/PM`(`formatTime12`)로 — API·저장은 24시간 그대로. 날짜는 월 이름 표기(`formatDateLabel`, en `Wed, Dec 9` / ko `12월 9일 (수)`, 날짜 칩 요일·일 아래 월 이름만(`Dec`), 예약 관리 날짜 입력칸 아래 표시). 지점 변경 안내 문구 "예약 지점은 변경할 수 없습니다. 이 예약을 취소한 뒤 새로 예약해 주세요."(5개 언어)
+- [x] 시각 표기 12시간제 통일(`dev` 배포): 상단 시계에 날짜 추가("현재 시각 12월 7일 (월) 2:37 AM"), 영업시간·브레이크·슬롯·시간대 제목·하단 요약 바·확정·예약 관리·마감 안내·점심/저녁 탭을 언어 무관 `h:mm AM/PM`(`formatTime12`)로 — API·저장은 24시간 그대로. 날짜는 월 이름 표기(`formatDateLabel`, en `Wed, Dec 9` / ko `12월 9일 (수)`, 날짜 칩 요일·일 아래 월 이름만(`Dec`), 예약 관리 날짜 입력칸 아래 표시). 지점 변경 안내 문구 "예약 지점은 변경할 수 없습니다. 이 예약을 취소한 뒤 새로 예약해 주세요."(5개 언어)
 - [x] 공통 상태 화면 `StatusPage`(콘솔과 동일 디자인): 404·렌더링 오류·지점/관리 상세 첫 로딩 실패·새 버전(청크 로드 실패 1회 자동 새로고침), 다국어 `updateTitle`/`updateBody`, e2e 404 (2026.12.06, booking #34 dev·prod 배포)

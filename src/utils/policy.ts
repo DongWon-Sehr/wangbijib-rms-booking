@@ -29,12 +29,12 @@ export function calcDepositUsd(pax: number): number {
 }
 
 /**
- * Deposit date move needs a new card hold when (new date + 3 days) 04:00 KST is past the active hold expiry
+ * Deposit date move needs a new card hold when (new date + 2 days) 04:00 KST is past the active hold expiry
  * (booking-spec.md 4.2, reservation-api.md 4.6).
  */
 export function needsDateReauth(newReservedDate: string, depositExpiresAt: string | null): boolean {
   if (!depositExpiresAt) return false;
   const [y, m, d] = newReservedDate.split('-').map(Number);
-  const checkAt = Date.UTC(y!, m! - 1, d! + 3, 4 - 9);
+  const checkAt = Date.UTC(y!, m! - 1, d! + 2, 4 - 9);
   return checkAt > Date.parse(depositExpiresAt);
 }
