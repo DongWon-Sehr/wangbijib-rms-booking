@@ -28,6 +28,8 @@ jobs:
     env:
       CI: true
       PLAYWRIGHT_HTML_OPEN: never
+      # Dummy public key so the Stripe card form is built in; the e2e tests stub Stripe.js itself.
+      VITE_STRIPE_PUBLISHABLE_KEY: pk_test_e2e
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

@@ -76,7 +76,7 @@ export function AdditionalDepositModal({
     branchSlug: detail.branch.slug,
     depositAmountUsd: reauth.newDepositAmountUsd,
     paymentExpiresAt: reauth.paymentExpiresAt,
-    orderId: reauth.paypal.orderId,
+    ...(reauth.paypal ?? { orderId: reauth.stripe!.paymentIntentId, stripeClientSecret: reauth.stripe!.clientSecret }),
     clockOffsetMs: pending.clockOffsetMs,
     summary: {
       reservationCode: reauth.reservationCode,
