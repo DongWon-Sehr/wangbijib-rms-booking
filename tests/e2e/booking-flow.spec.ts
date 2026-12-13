@@ -61,6 +61,8 @@ const BRANCHES = [
 ];
 
 interface MockOptions {
+  /** GET /public/payment-providers (default: PayPal only). */
+  providers?: string[];
   activeConflict?: boolean;
   /** Revoke the first issued booking session so the first availability call returns 401. */
   availability401Once?: boolean;
@@ -110,6 +112,8 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     fullSlots: [] as string[],
     /** resumePendingToken of each POST /reservations body (null when absent). */
     resumeTokens: [] as (string | null)[],
+    /** paymentProvider of each POST /reservations body (null when absent). */
+    providers: [] as (string | null)[],
     releases: [] as { code: string; pendingToken: string }[],
   };
   const authorizeErrors = [...(opts.authorizeErrors ?? [])];
@@ -214,7 +218,13 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     });
   });
 
+  await page.route('**/api/v1/public/payment-providers', (route) =>
+    route.fulfill({ json: { data: { providers: opts.providers ?? ['paypal'] } } }),
+  );
+
   await page.route('**/api/v1/public/reservations', async (route) => {
+    const chosen = (route.request().postDataJSON() as { paymentProvider?: string }).paymentProvider ?? null;
+    rec.providers.push(chosen);
     rec.reservationKeys.push(route.request().headers()['idempotency-key'] ?? '');
     rec.resumeTokens.push((route.request().postDataJSON() as { resumePendingToken?: string | null }).resumePendingToken ?? null);
     if (reservation401) {
@@ -259,7 +269,8 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
             depositStatus: 'PENDING',
             depositAmountUsd: hold.amount,
             paymentExpiresAt: hold.expiresAt,
-            paypal: { orderId: hold.orderId },
+            paypal: chosen === 'stripe' ? null : { orderId: hold.orderId },
+            stripe: chosen === 'stripe' ? { paymentIntentId: `pi_${hold.code}`, clientSecret: `pi_${hold.code}_secret_x`, currency: 'USD', amount: `${hold.amount}.00` } : null,
             pendingToken: hold.token,
           },
         },
@@ -1840,4 +1851,50 @@ test('unknown URL shows the shared 404 page with booking and lookup links', asyn
   await expect(p).toHaveAttribute('data-kind', 'notFound');
   await expect(p).toContainText('404');
   await expect(p.getByRole('link')).toHaveCount(2);
+});
+
+// Needs a build with VITE_STRIPE_PUBLISHABLE_KEY (CI sets a dummy one); Stripe.js itself is stubbed here.
+test('two providers: the guest picks Stripe, a card error is shown, the retry holds the card and confirms', async ({ page }) => {
+  const rec = await mockBookingApi(page, { providers: ['paypal', 'stripe'] });
+  const stripeCalls: string[] = [];
+  await page.exposeFunction('recordStripe', (v: string) => stripeCalls.push(v));
+  await page.route('https://js.stripe.com/v3/', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.Stripe = (pk) => ({
+        elements: ({ clientSecret }) => { window.recordStripe(pk + '|' + clientSecret); return { create: () => ({ mount: (el) => { el.innerHTML = '<input aria-label="Card number" />'; }, destroy: () => {} }) }; },
+        confirmPayment: async () => (window.__stripeTries = (window.__stripeTries || 0) + 1) === 1
+          ? { error: { message: 'Your card was declined.' } }
+          : { paymentIntent: { id: 'pi_WBJ-GRP1', status: 'requires_capture' } },
+      });`,
+    }),
+  );
+  await reachGroupStep3(page, '10');
+  await expect(page.getByTestId('payment-provider-paypal')).toBeChecked();
+  await page.getByTestId('payment-provider-stripe').check();
+  await submitGroupStep3(page);
+  expect(rec.providers).toEqual(['stripe']);
+
+  // Stripe's card form, never PayPal's SDK or the stub button.
+  await expect(page.getByLabel('Card number')).toBeVisible();
+  await expect(page.getByTestId('sandbox-paypal-authorize-btn')).toHaveCount(0);
+  expect(stripeCalls).toEqual(['pk_test_e2e|pi_WBJ-GRP1_secret_x']);
+  const pay = page.getByTestId('card-submit-btn');
+  await expect(pay).toHaveAttribute('aria-disabled', 'true'); // until the penalty consent is checked
+  await page.getByTestId('deposit-consent').check();
+  await pay.click();
+  await expect(page.getByTestId('stripe-card-error')).toHaveText('Your card was declined.');
+  expect(rec.authorizeOrders).toEqual([]);
+  await pay.click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  expect(rec.authorizeOrders).toEqual(['pi_WBJ-GRP1']);
+});
+
+test('one provider: no choice is shown and none is sent', async ({ page }) => {
+  const rec = await mockBookingApi(page, { providers: ['stripe'] });
+  await reachGroupStep3(page, '10');
+  await expect(page.getByTestId('group-deposit-consent')).toBeVisible();
+  await expect(page.getByTestId('payment-provider-choice')).toHaveCount(0);
+  await submitGroupStep3(page);
+  expect(rec.providers).toEqual([null]);
 });

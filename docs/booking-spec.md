@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.50  
-**최근작성일:** 2026.12.14 06:28:01
+**버전:** Draft 0.51  
+**최근작성일:** 2026.12.14 08:34:28
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -186,6 +186,12 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 ---
 
 ### Step 4 (9인 이상 조건부): 단체 보증금 카드 가승인 폼 (PayPal SDK 어댑터 · 지연 로딩)
+
+> **결제사 선택 (2026.12.14):** 콘솔에서 켠 결제사 목록을 `GET /public/payment-providers` 로 받는다(9인 이상일 때만 조회).
+> - **Step 3:** 결제사가 2곳이면 보증금 동의 위에 `Card payment method` 선택(`Card via PayPal` / `Card via Stripe`, 기본 PayPal, `payment-provider-choice`)을 보여 주고 고른 값을 예약 요청의 `paymentProvider` 로 보낸다. 1곳이면 선택 없이 진행하고 값을 보내지 않는다(서버가 켜진 결제사를 사용).
+> - **Step 4:** 응답이 `stripe` 이면 PayPal SDK 대신 Stripe.js(`https://js.stripe.com/v3/`, 이 단계에서만 지연 로딩)의 카드 입력(`StripeCardForm`)과 같은 문구의 결제 버튼을 보여 준다. 위약금 동의 전에는 버튼이 비활성이고, 버튼을 누르면 `confirmPayment`(3-D Secure 는 Stripe 자체 창)로 카드를 가승인한 뒤 PayPal 과 같은 `POST /public/reservations/:code/paypal/authorize` 를 `orderId` = PaymentIntent ID 로 호출한다. 카드 거절 등은 Stripe 가 준 문구를 카드 입력 아래에 표시한다. 타이머·만료·이탈 처리·새로고침 복원은 PayPal 과 같다(`clientSecret` 은 `sessionStorage` 의 결제 대기 정보에 함께 둔다).
+> - **셀프 변경 재가승인:** 선택 화면 없이 서버가 정한 결제사(현재 보증금을 잡고 있는 결제사)의 폼을 같은 모달에 띄운다.
+> - CSP 에 `js.stripe.com`(script·frame), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다. 일본어·중국어 문구는 원어민 검수 전이다.
 
 9인 이상 단체 예약(`PENDING_PAYMENT`)에서만 진입한다.
 
@@ -418,6 +424,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | `VITE_APP_ENV` | `local` / `dev` / `prod` | 실행 환경 식별자 |
 | `VITE_API_BASE_URL` | 로컬: `http://localhost:3000/api/v1`<br>개발: `https://dev-api.wangbijib-restaurant.com/api/v1`<br>운영: `https://api.wangbijib-restaurant.com/api/v1` | **`/api/v1` 포함 규약 통일** (클라이언트는 뒤에 `/public/branches` 등 상대 경로 결합) |
 | `VITE_PAYPAL_CLIENT_ID` | PayPal Business Client ID (Sandbox / Live 분리) | 9인+ JS SDK 로드용 공개 클라이언트 ID (Secret 금지) |
+| `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe Publishable Key (`pk_test_…` / `pk_live_…`) | Stripe 로 보증금을 받을 때 Stripe.js 카드 입력용 공개 키 (Secret Key 금지). 비어 있으면 Stripe 홀드에도 스텁 버튼 표시 |
 | `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile Site Key | 위젯 렌더링용 공개 사이트 키 (Secret Key 금지) |
 | `VITE_OFFICIAL_SITE_URL` | `https://www.wangbijib-restaurant.com` | 공식 홈페이지 복귀 링크 |
 

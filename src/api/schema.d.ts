@@ -29,6 +29,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             data: {
+                                version: string;
                                 /** @enum {string} */
                                 status: "ok" | "error";
                                 /** @enum {string} */
@@ -47,6 +48,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             data: {
+                                version: string;
                                 /** @enum {string} */
                                 status: "ok" | "error";
                                 /** @enum {string} */
@@ -297,6 +299,8 @@ export interface paths {
                         policyAgreed: boolean;
                         policyVersion: string;
                         turnstileToken: string;
+                        /** @enum {string} */
+                        paymentProvider?: "paypal" | "stripe";
                         resumePendingToken?: string | null;
                     };
                 };
@@ -319,6 +323,13 @@ export interface paths {
                                 paymentExpiresAt: string | null;
                                 paypal: {
                                     orderId: string;
+                                    /** @enum {string} */
+                                    currency: "USD";
+                                    amount: string;
+                                } | null;
+                                stripe: {
+                                    paymentIntentId: string;
+                                    clientSecret: string;
                                     /** @enum {string} */
                                     currency: "USD";
                                     amount: string;
@@ -600,6 +611,8 @@ export interface paths {
                         notes?: string | null;
                         /** Format: email */
                         guestEmail?: string;
+                        /** @enum {string} */
+                        paymentProvider?: "paypal" | "stripe";
                     };
                 };
             };
@@ -701,7 +714,14 @@ export interface paths {
                                     /** @enum {string} */
                                     currency: "USD";
                                     amount: string;
-                                };
+                                } | null;
+                                stripe: {
+                                    paymentIntentId: string;
+                                    clientSecret: string;
+                                    /** @enum {string} */
+                                    currency: "USD";
+                                    amount: string;
+                                } | null;
                             };
                         };
                     };
@@ -1350,6 +1370,87 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/duplicate-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upcoming duplicate suspects grouped by shared email or phone (transitive) */
+        get: {
+            parameters: {
+                query?: {
+                    branchIds?: string;
+                    branchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                key: string;
+                                matchedEmails: string[];
+                                matchedPhones: string[];
+                                reservations: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                    reservedDate: string;
+                                    slotTime: string;
+                                    pax: number;
+                                    guestName: string;
+                                    guestEmail: string;
+                                    guestPhone: string;
+                                    guestCountryCode: string;
+                                    /** @enum {string} */
+                                    status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                                    /** @enum {string} */
+                                    depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                    totalAuthorizedAmountUsd: number;
+                                    depositAmountUsd: number;
+                                    depositCapturedAmountUsd: number | null;
+                                    depositExpiresAt: string | null;
+                                    isRead: boolean;
+                                    isDuplicateSuspect: boolean;
+                                    /** @enum {string} */
+                                    emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                    /** @enum {string} */
+                                    telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                    telegramLastSentAt: string | null;
+                                    version: number;
+                                    notes: string | null;
+                                    internalNotes: string | null;
+                                    privateNotes: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2740,6 +2841,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/stripe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stripe webhook receiver with signature verification and idempotency */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/payment-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deposit payment providers: keys configured, enabled, last connection check (ADMIN) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @enum {string} */
+                                code: "paypal" | "stripe";
+                                configured: boolean;
+                                enabled: boolean;
+                                checkedAt: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/payment-providers/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Switch a payment provider on (after a live connection check) or off (ADMIN) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: "paypal" | "stripe";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @enum {string} */
+                                code: "paypal" | "stripe";
+                                configured: boolean;
+                                enabled: boolean;
+                                checkedAt: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/public/payment-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enabled deposit payment providers */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                providers: ("paypal" | "stripe")[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/branches": {
         parameters: {
             query?: never;
@@ -3311,6 +3582,51 @@ export interface paths {
                         bodyHtml: string;
                         /** @default false */
                         requiresAltBranch?: boolean;
+                        /** @default true */
+                        isActive?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mail-templates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render a draft manual template with sample data (no send, no write) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        subject: string;
+                        bodyHtml: string;
+                        /** @enum {string} */
+                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED";
                     };
                 };
             };
@@ -3394,6 +3710,118 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/admin/mail-template-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List editor preset blocks (editable HTML with variables) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/system-mail-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List automatic mail templates (code default or admin override) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/system-mail-templates/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the subject/body and on/off switch of an automatic mail template (ADMIN) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        subject: string;
+                        bodyHtml: string;
+                        isActive?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/telegram-channels": {
@@ -3881,6 +4309,47 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/analytics/card-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Temporary external card-payment report: URL and whether it can be embedded right now */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                url: string;
+                                available: boolean;
+                            };
+                        };
+                    };
                 };
             };
         };
