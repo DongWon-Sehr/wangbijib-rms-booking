@@ -67,17 +67,47 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
     [branches],
   );
 
+  // Shared by online and walk-in cards: only one map is open at a time.
+  const mapToggle = (branch: Step1BranchProps['branches'][number]) => (
+    <button
+      type="button"
+      data-testid={`toggle-map-${branch.slug}`}
+      aria-expanded={expandedMapId === branch.id}
+      onClick={() => setExpandedMapId((prev) => (prev === branch.id ? null : branch.id))}
+      className="inline-flex min-h-8 items-center gap-0.5 font-semibold text-[#8B2635] underline-offset-2 hover:underline"
+    >
+      {expandedMapId === branch.id ? t('booking:hideLocation') : t('booking:viewLocation')}
+      {expandedMapId === branch.id ? (
+        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+      ) : (
+        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+      )}
+    </button>
+  );
+  const mapPanel = (branch: Step1BranchProps['branches'][number], mapEmbedUrl: string) => (
+    <div
+      data-testid={`branch-map-${branch.slug}`}
+      className="mt-4 overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
+    >
+      <iframe
+        title={`${branch.nameI18n.en} map`}
+        src={mapEmbedUrl}
+        className="h-56 w-full border-0 sm:h-64"
+        loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade"
+      />
+    </div>
+  );
+
   return (
     <section className="mx-auto max-w-3xl space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-stone-900">
           {t('booking:step1Title')}
         </h1>
-        <p className="text-base text-stone-800">{t('booking:policyFooterNotice')}</p>
-        <details className="text-[15px] text-stone-700">
-          <summary className="cursor-pointer font-medium text-[#8B2635]">{t('booking:policyDeadlinesTitle')}</summary>
-          <p className="mt-1 leading-relaxed">{t('booking:policyDeadlines')}</p>
-        </details>
+        <p className="text-base leading-relaxed text-stone-800">
+          {t('booking:policyFooterNotice')} {t('booking:policyDeadlines')}
+        </p>
       </div>
 
       {deeplinkNotice && (
@@ -206,26 +236,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                       <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-stone-600" aria-hidden="true" />
                       {branch.address}
                     </span>
-                    {mapEmbedUrl && (
-                      <button
-                        type="button"
-                        data-testid={`toggle-map-${branch.slug}`}
-                        aria-expanded={expandedMapId === branch.id}
-                        onClick={() =>
-                          setExpandedMapId((prev) => (prev === branch.id ? null : branch.id))
-                        }
-                        className="inline-flex min-h-8 items-center gap-0.5 font-semibold text-[#8B2635] underline-offset-2 hover:underline"
-                      >
-                        {expandedMapId === branch.id
-                          ? t('booking:hideLocation')
-                          : t('booking:viewLocation')}
-                        {expandedMapId === branch.id ? (
-                          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                      </button>
-                    )}
+                    {mapEmbedUrl && mapToggle(branch)}
                   </div>
 
                   {desc && (
@@ -247,20 +258,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                 </div>
               </div>
 
-              {expandedMapId === branch.id && mapEmbedUrl && (
-                <div
-                  data-testid={`branch-map-${branch.slug}`}
-                  className="mt-4 overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
-                >
-                  <iframe
-                    title={`${name} map`}
-                    src={mapEmbedUrl}
-                    className="h-56 w-full border-0 sm:h-64"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
-                </div>
-              )}
+              {expandedMapId === branch.id && mapEmbedUrl && mapPanel(branch, mapEmbedUrl)}
             </article>
           );
         })}
@@ -280,8 +278,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
               <article
                 key={branch.id}
                 data-testid={`branch-card-${branch.slug}`}
-                className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-stone-50/90 p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="rounded-2xl border border-stone-200 bg-stone-50/90 p-4"
               >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-bold text-stone-800" translate="no">
@@ -291,7 +290,10 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                       {t('booking:walkInOnly')}
                     </span>
                   </div>
-                  <p className="text-[15px] text-stone-700">{branch.address}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-stone-700">
+                    <span>{branch.address}</span>
+                    {mapEmbedUrl && mapToggle(branch)}
+                  </div>
                   <p className="text-[15px] text-stone-700">{t('booking:walkInNotice')}</p>
                 </div>
                 <button
@@ -301,6 +303,8 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                 >
                   {t('booking:notAvailable')}
                 </button>
+                </div>
+                {expandedMapId === branch.id && mapEmbedUrl && mapPanel(branch, mapEmbedUrl)}
               </article>
             );
           })}
