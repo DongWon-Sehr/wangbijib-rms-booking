@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
 import { authorizePayPalDeposit } from '../../api/queries';
+import { APP_ENV } from '../../config/env';
 import { BackButton } from '../../components/ui/BackButton';
 import { Modal } from '../../components/ui/Modal';
 import { SelectionBar } from '../../components/ui/SelectionBar';
@@ -122,6 +123,15 @@ declare global {
 }
 
 const PAYPAL_SDK_ID = 'paypal-js-sdk';
+
+/**
+ * A provider whose public key is missing cannot take a card: that is a configuration error and is shown as one,
+ * never replaced by another flow. The only exception is the PayPal stub button of local test builds (APP_ENV=local).
+ */
+export function canTakeCard(provider: 'paypal' | 'stripe'): boolean {
+  const key = provider === 'stripe' ? import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY : import.meta.env.VITE_PAYPAL_CLIENT_ID;
+  return !!(key as string | undefined)?.trim() || (provider === 'paypal' && APP_ENV === 'local');
+}
 
 export function Step4DepositPayPal({
   pending,
@@ -543,7 +553,12 @@ export function Step4DepositPayPal({
                 )}
               </div>
             )
+          ) : !canTakeCard(viaStripe ? 'stripe' : 'paypal') ? (
+            <div role="alert" data-testid="payment-config-error" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+              {t('booking:paymentUnavailable')}
+            </div>
           ) : (
+            // Local test builds only (see canTakeCard): no PayPal SDK, the button calls authorize directly.
             !authorizing && (
               <button
                 type="button"

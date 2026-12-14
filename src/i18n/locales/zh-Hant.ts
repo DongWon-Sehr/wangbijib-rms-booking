@@ -175,6 +175,7 @@ export const zhHant = {
     depositConsentLabel: '我同意取消政策，並同意在我的信用卡預先授權 ${{amount}} USD。',
     paypalCancelled: '付款已取消。您可在剩餘時間內再試一次。',
     paypalSdkLoadFailed: '無法載入付款表單。請停用廣告封鎖程式或檢查網路連線後再試一次。',
+    paymentUnavailable: '目前無法使用刷卡付款。請來信 wangbijib@gmail.com 與我們聯絡。',
     paypalSdkRetry: '重新載入付款表單',
     leaveDepositTitle: '要離開訂金步驟嗎？',
     leaveDepositBody: '在倒數結束前，您的座位會持續為您保留。返回後再次送出，將沿用同一筆預先授權。',
