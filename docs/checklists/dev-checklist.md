@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.44
-**최근작성일:** 2026.12.14 14:12:42
+**버전:** Draft 0.45
+**최근작성일:** 2026.12.14 14:23:59
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -32,6 +32,7 @@
 - [x] `openapi.json` 기반 API 타입 생성(`pnpm generate:api`), 로컬 드리프트 검증 `pnpm api:check` (6.4절)
 - [ ] CI 드리프트 검증 연동(`ci.yml` 에 `pnpm api:check` 추가) — 구현 예정
 - [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 모바일·데스크톱 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
+- [x] CI 실행 시점 정리(2026.12.14): `dev` 대상 PR 과 `dev` 배포 직전에만 실행, 릴리스 PR(`dev` → `main`)과 `main` 배포에서는 같은 코드를 다시 검사하지 않음
 - [x] 표준 에러 코드 → i18n 문구 매핑 골격 (6.4절)
 - [x] 다국어(i18n)·KST 타임존 처리 (5절)
 - [x] 보안 헤더 `public/_headers` (6.5절)
