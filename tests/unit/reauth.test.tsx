@@ -23,6 +23,7 @@ function reauth(overrides: Partial<ReauthorizationData> = {}): ReauthorizationDa
     paymentExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
     pendingChanges: { reservedDate: addDaysYmd(getTodayKst(), 10), slotTime: '19:00', pax: 22, notes: null },
     paypal: { orderId: 'ORDER-RE1', currency: 'USD', amount: '200.00' },
+    stripe: null,
     ...overrides,
   };
 }
@@ -51,7 +52,7 @@ describe('pending re-authorization storage', () => {
     savePendingReauth({ token: 'tok-1', reauth: reauth(), clockOffsetMs: 0 });
     expect(loadPendingReauth('tok-2')).toBeNull();
     savePendingReauth({ token: 'tok-1', reauth: reauth(), clockOffsetMs: 0 });
-    expect(loadPendingReauth('tok-1')?.reauth.paypal.orderId).toBe('ORDER-RE1');
+    expect(loadPendingReauth('tok-1')?.reauth.paypal?.orderId).toBe('ORDER-RE1');
 
     savePendingReauth({
       token: 'tok-1',

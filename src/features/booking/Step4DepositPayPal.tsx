@@ -9,6 +9,7 @@ import { Modal } from '../../components/ui/Modal';
 import { SelectionBar } from '../../components/ui/SelectionBar';
 import { calcDaysUntilVisit } from '../../utils/kst';
 import type { ConfirmedSummary } from './Step5Confirmed';
+import { StripeCardForm } from './StripeCardForm';
 
 export interface PendingDepositData {
   reservationCode: string;
@@ -16,6 +17,8 @@ export interface PendingDepositData {
   depositAmountUsd: number;
   paymentExpiresAt: string;
   orderId: string;
+  /** Set when the deposit goes through Stripe (orderId is then the PaymentIntent id). */
+  stripeClientSecret?: string;
   /** Server clock minus device clock (ms), from the reservation response Date header. */
   clockOffsetMs: number;
   summary: ConfirmedSummary;
@@ -132,7 +135,10 @@ export function Step4DepositPayPal({
   children,
 }: Step4DepositPayPalProps) {
   const { t } = useTranslation(['booking', 'errors', 'common']);
-  const paypalClientId = (import.meta.env.VITE_PAYPAL_CLIENT_ID as string | undefined)?.trim();
+  const viaStripe = !!pending.stripeClientSecret;
+  const stripeKey = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined)?.trim();
+  // A Stripe hold never loads the PayPal SDK.
+  const paypalClientId = viaStripe ? undefined : (import.meta.env.VITE_PAYPAL_CLIENT_ID as string | undefined)?.trim();
   const containerRef = useRef<HTMLDivElement>(null);
   const consentId = useId();
   const [error, setError] = useState<string | null>(null);
@@ -488,7 +494,18 @@ export function Step4DepositPayPal({
             </div>
           )}
 
-          {paypalClientId ? (
+          {viaStripe && stripeKey ? (
+            <div hidden={authorizing}>
+              <StripeCardForm
+                publishableKey={stripeKey}
+                clientSecret={pending.stripeClientSecret!}
+                amount={amount}
+                consented={consented}
+                requireConsent={requireConsent}
+                onHeld={(id) => void finalizeAuthorize(id)}
+              />
+            </div>
+          ) : paypalClientId ? (
             sdkFailed ? (
               <div role="alert" data-testid="paypal-sdk-error" className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
                 <p>{t('booking:paypalSdkLoadFailed')}</p>

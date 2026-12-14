@@ -243,3 +243,11 @@ export function useManageDetail(token: string | undefined) {
     retry: false,
   });
 }
+
+export type PaymentProviderCode =
+  paths['/api/v1/public/payment-providers']['get']['responses'][200]['content']['application/json']['data']['providers'][number];
+
+/** Deposit providers switched on in the console; Step 3 offers a choice when there are two. */
+export async function fetchPaymentProviders(): Promise<PaymentProviderCode[]> {
+  return unwrap(await apiClient.GET('/api/v1/public/payment-providers')).providers;
+}
