@@ -346,7 +346,7 @@ export const ja = {
     INTERNAL_ERROR: '一時的なサーバーエラーが発生しました。もう一度お試しいただくか、wangbijib@gmail.com までお問い合わせください。',
     PAYMENT_TTL_EXPIRED: 'お支払いの制限時間を過ぎたため、予約は完了していません。料金は一切請求されていません。もう一度ご予約ください。',
     PAYMENT_ORDER_SUPERSEDED: 'このお支払いは、より新しいお支払い（別のタブなど）に置き換えられました。「戻る」を押して入力内容を再確認してから続行してください。',
-    PAYMENT_PROVIDER_ERROR: '決済サービス（PayPal）が一時的に利用できません。しばらくしてからもう一度お試しください。',
+    PAYMENT_PROVIDER_ERROR: 'お支払い画面を読み込めませんでした。しばらくしてからもう一度お試しいただくか、wangbijib@gmail.com までお問い合わせください。',
     PAYMENT_AUTHORIZATION_FAILED: 'カードが承認されませんでした。別のカードでお試しください。',
     MODIFY_RESTRICTED_PENALTY_WINDOW: 'ご来店の2日前からは、日付をオンラインで変更できません。同じ日付内での時間・人数・ご要望の変更は可能です。日付の変更は wangbijib@gmail.com までお問い合わせください。',
     CONFLICT: 'その間にご予約の内容が変わりました。最新の内容を読み込み直します。',

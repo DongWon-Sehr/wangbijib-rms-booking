@@ -346,7 +346,7 @@ export const ko = {
     INTERNAL_ERROR: '일시적인 서버 오류가 발생했습니다. 잠시 후 다시 시도하거나 wangbijib@gmail.com으로 문의해 주세요.',
     PAYMENT_TTL_EXPIRED: '결제 시간이 지나 예약이 완료되지 않았습니다. 청구된 금액은 없습니다. 다시 예약해 주세요.',
     PAYMENT_ORDER_SUPERSEDED: '더 최근의 결제로 교체되었습니다(예: 다른 탭). 이전 버튼을 눌러 정보를 다시 확인해 주세요.',
-    PAYMENT_PROVIDER_ERROR: '결제 대행사(PayPal)에 일시적인 장애가 있습니다. 잠시 후 다시 시도해 주세요.',
+    PAYMENT_PROVIDER_ERROR: '결제 화면을 불러오지 못했습니다. 잠시 후 다시 시도하거나 wangbijib@gmail.com으로 문의해 주세요.',
     PAYMENT_AUTHORIZATION_FAILED: '카드 승인이 거절되었습니다. 다른 카드로 다시 시도해 주세요.',
     MODIFY_RESTRICTED_PENALTY_WINDOW: '방문 2일 전(D-2) 이후 위약금 구간에서는 날짜 변경이 온라인으로 불가합니다(같은 날짜 내 시간·인원·요청사항은 변경 가능). 날짜 조정이 필요하시면 wangbijib@gmail.com으로 문의해 주세요.',
     CONFLICT: '그 사이 예약 상태가 변경되었습니다. 최신 정보를 다시 불러옵니다.',

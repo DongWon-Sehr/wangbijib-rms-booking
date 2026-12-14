@@ -347,7 +347,7 @@ export const en = {
     INTERNAL_ERROR: 'A temporary server error occurred. Please try again or contact wangbijib@gmail.com.',
     PAYMENT_TTL_EXPIRED: "Your payment time ran out, so the booking wasn't completed. Nothing was charged. Please book again.",
     PAYMENT_ORDER_SUPERSEDED: 'This payment was replaced by a newer one (for example in another tab). Press Back and confirm your details again to continue.',
-    PAYMENT_PROVIDER_ERROR: 'The payment provider (PayPal) is temporarily unavailable. Please try again in a moment.',
+    PAYMENT_PROVIDER_ERROR: 'We could not load the payment screen. Please try again in a moment or contact wangbijib@gmail.com.',
     PAYMENT_AUTHORIZATION_FAILED: 'Your card was declined. Please try another card.',
     MODIFY_RESTRICTED_PENALTY_WINDOW: 'Date changes are not available online from 2 days before your visit. You can still change the time on the same date, the party size, or requests. For a new date, please contact wangbijib@gmail.com.',
     CONFLICT: 'This reservation changed in the meantime. Reloading the latest details.',

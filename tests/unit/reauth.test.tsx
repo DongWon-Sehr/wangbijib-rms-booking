@@ -133,7 +133,7 @@ describe('AdditionalDepositModal', () => {
     fireEvent.click(screen.getByTestId('deposit-consent'));
     fireEvent.click(screen.getByTestId('sandbox-paypal-authorize-btn'));
     await waitFor(() => expect(h.onAuthorizeError).toHaveBeenCalled());
-    expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
+    expect(await screen.findByText(/could not load the payment screen/)).toBeInTheDocument();
 
     spy.mockRejectedValueOnce(new ApiError(409, 'PAYMENT_TTL_EXPIRED', 'expired'));
     fireEvent.click(screen.getByTestId('sandbox-paypal-authorize-btn'));
