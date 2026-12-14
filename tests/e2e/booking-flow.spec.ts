@@ -570,9 +570,12 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await mockBookingApi(page);
   await page.goto('/?lang=en');
 
+  await expect(page.getByText('New bookings close 6 hours before your visit.')).toBeVisible(); // always shown, not folded
   // Step 1: WALK_IN_ONLY card is disabled, ONLINE card works
   const walkInCard = page.getByTestId('branch-card-myeongdong-main');
   await expect(walkInCard.getByRole('button', { name: 'Not Available' })).toBeDisabled();
+  await walkInCard.getByTestId('toggle-map-myeongdong-main').click();
+  await expect(walkInCard.getByTestId('branch-map-myeongdong-main')).toBeVisible();
 
   const centralCard = page.getByTestId('branch-card-myeongdong-central');
   await expect(centralCard).toContainText('Free Grilling Cheese');
