@@ -55,6 +55,7 @@ export const en = {
     upToGuests: 'Up to {{maxPax}} guests',
     viewOnMaps: 'View on Google Maps',
     viewLocation: 'View Map',
+    allLocationsTitle: 'All Locations',
     hideLocation: 'Hide Map',
     closedDay: 'Closed',
     breakTimeLabel: 'Break Time',

@@ -61,6 +61,8 @@ const BRANCHES = [
 ];
 
 interface MockOptions {
+  /** GET /public/site-settings allLocationsMap (default: on). */
+  allLocationsMap?: boolean;
   /** GET /public/payment-providers (default: PayPal only). */
   providers?: string[];
   activeConflict?: boolean;
@@ -217,6 +219,10 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
       },
     });
   });
+
+  await page.route('**/api/v1/public/site-settings', (route) =>
+    route.fulfill({ json: { data: { allLocationsMap: opts.allLocationsMap ?? true } } }),
+  );
 
   await page.route('**/api/v1/public/payment-providers', (route) =>
     route.fulfill({ json: { data: { providers: opts.providers ?? ['paypal'] } } }),
@@ -576,6 +582,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await expect(walkInCard.getByRole('button', { name: 'Not Available' })).toBeDisabled();
   await walkInCard.getByTestId('toggle-map-myeongdong-main').click();
   await expect(walkInCard.getByTestId('branch-map-myeongdong-main')).toBeVisible();
+  await expect(page.getByTestId('all-locations-map')).toHaveAttribute('src', /google\.com\/maps\/d\/embed\?mid=.+hl=en/);
 
   const centralCard = page.getByTestId('branch-card-myeongdong-central');
   await expect(centralCard).toContainText('Free Grilling Cheese');
@@ -1891,6 +1898,13 @@ test('two providers: the guest picks Stripe, a card error is shown, the retry ho
   await pay.click();
   await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
   expect(rec.authorizeOrders).toEqual(['pi_WBJ-GRP1']);
+});
+
+test('the all-branches map is hidden when it is switched off in the console', async ({ page }) => {
+  await mockBookingApi(page, { allLocationsMap: false });
+  await page.goto('/');
+  await expect(page.getByTestId('branch-card-myeongdong-central')).toBeVisible();
+  await expect(page.getByTestId('all-locations-map')).toHaveCount(0);
 });
 
 test('one provider: no choice is shown and none is sent', async ({ page }) => {

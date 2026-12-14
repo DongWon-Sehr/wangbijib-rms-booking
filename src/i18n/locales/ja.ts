@@ -54,6 +54,7 @@ export const ja = {
     upToGuests: '最大{{maxPax}}名',
     viewOnMaps: 'Google マップで見る',
     viewLocation: '地図を表示',
+    allLocationsTitle: '全店舗マップ',
     hideLocation: '地図を閉じる',
     closedDay: '定休日',
     breakTimeLabel: 'ブレイクタイム',
