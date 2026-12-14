@@ -8,6 +8,7 @@ import { BackButton } from '../../components/ui/BackButton';
 import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { addDaysYmd, formatDateLabel, formatTime12, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
+import { holidayLabel } from '../../utils/holiday';
 import { CONTACT_EMAIL, DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
 
 const STEP_BTN =
@@ -391,8 +392,7 @@ export function Step2DateTimePax({
           </h2>
           {availabilityQuery.data?.isPublicHoliday && (
             <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-sm font-semibold text-rose-800">
-              {t('booking:publicHoliday')}
-              {availabilityQuery.data.holidayName ? ` · ${availabilityQuery.data.holidayName}` : ''}
+              {holidayLabel(availabilityQuery.data.holidayName, t, i18n.language)}
             </span>
           )}
         </div>

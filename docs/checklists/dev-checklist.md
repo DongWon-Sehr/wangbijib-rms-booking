@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.41
-**최근작성일:** 2026.12.14 12:51:39
+**버전:** Draft 0.42
+**최근작성일:** 2026.12.14 13:14:30
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -22,6 +22,7 @@
 - [x] Step 1 정리(2026.12.14): 워크인 전용 지점 카드에 위치 보기(지도) 토글 추가, 예약 마감 안내를 접지 않고 예약 가능 기간 문구와 한 문단으로 상시 노출 (`booking-flow.spec.ts`)
 - [x] Step 1 전 지점 지도(2026.12.14): Google 내 지도(My Maps) 임베드, 좁은 화면은 목록 아래·1440px 이상은 오른쪽 여백에 스크롤 고정, `hl=en` (`booking-flow.spec.ts`)
 - [x] 결제 키 누락 시 대체 버튼 제거(2026.12.14): dev·prod 빌드는 오류 안내만 표시, Step 3에서 제출 차단 (`deposit.test.tsx`)
+- [x] 공휴일 이름 번역(2026.12.14): 날짜 선택의 공휴일 표시를 화면 언어로(기독탄신일 → Christmas·크리스마스, 선거·임시·대체공휴일 포함), 모르는 이름은 한국어 화면에서만 원문 표시 (`holiday.test.ts`)
 - [ ] Stripe 실제 키로 카드 입력·3-D Secure 검증 — 키 설정 후
 - [x] 약관 전문 보기 모달에 신규 예약 마감·결제 기록 5년 보관·국외 처리 수탁사 고지 추가(5개 언어), `POLICY_VERSION` `2026-12-v2` (2026.12.14)
 - [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([booking-spec.md](../booking-spec.md) 6.1·6.3절)
