@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.51  
-**최근작성일:** 2026.12.14 08:34:28
+**버전:** Draft 0.52  
+**최근작성일:** 2026.12.14 10:36:46
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -416,6 +416,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 ### 6.2 환경변수 (`.env.example` 및 Cloudflare Pages 빌드 타임 주입)
 - 정적 SPA(Vite)는 `VITE_*` 환경변수를 **빌드 타임(Build Time)** 에 클라이언트 번들로 주입한다(서버처럼 런타임 `.env` 파일을 배포하지 않음).
 - **로컬 개발:** 저장소 루트의 [`.env.example`](../.env.example)을 `.env`(Git 무시 대상)로 복사해 사용한다.
+- **코드에 기본값 없음 (2026.12.14):** 설정값은 `.env`(배포는 GitHub Actions 환경 변수)에서만 온다. `.env.example` 에 예시 값이 적힌 항목은 필수, 비어 있는 항목은 선택(기능 꺼짐)이며, 필수 값이 없으면 개발 서버·빌드·단위 테스트가 `Missing env: …` 로 바로 멈춘다(`vite.config.ts` 의 `checkEnv` — 필수 목록을 코드에 따로 두지 않고 `.env.example` 을 읽는다). CI 는 `.env.example` 을 `.env` 로 복사해 쓴다.
 - **`dev` / `prod` 배포:** **Cloudflare Pages → Settings → Environment variables** (`Preview` / `Production`)에 `VITE_*` 값을 설정한다(GitHub Actions로 빌드·배포하는 경우 GitHub Actions Environments 시크릿/변수 사용).
 - **보안 원칙 (시크릿 금지):** 모든 `VITE_*` 변수는 브라우저 번들에 공개되므로 **비밀 키(PayPal Secret, Turnstile Secret Key, API/SMTP 키 등)를 절대 `VITE_*`에 넣지 않는다.** 모든 시크릿은 `wangbijib-rms-api` 백엔드에만 보관한다.
 
