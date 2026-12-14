@@ -631,7 +631,14 @@ export function ManageDetailPage() {
               data-testid="deposit-auth-failed"
               className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
             >
-              <p>{t('manage:depositAuthFailedAlert')}</p>
+              <p>
+                {t('manage:depositAuthFailedAlert', {
+                  // The deadline is 00:00; shown as 11:59 PM of the day before so the date reads as the last day.
+                  date: detail.depositRetryDeadline
+                    ? formatKstDateTime(new Date(Date.parse(detail.depositRetryDeadline) - 60_000).toISOString(), i18n.language)
+                    : '',
+                })}
+              </p>
               <button
                 type="button"
                 data-testid="deposit-retry-btn"
