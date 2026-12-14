@@ -247,6 +247,11 @@ export function useManageDetail(token: string | undefined) {
 export type PaymentProviderCode =
   paths['/api/v1/public/payment-providers']['get']['responses'][200]['content']['application/json']['data']['providers'][number];
 
+/** Display switches set in the console (the all-branches map on Step 1). */
+export async function fetchSiteSettings() {
+  return unwrap(await apiClient.GET('/api/v1/public/site-settings'));
+}
+
 /** Deposit providers switched on in the console; Step 3 offers a choice when there are two. */
 export async function fetchPaymentProviders(): Promise<PaymentProviderCode[]> {
   return unwrap(await apiClient.GET('/api/v1/public/payment-providers')).providers;

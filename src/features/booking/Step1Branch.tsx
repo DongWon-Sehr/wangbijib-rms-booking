@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronRight, ChevronUp, Clock, MapPin, Sparkles, Users } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import type { PublicBranch } from '../../api/queries';
+import { fetchSiteSettings, type PublicBranch } from '../../api/queries';
 import { formatTime12, getTodayKst } from '../../utils/kst';
 import { CONTACT_EMAIL } from '../../utils/policy';
 
@@ -10,6 +11,10 @@ interface Step1BranchProps {
   deeplinkNotice?: string | null;
   onSelect: (branch: PublicBranch) => void;
 }
+
+// Google My Maps custom map with every branch pinned (labels typed in English); hl=en keeps the base map English.
+const ALL_LOCATIONS_MAP_URL =
+  'https://www.google.com/maps/d/embed?mid=1vjNaSvfDteXNHsUTlmXeglI28ymmclg&ehbc=2E312F&hl=en&ll=37.5667,126.9826&z=15';
 
 function pickI18n(
   map: { en?: string; ko?: string; ja?: string; zh?: string } | null | undefined,
@@ -55,6 +60,8 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
   const lang = i18n.language;
   const days = t('common:days', { returnObjects: true }) as string[];
   const todayDow = getTodayDowKst();
+  // Switched on and off in the console (settings > branches); hidden until the answer arrives.
+  const showAllLocationsMap = useQuery({ queryKey: ['site-settings'], queryFn: fetchSiteSettings, staleTime: 60_000 }).data?.allLocationsMap;
   const [expandedMapId, setExpandedMapId] = useState<string | null>(null);
   const [expandedHoursId, setExpandedHoursId] = useState<string | null>(null);
 
@@ -100,7 +107,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
   );
 
   return (
-    <section className="mx-auto max-w-3xl space-y-5">
+    <section className="relative mx-auto max-w-3xl space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-stone-900">
           {t('booking:step1Title')}
@@ -308,6 +315,25 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
               </article>
             );
           })}
+        </div>
+      )}
+
+      {/* Below the list on narrow screens; from 1440px it sits in the right margin and follows the scroll. */}
+      {showAllLocationsMap && (
+        <div className="min-[1440px]:absolute min-[1440px]:inset-y-0 min-[1440px]:left-full min-[1440px]:!mt-0 min-[1440px]:ml-6 min-[1440px]:w-[calc((100vw-48rem)/2-3rem)]">
+          <div className="space-y-2 min-[1440px]:sticky min-[1440px]:top-6">
+            <h3 className="text-base font-semibold text-stone-700">{t('booking:allLocationsTitle')}</h3>
+            <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
+              <iframe
+                data-testid="all-locations-map"
+                title="Wangbijib Locations map"
+                src={ALL_LOCATIONS_MAP_URL}
+                className="h-[30rem] w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            </div>
+          </div>
         </div>
       )}
 
