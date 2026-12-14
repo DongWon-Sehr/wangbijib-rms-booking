@@ -346,7 +346,7 @@ export const zhHant = {
     INTERNAL_ERROR: '伺服器發生暫時性錯誤。請再試一次或聯繫 wangbijib@gmail.com。',
     PAYMENT_TTL_EXPIRED: '付款時間已到，訂位未完成，未產生任何扣款。請重新訂位。',
     PAYMENT_ORDER_SUPERSEDED: '此筆付款已被較新的付款取代（例如在其他分頁中）。請按「返回」並重新確認資料後繼續。',
-    PAYMENT_PROVIDER_ERROR: '金流服務商（PayPal）暫時無法使用，請稍後再試。',
+    PAYMENT_PROVIDER_ERROR: '無法載入付款頁面。請稍後再試，或聯絡 wangbijib@gmail.com。',
     PAYMENT_AUTHORIZATION_FAILED: '您的卡片遭拒，請改用其他卡片。',
     MODIFY_RESTRICTED_PENALTY_WINDOW: '用餐前2天起無法線上變更日期。您仍可變更同一天的時間、人數或特殊需求。如需變更日期，請聯繫 wangbijib@gmail.com。',
     CONFLICT: '此訂位在此期間已有變動，正在重新載入最新資料。',

@@ -346,7 +346,7 @@ export const zhHans = {
     INTERNAL_ERROR: '服务器出现临时错误。请重试或联系 wangbijib@gmail.com。',
     PAYMENT_TTL_EXPIRED: '支付时间已到，预订未完成，未产生任何扣款。请重新预订。',
     PAYMENT_ORDER_SUPERSEDED: '此笔支付已被更新的支付取代（例如在其他标签页中）。请点击“返回”并重新确认信息后继续。',
-    PAYMENT_PROVIDER_ERROR: '支付服务商（PayPal）暂时不可用，请稍后再试。',
+    PAYMENT_PROVIDER_ERROR: '无法加载支付页面。请稍后再试，或联系 wangbijib@gmail.com。',
     PAYMENT_AUTHORIZATION_FAILED: '您的银行卡被拒绝，请尝试其他银行卡。',
     MODIFY_RESTRICTED_PENALTY_WINDOW: '到店前2天起无法在线更改日期。您仍可修改同一天的时间、人数或特殊要求。如需更改日期，请联系 wangbijib@gmail.com。',
     CONFLICT: '此预订在此期间已发生变化，正在重新加载最新信息。',
