@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.61
-**최근작성일:** 2026.12.14 17:27:19
+**버전:** Draft 0.62
+**최근작성일:** 2026.12.14 18:35:41
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -187,7 +187,9 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - `400 DATE_OUT_OF_RANGE` / `400 MAX_PAX_EXCEEDED` / `400 VALIDATION_ERROR`: 폼 상단 오류 문구로 안내한다(자동 Step 2 복귀 없음).
   - `400 TURNSTILE_FAILED`: Turnstile 위젯 리셋 및 재시도 안내.
   - `429 RATE_LIMITED`: 잠시 후 재시도 안내.
-  - `502 PAYMENT_PROVIDER_ERROR` (9인 이상, PayPal 주문 생성 실패): 결제 대행사 일시 오류 안내(별도 재시도 버튼 없이 같은 제출 버튼으로 다시 제출).
+  - `502 PAYMENT_PROVIDER_ERROR` (9인 이상, 결제사 주문 생성 실패 — 장애·API 키 권한 부족 등): "We could not load the payment screen. Please try again in a moment or contact wangbijib@gmail.com." 안내(별도 재시도 버튼 없이 같은 제출 버튼으로 다시 제출). 결제사 이름은 쓰지 않는다.
+  - **확정 화면 이동 조건 (2026.12.14):** 응답 `status` 가 `CONFIRMED` 일 때만 확정 화면으로 간다. `PENDING_PAYMENT` 인데 이 빌드가 아는 결제 정보(`paypal`·`stripe`)가 없으면 확정으로 넘기지 않고 "Reload the page to continue with the latest version." 을 보여 준다. (결제사가 추가되기 전에 열어 둔 탭이 결제 대기 예약을 확정으로 잘못 보여 주던 문제 — 예약은 10분 뒤 만료됨.)
+  - **제출 실패 후 봇 검증 재발급 (2026.12.14):** 제출이 어떤 오류로든 실패하면 Turnstile 위젯을 초기화해 새 토큰을 받는다. 토큰은 1회용이고 서버는 봇 검증을 통과시킨 뒤에 실패할 수 있어(예: 결제사 거부), 같은 토큰으로 다시 제출하면 `TURNSTILE_FAILED` 가 떠서 실제 오류를 가리기 때문이다.
 
 ---
 
@@ -526,7 +528,7 @@ wangbijib-rms-booking/
 | `429` | `RATE_LIMITED` | 요청 횟수 초과 안내 + 잠시 후 재시도 유도 |
 | `500` | `INTERNAL_ERROR` | 일시적 서버 오류 안내 + 재시도 및 `wangbijib@gmail.com` 문의 안내 |
 | `501` | `NOT_IMPLEMENTED` | 아직 지원하지 않는 기능 안내 + `wangbijib@gmail.com` 문의 (현재 고객 화면에서 발생하는 경로 없음, 예비) |
-| `502` | `PAYMENT_PROVIDER_ERROR` | 결제 대행사(PayPal) 일시 장애 안내 + 남은 TTL 내 재시도 유도(Step 3 9인 이상 제출 시 PayPal 주문 생성 실패는 잠시 후 다시 제출) |
+| `502` | `PAYMENT_PROVIDER_ERROR` | 결제 화면을 불러오지 못했다는 안내(결제사 이름 없음) + 남은 TTL 내 재시도 유도(Step 3 9인 이상 제출 시 PayPal 주문 생성 실패는 잠시 후 다시 제출) |
 
 ### 6.5 공개 API 통신 보안 및 보안 헤더(`public/_headers`)
 

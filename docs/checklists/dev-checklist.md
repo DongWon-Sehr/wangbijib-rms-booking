@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.48
-**최근작성일:** 2026.12.14 17:27:19
+**버전:** Draft 0.49
+**최근작성일:** 2026.12.14 18:35:41
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -26,6 +26,8 @@
 - [x] 결제사 선택 UI 제거(2026.12.14): 결제사는 콘솔에서 한 곳만 켜지므로 Step 3의 선택을 없애고 `paymentProvider` 를 보내지 않음 (`booking-flow.spec.ts`)
 - [x] Step 1 카드 정리(2026.12.14): 목록 폭 864px, 워크인 카드 흰 배경, 두 버튼 같은 크기·화살표 제거, 전 지점 지도 옆 배치 기준 1600px
 - [x] 지점 번호(2026.12.14): 전 지점 지도가 켜져 있을 때 지점 이름 앞에 지도 번호 핀과 같은 번호 동그라미 표시, 지도가 꺼지면 숨김 (`booking-flow.spec.ts`)
+- [x] Step 3: 응답이 `CONFIRMED` 일 때만 확정 화면 이동, 모르는 결제 정보의 결제 대기 응답은 새로고침 안내(2026.12.14, 앱 버전 0.6.2)
+- [x] Step 3 제출 실패 시 Turnstile 토큰 재발급 + `PAYMENT_PROVIDER_ERROR` 문구에서 PayPal 제거(2026.12.14, 앱 버전 0.6.2) — 결제사 오류 뒤 재시도가 봇 검증 실패로 보이던 문제 (`booking-flow.spec.ts`)
 - [x] 가승인 실패 안내에 재결제 기한·자동 취소 문구(2026.12.14, 앱 버전 0.6.1, `depositRetryDeadline`) — 5개 언어
 - [x] Stripe 카드 등록 후 나중에 가승인(2026.12.14, 앱 버전 0.6.0): `stripe.holdAt` 이 있으면 `confirmSetup` 으로 카드만 등록, Step 4 "오늘은 잡히지 않음 · 방문 3일 전 가승인" 안내와 `Save Card` 버튼, 완료 화면 `Card Saved` 문구, 예약 관리 `CARD_SAVED`(예정 금액·일시)·`AUTH_FAILED`(안내 + 카드 재입력 버튼 → `DEPOSIT_RETRY` 재가승인 창) — 5개 언어 (`booking-flow.spec.ts`)
 - [ ] Stripe 실제 키로 카드 입력·3-D Secure 검증(카드 등록 `confirmSetup` 포함) — 키 설정 후

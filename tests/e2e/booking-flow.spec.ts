@@ -106,6 +106,7 @@ const apiError = (code: string, message = code) => ({ error: { code, message } }
 async function mockBookingApi(page: Page, opts: MockOptions = {}) {
   const rec = {
     turnstileTokens: [] as string[],
+    createTurnstileTokens: [] as string[],
     availabilitySessions: [] as string[],
     reservationKeys: [] as string[],
     cancelKeys: [] as string[],
@@ -238,6 +239,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     const chosen = (route.request().postDataJSON() as { paymentProvider?: string }).paymentProvider ?? null;
     rec.providers.push(chosen);
     rec.reservationKeys.push(route.request().headers()['idempotency-key'] ?? '');
+    rec.createTurnstileTokens.push((route.request().postDataJSON() as { turnstileToken: string }).turnstileToken);
     rec.resumeTokens.push((route.request().postDataJSON() as { resumePendingToken?: string | null }).resumePendingToken ?? null);
     if (reservation401) {
       reservation401 = false;
@@ -784,6 +786,44 @@ test('Step 3: 401 re-runs Turnstile, IDEMPOTENCY_IN_PROGRESS retries with the sa
   for (const token of rec.turnstileTokens) expect(token).toMatch(LOCAL_TURNSTILE);
   expect(rec.reservationKeys).toHaveLength(3);
   expect(new Set(rec.reservationKeys).size).toBe(1);
+});
+
+test('Step 3: a payment provider failure shows its own message and the retry carries a new Turnstile token', async ({ page }) => {
+  const rec = await mockBookingApi(page, { reservationErrors: ['PAYMENT_PROVIDER_ERROR'] });
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Confirm Reservation' }).click();
+  await expect(page.getByText('We could not load the payment screen.')).toBeVisible();
+
+  // The first token may be spent server-side: the retry must not reuse it (it would fail as a bot check).
+  await page.getByRole('button', { name: 'Confirm Reservation' }).click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-E2E123$/);
+  expect(rec.createTurnstileTokens).toHaveLength(2);
+  expect(rec.createTurnstileTokens[1]).not.toBe(rec.createTurnstileTokens[0]);
+});
+
+test('Step 3: a pending reservation without a known checkout is never shown as confirmed', async ({ page }) => {
+  await mockBookingApi(page, { providers: ['stripe'] });
+  // A checkout shape this build does not know (e.g. a provider added after the tab was opened).
+  await page.route('**/api/v1/public/reservations', async (route) => {
+    await route.fulfill({
+      status: 201,
+      json: { data: { reservationCode: 'WBJ-NEWPAY', status: 'PENDING_PAYMENT', depositStatus: 'PENDING', depositAmountUsd: 100, paymentExpiresAt: new Date(Date.now() + 600_000).toISOString(), paypal: null, stripe: null } },
+    });
+  });
+  await reachGroupStep3(page, '12');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: /Continue to Deposit Hold/ }).click();
+  await expect(page.getByText('Reload the page to continue with the latest version.')).toBeVisible();
+  await expect(page).not.toHaveURL(/\/confirmed\//);
 });
 
 test('Step 3: SLOT_FULL returns to Step 2 and re-fetches that date\'s slots (cache would still show it free)', async ({
@@ -1349,7 +1389,7 @@ test('9+ modify: PAYMENT_PROVIDER_ERROR stays in the modal and the retry reuses 
   const modal = page.getByTestId('additional-deposit-modal');
   await modal.getByTestId('deposit-consent').check();
   await modal.getByTestId('sandbox-paypal-authorize-btn').click();
-  await expect(modal.getByRole('alert')).toContainText('temporarily unavailable');
+  await expect(modal.getByRole('alert')).toContainText('could not load the payment screen');
   await modal.getByTestId('sandbox-paypal-authorize-btn').click();
   await expect(modal).toHaveCount(0);
   await expect(page.getByTestId('manage-pax')).toHaveText('22');
