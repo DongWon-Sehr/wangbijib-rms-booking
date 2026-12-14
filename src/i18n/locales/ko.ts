@@ -175,6 +175,7 @@ export const ko = {
     depositConsentLabel: '취소·노쇼 정책과 카드 ${{amount}} USD 가승인에 동의합니다.',
     paypalCancelled: '결제가 취소되었습니다. 남은 시간 내에 다시 시도할 수 있습니다.',
     paypalSdkLoadFailed: '결제 모듈을 불러오지 못했습니다. 광고 차단 기능을 해제하거나 네트워크를 확인한 뒤 다시 시도해 주세요.',
+    paymentUnavailable: '지금은 카드 결제를 이용할 수 없습니다. wangbijib@gmail.com으로 문의해 주세요.',
     paypalSdkRetry: '결제 폼 다시 불러오기',
     leaveDepositTitle: '결제를 중단하고 이전 단계로 돌아가시겠습니까?',
     leaveDepositBody: '남은 시간 동안 좌석은 그대로 유지됩니다. 돌아가서 다시 제출하면 같은 가승인 대기로 이어집니다.',

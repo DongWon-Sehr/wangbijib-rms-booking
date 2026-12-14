@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.53  
-**최근작성일:** 2026.12.14 11:04:13
+**버전:** Draft 0.54
+**최근작성일:** 2026.12.14 12:45:45
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -88,6 +88,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **운영시간 · 브레이크타임 표시:** 각 지점의 `operatingHours[]`(`dayOfWeek`, `isClosed`, `openTime`, `closeTime`, `breakStartTime`, `breakEndTime`)를 기반으로 실제 요일별 영업시간, 휴무일(`isClosed`), 브레이크타임 구간을 현재 로케일(`i18n`) 형식으로 지점 카드 및 정보 영역에 직접 표시한다.
 - **워크인 전용 지점 처리 (`bookingMode`):** `bookingMode === "WALK_IN_ONLY"`인 지점(예: 명동본점 `myeongdong-main`)은 워크인 전용 카드로 렌더링하여 실제 운영 문구(`This branch currently accepts walk-in guests only and does not take online reservations.`)를 표시하고 예약 버튼을 `Not Available` 비활성 상태로 둔다. `HIDDEN` 상태 지점은 `GET /public/branches` 응답에서 제외되므로 목록에 표시되지 않는다.
   - **위치 보기 (2026.12.14):** 워크인 전용 카드도 주소 옆에 온라인 예약 지점과 같은 `View location` 토글과 접이식 구글 지도를 둔다(한 번에 한 지점의 지도만 펼친다).
+  - **결제 키 누락은 오류로 처리 (2026.12.14):** 결제사의 공개 키(`VITE_PAYPAL_CLIENT_ID`, `VITE_STRIPE_PUBLISHABLE_KEY`)가 빌드에 없으면 다른 결제 흐름이나 대체 버튼으로 넘어가지 않는다. Step 3 제출을 막고(예약을 잡지 않음) Step 4·추가 보증금 창에서는 `payment-config-error` 오류 안내를 보여 준다. 예외는 `VITE_APP_ENV=local` 테스트 빌드의 PayPal 대체 버튼 하나뿐이다.
 - **예약 안내 문구 (2026.12.14):** Step 1 상단에 예약 가능 기간(`policyFooterNotice`)과 마감 시간(`policyDeadlines`)을 접지 않고 한 문단으로 항상 보여 준다(접이식 `Booking deadlines` 제거).
 - **매장 공통 안내 블록:**
   - 전 인원(1~79인) 통일 방문일 기준 **최대 21일(3주) 전부터** (`maxAdvanceDays = 21`, KST 자정 기준) 예약 가능.

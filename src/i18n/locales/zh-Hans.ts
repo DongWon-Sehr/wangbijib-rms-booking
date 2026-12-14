@@ -175,6 +175,7 @@ export const zhHans = {
     depositConsentLabel: '我同意取消政策，并同意在我的信用卡上预授权 ${{amount}} USD。',
     paypalCancelled: '支付已取消。您可以在剩余时间内重试。',
     paypalSdkLoadFailed: '无法加载支付表单。请关闭广告拦截插件或检查网络连接后重试。',
+    paymentUnavailable: '目前无法使用刷卡支付。请发送邮件至 wangbijib@gmail.com 与我们联系。',
     paypalSdkRetry: '重新加载支付表单',
     leaveDepositTitle: '要离开押金步骤吗？',
     leaveDepositBody: '在倒计时结束前，您的座位会一直为您保留。返回后再次提交，将继续使用同一笔预授权。',

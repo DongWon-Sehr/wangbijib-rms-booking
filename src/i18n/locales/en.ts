@@ -176,6 +176,7 @@ export const en = {
     depositConsentLabel: 'I agree to the cancellation policy and a ${{amount}} USD temporary hold on my card.',
     paypalCancelled: 'Payment was cancelled. You can try again within the remaining time.',
     paypalSdkLoadFailed: 'We could not load the payment form. Please disable ad blockers or check your connection, then try again.',
+    paymentUnavailable: 'Card payment is not available right now. Please email us at wangbijib@gmail.com.',
     paypalSdkRetry: 'Retry Loading Payment Form',
     leaveDepositTitle: 'Leave the deposit step?',
     leaveDepositBody: 'Your table stays held until the timer runs out. If you go back and submit again, you continue with the same hold.',

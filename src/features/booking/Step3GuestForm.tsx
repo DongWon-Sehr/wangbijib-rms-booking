@@ -15,7 +15,7 @@ import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { isValidE164, toE164 } from '../../utils/phone';
 import { calcDepositUsd, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
-import type { PendingDepositData } from './Step4DepositPayPal';
+import { canTakeCard, type PendingDepositData } from './Step4DepositPayPal';
 
 const ENGLISH_NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
 
@@ -156,6 +156,12 @@ export function Step3GuestForm({
     }
     if (!consentsOk) {
       setSubmitError(t('errors:VALIDATION_ERROR'));
+      return;
+    }
+
+    // Stop before a reservation is held for a deposit this build cannot collect.
+    if (isGroup && paymentProvider && !canTakeCard(paymentProvider)) {
+      setSubmitError(t('booking:paymentUnavailable'));
       return;
     }
 
