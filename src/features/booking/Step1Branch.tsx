@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ChevronUp, Clock, MapPin, Sparkles, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, MapPin, Sparkles, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -15,6 +15,10 @@ interface Step1BranchProps {
 // Google My Maps custom map with every branch pinned (labels typed in English); hl=en keeps the base map English.
 const ALL_LOCATIONS_MAP_URL =
   'https://www.google.com/maps/d/embed?mid=1vjNaSvfDteXNHsUTlmXeglI28ymmclg&ehbc=2E312F&hl=en&ll=37.5667,126.9826&z=15';
+
+// Select Branch and Not Available share one size: full width on phones, the same fixed width from sm up.
+const BRANCH_BUTTON =
+  'inline-flex min-h-12 w-full items-center justify-center rounded-xl px-6 py-3 text-base font-semibold sm:w-44';
 
 function pickI18n(
   map: { en?: string; ko?: string; ja?: string; zh?: string } | null | undefined,
@@ -107,7 +111,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
   );
 
   return (
-    <section className="relative mx-auto max-w-3xl space-y-5">
+    <section className="relative mx-auto max-w-4xl space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-stone-900">
           {t('booking:step1Title')}
@@ -257,10 +261,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                   <button
                     type="button"
                     onClick={() => onSelect(branch)}
-                    className="inline-flex min-h-12 w-full items-center justify-center gap-1 rounded-xl bg-[#8B2635] px-6 py-3 text-base font-semibold text-white transition hover:bg-[#711E2A] sm:w-auto"
+                    className={`${BRANCH_BUTTON} bg-[#8B2635] text-white transition hover:bg-[#711E2A]`}
                   >
                     {t('booking:selectBranch')}
-                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -285,7 +288,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
               <article
                 key={branch.id}
                 data-testid={`branch-card-${branch.slug}`}
-                className="rounded-2xl border border-stone-200 bg-stone-50/90 p-4"
+                className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
@@ -303,13 +306,11 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                   </div>
                   <p className="text-[15px] text-stone-700">{t('booking:walkInNotice')}</p>
                 </div>
-                <button
-                  type="button"
-                  disabled
-                  className="min-h-12 shrink-0 cursor-not-allowed rounded-xl bg-stone-200 px-4 py-2 text-base font-semibold text-stone-600"
-                >
-                  {t('booking:notAvailable')}
-                </button>
+                <div className="shrink-0 sm:pl-2">
+                  <button type="button" disabled className={`${BRANCH_BUTTON} cursor-not-allowed bg-stone-200 text-stone-600`}>
+                    {t('booking:notAvailable')}
+                  </button>
+                </div>
                 </div>
                 {expandedMapId === branch.id && mapEmbedUrl && mapPanel(branch, mapEmbedUrl)}
               </article>
@@ -318,10 +319,10 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
         </div>
       )}
 
-      {/* Below the list on narrow screens; from 1440px it sits in the right margin and follows the scroll. */}
+      {/* Below the list on narrow screens; from 1600px it sits in the right margin and follows the scroll. */}
       {showAllLocationsMap && (
-        <div className="min-[1440px]:absolute min-[1440px]:inset-y-0 min-[1440px]:left-full min-[1440px]:!mt-0 min-[1440px]:ml-6 min-[1440px]:w-[calc((100vw-48rem)/2-3rem)]">
-          <div className="space-y-2 min-[1440px]:sticky min-[1440px]:top-6">
+        <div className="min-[1600px]:absolute min-[1600px]:inset-y-0 min-[1600px]:left-full min-[1600px]:!mt-0 min-[1600px]:ml-6 min-[1600px]:w-[calc((100vw-54rem)/2-3rem)]">
+          <div className="space-y-2 min-[1600px]:sticky min-[1600px]:top-6">
             <h3 className="text-base font-semibold text-stone-700">{t('booking:allLocationsTitle')}</h3>
             <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
               <iframe
