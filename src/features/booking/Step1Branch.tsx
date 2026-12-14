@@ -78,6 +78,22 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
     [branches],
   );
 
+  // Same numbers as the pins on the all-branches map: the map's pins are numbered by hand in this list order
+  // (online branches first, then walk-in), so the badge is shown only while that map is.
+  const pinNumber = (branch: Step1BranchProps['branches'][number]) => {
+    if (!showAllLocationsMap) return null;
+    const n = [...onlineBranches, ...walkInBranches].findIndex((b) => b.id === branch.id) + 1;
+    return (
+      <span
+        data-testid={`branch-pin-${branch.slug}`}
+        aria-hidden="true"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#757575] text-sm font-bold text-white"
+      >
+        {n}
+      </span>
+    );
+  };
+
   // Shared by online and walk-in cards: only one map is open at a time.
   const mapToggle = (branch: Step1BranchProps['branches'][number]) => (
     <button
@@ -151,6 +167,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                 <div className="min-w-0 flex-1 space-y-2">
                   {/* Title + badges */}
                   <div className="flex flex-wrap items-center gap-2">
+                    {pinNumber(branch)}
                     <h2 className="text-lg font-bold text-stone-900 sm:text-xl" translate="no">
                       {name}
                     </h2>
@@ -293,6 +310,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    {pinNumber(branch)}
                     <h2 className="text-lg font-bold text-stone-800" translate="no">
                       {name}
                     </h2>

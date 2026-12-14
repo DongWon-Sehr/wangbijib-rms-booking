@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.58
-**최근작성일:** 2026.12.14 14:12:42
+**버전:** Draft 0.59
+**최근작성일:** 2026.12.14 14:48:40
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -88,6 +88,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **운영시간 · 브레이크타임 표시:** 각 지점의 `operatingHours[]`(`dayOfWeek`, `isClosed`, `openTime`, `closeTime`, `breakStartTime`, `breakEndTime`)를 기반으로 실제 요일별 영업시간, 휴무일(`isClosed`), 브레이크타임 구간을 현재 로케일(`i18n`) 형식으로 지점 카드 및 정보 영역에 직접 표시한다.
 - **워크인 전용 지점 처리 (`bookingMode`):** `bookingMode === "WALK_IN_ONLY"`인 지점(예: 명동본점 `myeongdong-main`)은 워크인 전용 카드로 렌더링하여 실제 운영 문구(`This branch currently accepts walk-in guests only and does not take online reservations.`)를 표시하고 예약 버튼을 `Not Available` 비활성 상태로 둔다. `HIDDEN` 상태 지점은 `GET /public/branches` 응답에서 제외되므로 목록에 표시되지 않는다.
   - **위치 보기 (2026.12.14):** 워크인 전용 카드도 주소 옆에 온라인 예약 지점과 같은 `View location` 토글과 접이식 구글 지도를 둔다(한 번에 한 지점의 지도만 펼친다).
+  - **지점 번호 (2026.12.14):** 전 지점 지도가 켜져 있으면 지점 이름 앞에 번호 동그라미(`branch-pin-<slug>`)를 붙인다. 번호는 화면에 보이는 순서(온라인 예약 지점 먼저, 워크인 전용 마지막)로 자동으로 매기며, Google 내 지도의 번호 핀과 같은 번호·같은 색(회색 `#757575`)이다. 지도와 코드로 연동되지는 않으므로 지점 표시 순서를 바꾸거나 지점을 추가·숨김하면 내 지도의 항목 순서를 손으로 맞춘다. 지도가 꺼져 있으면 번호도 나오지 않는다. 메인 색(`#8B2635`)은 실행 버튼에만 쓴다.
   - **카드 정리 (2026.12.14):** Step 1 목록 폭은 상단 진행 표시와 같은 864px(`max-w-4xl`)이다. 워크인 전용 카드도 흰 배경이며, `Select Branch` 와 `Not Available` 버튼은 같은 크기(넓은 화면 176×48px, 휴대폰은 카드 가로 전체)이고 화살표 아이콘은 없다.
   - **전 지점 지도 (2026.12.14):** 지점 목록 아래(기타 문의 안내 위)에 모든 지점을 핀으로 표시한 Google 내 지도(My Maps) 임베드를 둔다(제목 `All Locations`, 5개 언어). 화면 너비 1600px 이상에서는 목록 오른쪽 여백에 놓이고 스크롤을 따라온다. 핀 이름은 지도에 영문으로 입력해 두었고 바탕 지도는 `hl=en` 이다. 지도 주소는 `Step1Branch.tsx` 의 상수 한 곳이며, 지점이 늘거나 바뀌면 Google 내 지도에서 핀만 고치면 된다(재배포 불필요). 콘솔 `설정 → 지점 · 영업시간 관리` 의 `전 지점 지도` 스위치(`GET /public/site-settings` 의 `allLocationsMap`)가 켜져 있을 때만 보이며 기본값은 꺼짐이다. 넓은 화면과 목록 아래 모두 높이 480px, 중심·배율(`ll`, `z=15`)을 주소에 고정해 모든 핀이 보이게 한다. 유료 Maps JavaScript API는 쓰지 않는다. 임베드 상단 막대의 전체 화면·공유 버튼은 Google이 넣는 것으로 끌 수 없다.
   - **결제 키 누락은 오류로 처리 (2026.12.14):** 결제사의 공개 키(`VITE_PAYPAL_CLIENT_ID`, `VITE_STRIPE_PUBLISHABLE_KEY`)가 빌드에 없으면 다른 결제 흐름이나 대체 버튼으로 넘어가지 않는다. Step 3 제출을 막고(예약을 잡지 않음) Step 4·추가 보증금 창에서는 `payment-config-error` 오류 안내를 보여 준다. 예외는 `VITE_APP_ENV=local` 테스트 빌드의 PayPal 대체 버튼 하나뿐이다.

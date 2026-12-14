@@ -585,6 +585,10 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await walkInCard.getByTestId('toggle-map-myeongdong-main').click();
   await expect(walkInCard.getByTestId('branch-map-myeongdong-main')).toBeVisible();
   await expect(page.getByTestId('all-locations-map')).toHaveAttribute('src', /google\.com\/maps\/d\/embed\?mid=.+hl=en/);
+  // Cards carry the map's pin numbers in list order: online branches first, the walk-in one last.
+  await expect(page.getByTestId('branch-pin-myeongdong-central')).toHaveText('1');
+  const pins = page.locator('[data-testid^="branch-pin-"]');
+  await expect(page.getByTestId('branch-pin-myeongdong-main')).toHaveText(String(await pins.count()));
 
   const centralCard = page.getByTestId('branch-card-myeongdong-central');
   await expect(centralCard).toContainText('Free Grilling Cheese');
@@ -1906,6 +1910,7 @@ test('the all-branches map is hidden when it is switched off in the console', as
   await page.goto('/');
   await expect(page.getByTestId('branch-card-myeongdong-central')).toBeVisible();
   await expect(page.getByTestId('all-locations-map')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="branch-pin-"]')).toHaveCount(0);
 });
 
 test('one provider: no choice is shown and none is sent', async ({ page }) => {
