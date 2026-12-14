@@ -333,6 +333,7 @@ export interface paths {
                                     /** @enum {string} */
                                     currency: "USD";
                                     amount: string;
+                                    holdAt: string | null;
                                 } | null;
                                 pendingToken: string | null;
                             };
@@ -545,9 +546,11 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
+                                depositHoldAmountUsd: number | null;
                                 payments: {
                                     /** Format: uuid */
                                     id: string;
@@ -655,9 +658,11 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
+                                depositHoldAmountUsd: number | null;
                                 payments: {
                                     /** Format: uuid */
                                     id: string;
@@ -697,7 +702,7 @@ export interface paths {
                                 /** @enum {boolean} */
                                 requiresAdditionalDeposit: true;
                                 /** @enum {string} */
-                                reauthorizationReason: "PAX_INCREASE" | "DATE_EXPIRY" | "BOTH";
+                                reauthorizationReason: "PAX_INCREASE" | "DATE_EXPIRY" | "BOTH" | "DEPOSIT_RETRY";
                                 reservationCode: string;
                                 currentAuthorizedTotalUsd: number;
                                 newDepositAmountUsd: number;
@@ -721,6 +726,7 @@ export interface paths {
                                     /** @enum {string} */
                                     currency: "USD";
                                     amount: string;
+                                    holdAt: string | null;
                                 } | null;
                             };
                         };
@@ -1198,7 +1204,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1284,7 +1290,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1344,7 +1350,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -1424,7 +1430,7 @@ export interface paths {
                                     /** @enum {string} */
                                     status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                     /** @enum {string} */
-                                    depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                    depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                     totalAuthorizedAmountUsd: number;
                                     depositAmountUsd: number;
                                     depositCapturedAmountUsd: number | null;
@@ -1500,7 +1506,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1560,7 +1566,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -1645,7 +1651,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1705,7 +1711,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -1839,7 +1845,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1899,7 +1905,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -1988,7 +1994,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -2048,7 +2054,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -2572,9 +2578,10 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED";
                                 /** @enum {string} */
-                                depositStatus: "AUTHORIZED";
+                                depositStatus: "AUTHORIZED" | "CARD_SAVED";
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
                             };
                         };
                     };
@@ -2630,6 +2637,7 @@ export interface paths {
                                 depositStatus: string;
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
                             };
                         };
                     };
@@ -3712,7 +3720,7 @@ export interface paths {
                         subject: string;
                         bodyHtml: string;
                         /** @enum {string} */
-                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED";
+                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED";
                     };
                 };
             };
@@ -3880,7 +3888,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED";
+                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED";
                 };
                 cookie?: never;
             };

@@ -211,7 +211,7 @@ export function Step3GuestForm({
         notes: notes.trim() ? notes.trim() : null,
       };
 
-      const hold = data.paypal ?? (data.stripe && { orderId: data.stripe.paymentIntentId, stripeClientSecret: data.stripe.clientSecret });
+      const hold = data.paypal ?? (data.stripe && { orderId: data.stripe.paymentIntentId, stripeClientSecret: data.stripe.clientSecret, holdAt: data.stripe.holdAt });
       if (data.status === 'PENDING_PAYMENT' && hold && data.paymentExpiresAt) {
         onPendingDeposit({
           reservationCode: data.reservationCode,

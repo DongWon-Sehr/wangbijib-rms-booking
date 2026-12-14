@@ -8,7 +8,7 @@ import { APP_ENV } from '../../config/env';
 import { BackButton } from '../../components/ui/BackButton';
 import { Modal } from '../../components/ui/Modal';
 import { SelectionBar } from '../../components/ui/SelectionBar';
-import { calcDaysUntilVisit } from '../../utils/kst';
+import { calcDaysUntilVisit, formatKstDateTime } from '../../utils/kst';
 import type { ConfirmedSummary } from './Step5Confirmed';
 import { StripeCardForm } from './StripeCardForm';
 
@@ -20,6 +20,8 @@ export interface PendingDepositData {
   orderId: string;
   /** Set when the deposit goes through Stripe (orderId is then the PaymentIntent id). */
   stripeClientSecret?: string;
+  /** Stripe save-only checkout: nothing is held today, the server places the hold at this time (ISO). */
+  holdAt?: string | null;
   /** Server clock minus device clock (ms), from the reservation response Date header. */
   clockOffsetMs: number;
   summary: ConfirmedSummary;
@@ -95,6 +97,9 @@ interface Step4DepositPayPalProps {
   onAuthorizeError?: (err: unknown) => boolean;
   /** Set when rendered inside a Modal: heading id for aria-labelledby, and the card frame is dropped. */
   modalTitleId?: string;
+  /** Modal only: replace the re-authorization title / time-ran-out text (deposit retry: nothing is held). */
+  modalTitle?: string;
+  modalExpiredBody?: string;
   /** Extra notices shown under the header. */
   children?: ReactNode;
 }
@@ -142,9 +147,11 @@ export function Step4DepositPayPal({
   authorize,
   onAuthorizeError,
   modalTitleId,
+  modalTitle,
+  modalExpiredBody,
   children,
 }: Step4DepositPayPalProps) {
-  const { t } = useTranslation(['booking', 'errors', 'common']);
+  const { t, i18n } = useTranslation(['booking', 'errors', 'common']);
   const viaStripe = !!pending.stripeClientSecret;
   const stripeKey = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined)?.trim();
   // A Stripe hold never loads the PayPal SDK.
@@ -204,6 +211,7 @@ export function Step4DepositPayPal({
   onExpiredRef.current = onExpired;
 
   const amount = pending.depositAmountUsd;
+  const holdDate = pending.holdAt ? formatKstDateTime(pending.holdAt, i18n.language) : null;
   const inPenaltyWindow = calcDaysUntilVisit(pending.summary.reservedDate) <= 2;
 
   useEffect(() => {
@@ -305,6 +313,8 @@ export function Step4DepositPayPal({
   const showBar = !modalTitleId && !expired;
   // Announce only threshold warnings, not every tick (booking-spec.md 6.6).
   const announcementKey = countdownAnnouncementKey(secondsLeft);
+  // Save-only checkout: nothing is held now, so every "hold" label has a "save card" twin (key + "Save").
+  const saveSuffix = pending.holdAt ? 'Save' : '';
   const penaltyRows = t('booking:penaltyTableRows', { returnObjects: true }) as Array<{
     tier: string;
     penalty: string;
@@ -372,7 +382,7 @@ export function Step4DepositPayPal({
             data-autofocus={modalTitleId ? true : undefined}
             className="text-lg font-bold text-stone-900 outline-none"
           >
-            {modalTitleId ? t('manage:reauthTitle') : t('booking:depositTitle')}
+            {modalTitleId ? (modalTitle ?? t('manage:reauthTitle')) : holdDate ? t('manage:depositTitle') : t('booking:depositTitle')}
           </h2>
         </div>
         {modalTitleId ? (
@@ -380,7 +390,7 @@ export function Step4DepositPayPal({
             <span aria-hidden="true">{t('booking:timerVisibleLabel')}</span>
             <span
               role="timer"
-              aria-label={t('booking:timerLabel')}
+              aria-label={t(`booking:timerLabel${saveSuffix}`)}
               data-testid="deposit-timer"
               className={`rounded-full px-2.5 py-1 font-mono text-xs font-bold ${
                 urgent ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-900'
@@ -393,7 +403,7 @@ export function Step4DepositPayPal({
           <BackButton onClick={onBack} />
         )}
         <span aria-live="polite" className="sr-only" data-testid="deposit-timer-announcement">
-          {announcementKey ? t(announcementKey) : ''}
+          {announcementKey ? t(announcementKey + saveSuffix) : ''}
         </span>
       </div>
 
@@ -403,9 +413,15 @@ export function Step4DepositPayPal({
       {!modalTitleId && (
         <div className="space-y-3 rounded-xl border-2 border-[#8B2635]/30 bg-[#FAF8F5] p-4">
           <p data-testid="deposit-amount" className="text-2xl font-bold text-[#8B2635]">
-            <span className="font-mono">${amount} USD</span> {t('booking:holdAmountLabel')}
+            {holdDate ? (
+              t('booking:saveCardHeading', { amount })
+            ) : (
+              <>
+                <span className="font-mono">${amount} USD</span> {t('booking:holdAmountLabel')}
+              </>
+            )}
           </p>
-          <p className="text-sm leading-relaxed text-stone-800">{t('booking:holdNotChargeSentence')}</p>
+          {!holdDate && <p className="text-sm leading-relaxed text-stone-800">{t('booking:holdNotChargeSentence')}</p>}
           <ul data-testid="cancel-summary" className="space-y-1.5 border-t border-stone-200 pt-3 text-sm">
             {cancelSummary.map((row) => (
               <li key={row.when} className="flex justify-between gap-3">
@@ -415,6 +431,16 @@ export function Step4DepositPayPal({
             ))}
           </ul>
         </div>
+      )}
+
+      {holdDate && (
+        <p
+          role="note"
+          data-testid="card-saved-notice"
+          className="rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-sm leading-relaxed text-stone-800"
+        >
+          {t('booking:cardSavedNotice', { amount, date: holdDate })}
+        </p>
       )}
 
       {inPenaltyWindow && (
@@ -443,7 +469,7 @@ export function Step4DepositPayPal({
           <p className="font-bold">{t('booking:timerExpiredTitle')}</p>
           {/* Re-authorization keeps the original booking, so it gets its own wording. */}
           <p className="text-xs leading-relaxed">
-            {modalTitleId ? t('manage:reauthExpired') : t('booking:timerExpiredBody')}
+            {modalTitleId ? (modalExpiredBody ?? t('manage:reauthExpired')) : t('booking:timerExpiredBody')}
           </p>
           <button
             type="button"
@@ -474,7 +500,9 @@ export function Step4DepositPayPal({
               className="mt-0.5 h-4 w-4 shrink-0 accent-[#8B2635]"
             />
             <span className="text-xs leading-relaxed text-stone-800">
-              {t('booking:depositConsentLabel', { amount })}
+              {holdDate
+                ? t('booking:depositConsentLabelLater', { amount, date: holdDate })
+                : t('booking:depositConsentLabel', { amount })}
             </span>
           </label>
           {consentError && (
@@ -489,7 +517,7 @@ export function Step4DepositPayPal({
               className="flex items-center justify-center gap-2 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-3 text-sm font-semibold text-stone-800"
             >
               <Loader2 className="h-4 w-4 animate-spin text-[#8B2635]" aria-hidden="true" />
-              {t('booking:authorizingHold')}
+              {holdDate ? t('booking:savingCard') : t('booking:authorizingHold')}
             </div>
           )}
 
@@ -594,7 +622,7 @@ export function Step4DepositPayPal({
               </span>
               <span
                 role="timer"
-                aria-label={t('booking:timerLabel')}
+                aria-label={t(`booking:timerLabel${saveSuffix}`)}
                 data-testid="deposit-timer"
                 className="font-mono text-2xl font-bold tabular-nums"
               >
@@ -620,7 +648,7 @@ export function Step4DepositPayPal({
 }
 
 /** Confirm leaving Step 4 (booking-spec.md Step 4 "4."). */
-export function LeaveDepositModal({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+export function LeaveDepositModal({ onStay, onLeave, saveOnly }: { onStay: () => void; onLeave: () => void; saveOnly?: boolean }) {
   const { t } = useTranslation(['booking', 'common']);
   const titleId = useId();
   return (
@@ -637,7 +665,7 @@ export function LeaveDepositModal({ onStay, onLeave }: { onStay: () => void; onL
             onClick={onStay}
             className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A]"
           >
-            {t('booking:leaveDepositStay')}
+            {saveOnly ? t('booking:leaveDepositStaySave') : t('booking:leaveDepositStay')}
           </button>
           <button
             type="button"

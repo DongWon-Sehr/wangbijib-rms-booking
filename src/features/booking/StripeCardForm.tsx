@@ -15,6 +15,10 @@ interface StripeInstance {
     error?: { message?: string };
     paymentIntent?: { id: string; status: string };
   }>;
+  confirmSetup: (opts: { elements: StripeElements; redirect: 'if_required' }) => Promise<{
+    error?: { message?: string };
+    setupIntent?: { id: string; status: string };
+  }>;
 }
 declare global {
   interface Window {
@@ -31,8 +35,8 @@ interface StripeCardFormProps {
   consented: boolean;
   /** Focuses the consent box and returns false when it is not checked yet. */
   requireConsent: () => boolean;
-  /** The card hold exists at Stripe: the API can confirm the reservation. */
-  onHeld: (paymentIntentId: string) => void;
+  /** The card hold (or, save-only, the saved card) exists at Stripe: the API can confirm the reservation. */
+  onHeld: (intentId: string) => void;
 }
 
 /** Stripe card entry for the deposit hold: Stripe.js is loaded only here, and the card never touches our pages. */
@@ -45,6 +49,8 @@ export function StripeCardForm({ publishableKey, clientSecret, amount, consented
   const [ready, setReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Save-only checkout (hold placed later by the server): the secret belongs to a SetupIntent.
+  const saveOnly = clientSecret.startsWith('seti_');
 
   useEffect(() => {
     let cancelled = false;
@@ -85,11 +91,13 @@ export function StripeCardForm({ publishableKey, clientSecret, amount, consented
     setError(null);
     setSubmitting(true);
     // 3-D Secure runs in Stripe's own overlay; nothing redirects for cards.
-    const res = await s.stripe
-      .confirmPayment({ elements: s.elements, redirect: 'if_required' })
-      .catch((): Awaited<ReturnType<StripeInstance['confirmPayment']>> => ({ error: {} }));
-    if (res.paymentIntent?.status === 'requires_capture') {
-      onHeld(res.paymentIntent.id);
+    const opts = { elements: s.elements, redirect: 'if_required' } as const;
+    const res: { error?: { message?: string }; intentId?: string } = await (saveOnly
+      ? s.stripe.confirmSetup(opts).then((r) => ({ error: r.error, intentId: r.setupIntent?.status === 'succeeded' ? r.setupIntent.id : undefined }))
+      : s.stripe.confirmPayment(opts).then((r) => ({ error: r.error, intentId: r.paymentIntent?.status === 'requires_capture' ? r.paymentIntent.id : undefined }))
+    ).catch(() => ({ error: {} }));
+    if (res.intentId) {
+      onHeld(res.intentId);
       return;
     }
     setSubmitting(false);
@@ -131,7 +139,7 @@ export function StripeCardForm({ publishableKey, clientSecret, amount, consented
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#8B2635] px-4 py-3 text-sm font-bold text-white hover:bg-[#711E2A] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         >
           {submitting && <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />}
-          {t('booking:authorizeHoldButton', { amount })}
+          {saveOnly ? t('booking:saveCardButton') : t('booking:authorizeHoldButton', { amount })}
         </button>
       )}
     </div>

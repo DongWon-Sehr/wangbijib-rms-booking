@@ -86,7 +86,9 @@ interface MockOptions {
   /** Initial deposit fields of GET /manage (depositStatus, totalAuthorizedAmountUsd, ...). */
   deposit?: Record<string, unknown>;
   /** PATCH answers requiresAdditionalDeposit: true with this reason (amount from the requested pax). */
-  patchReauth?: 'PAX_INCREASE' | 'DATE_EXPIRY' | 'BOTH';
+  patchReauth?: 'PAX_INCREASE' | 'DATE_EXPIRY' | 'BOTH' | 'DEPOSIT_RETRY';
+  /** Stripe save-only checkout (SetupIntent): the card is saved and the hold is placed at this time (ISO). */
+  stripeHoldAt?: string;
   /** Error codes returned (in order) by PATCH before it succeeds. */
   patchErrors?: string[];
   /** Error codes returned (in order) by authorize-additional before it succeeds. */
@@ -110,6 +112,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     authorizeOrders: [] as string[],
     reauthOrders: [] as string[],
     reauthKeys: [] as string[],
+    patchBodies: [] as Record<string, unknown>[],
     /** Slots the availability mock reports FULL from now on (tests push to it mid-flow). */
     fullSlots: [] as string[],
     /** resumePendingToken of each POST /reservations body (null when absent). */
@@ -119,6 +122,9 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     releases: [] as { code: string; pendingToken: string }[],
   };
   const authorizeErrors = [...(opts.authorizeErrors ?? [])];
+  // Like the API: the order opens at the one enabled provider.
+  const viaStripe = (opts.providers ?? ['paypal'])[0] === 'stripe';
+  const stripeIdPrefix = opts.stripeHoldAt ? 'seti' : 'pi';
   // The single PENDING_PAYMENT hold the API keeps for this guest (reservation-api.md 4.3.1 reuse rules).
   let hold: { code: string; token: string; expiresAt: string; orderId: string; amount: number; live: boolean } | null =
     null;
@@ -231,8 +237,6 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
   await page.route('**/api/v1/public/reservations', async (route) => {
     const chosen = (route.request().postDataJSON() as { paymentProvider?: string }).paymentProvider ?? null;
     rec.providers.push(chosen);
-    // Like the API: the order opens at the one enabled provider.
-    const viaStripe = (opts.providers ?? ['paypal'])[0] === 'stripe';
     rec.reservationKeys.push(route.request().headers()['idempotency-key'] ?? '');
     rec.resumeTokens.push((route.request().postDataJSON() as { resumePendingToken?: string | null }).resumePendingToken ?? null);
     if (reservation401) {
@@ -278,7 +282,9 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
             depositAmountUsd: hold.amount,
             paymentExpiresAt: hold.expiresAt,
             paypal: viaStripe ? null : { orderId: hold.orderId },
-            stripe: viaStripe ? { paymentIntentId: `pi_${hold.code}`, clientSecret: `pi_${hold.code}_secret_x`, currency: 'USD', amount: `${hold.amount}.00` } : null,
+            stripe: viaStripe
+              ? { paymentIntentId: `${stripeIdPrefix}_${hold.code}`, clientSecret: `${stripeIdPrefix}_${hold.code}_secret_x`, currency: 'USD', amount: `${hold.amount}.00`, holdAt: opts.stripeHoldAt ?? null }
+              : null,
             pendingToken: hold.token,
           },
         },
@@ -361,6 +367,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
 
     if (method === 'PATCH') {
       const body = route.request().postDataJSON();
+      rec.patchBodies.push(body);
       if (patchConflict) {
         patchConflict = false;
         state.pax = 6;
@@ -380,9 +387,11 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
       }
       if (opts.patchReauth && !body.guestEmail) {
         const current = Number(deposit.totalAuthorizedAmountUsd);
-        const tier = body.pax >= 9 ? 100 + Math.ceil(Math.max(0, body.pax - 19) / 10) * 100 : 0;
+        // A body with only the version (deposit retry) keeps the reservation as it is.
+        const next = { reservedDate: state.reservedDate, slotTime: state.slotTime, pax: state.pax, notes: state.notes, ...body };
+        const tier = next.pax >= 9 ? 100 + Math.ceil(Math.max(0, next.pax - 19) / 10) * 100 : 0;
         reauthAmount = Math.max(tier, current);
-        pendingChanges = { reservedDate: body.reservedDate, slotTime: body.slotTime, pax: body.pax, notes: body.notes };
+        pendingChanges = { reservedDate: next.reservedDate, slotTime: next.slotTime, pax: next.pax, notes: next.notes };
         const serverNow = Date.now() + (opts.serverClockAheadMs ?? 0);
         await route.fulfill({
           headers: { date: new Date(serverNow).toUTCString(), 'access-control-expose-headers': 'Date' },
@@ -395,7 +404,8 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
               newDepositAmountUsd: reauthAmount,
               paymentExpiresAt: new Date(serverNow + 10 * 60_000).toISOString(),
               pendingChanges,
-              paypal: { orderId: `ORDER-RE${rec.reauthOrders.length + 1}`, currency: 'USD', amount: `${reauthAmount}.00` },
+              paypal: viaStripe ? null : { orderId: `ORDER-RE${rec.reauthOrders.length + 1}`, currency: 'USD', amount: `${reauthAmount}.00` },
+              stripe: viaStripe ? { paymentIntentId: 'pi_RE1', clientSecret: 'pi_RE1_secret_x', currency: 'USD', amount: `${reauthAmount}.00`, holdAt: null } : null,
             },
           },
         });
@@ -541,6 +551,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
           depositStatus: 'AUTHORIZED',
           totalAuthorizedAmountUsd: reauthAmount,
           depositExpiresAt: expiresAt,
+          depositHoldAt: null,
         },
       },
     });
@@ -563,7 +574,14 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
       return;
     }
     await route.fulfill({
-      json: { data: { reservationCode: state.code, status: 'CONFIRMED', depositStatus: 'AUTHORIZED' } },
+      json: {
+        data: {
+          reservationCode: state.code,
+          status: 'CONFIRMED',
+          depositStatus: opts.stripeHoldAt ? 'CARD_SAVED' : 'AUTHORIZED',
+          depositHoldAt: opts.stripeHoldAt ?? null,
+        },
+      },
     });
   });
 
@@ -1869,9 +1887,8 @@ test('unknown URL shows the shared 404 page with booking and lookup links', asyn
   await expect(p.getByRole('link')).toHaveCount(2);
 });
 
-// Needs a build with VITE_STRIPE_PUBLISHABLE_KEY (CI sets a dummy one); Stripe.js itself is stubbed here.
-test('Stripe is the enabled provider: no choice is shown, a card error is shown, the retry holds the card and confirms', async ({ page }) => {
-  const rec = await mockBookingApi(page, { providers: ['stripe'] });
+/** Stubs Stripe.js; `confirms` is the JS source of the confirmPayment / confirmSetup members. Returns the `pk|clientSecret` log. */
+async function stubStripeJs(page: Page, confirms: string) {
   const stripeCalls: string[] = [];
   await page.exposeFunction('recordStripe', (v: string) => stripeCalls.push(v));
   await page.route('https://js.stripe.com/v3/', (route) =>
@@ -1879,11 +1896,21 @@ test('Stripe is the enabled provider: no choice is shown, a card error is shown,
       contentType: 'application/javascript',
       body: `window.Stripe = (pk) => ({
         elements: ({ clientSecret }) => { window.recordStripe(pk + '|' + clientSecret); return { create: () => ({ mount: (el) => { el.innerHTML = '<input aria-label="Card number" />'; }, destroy: () => {} }) }; },
-        confirmPayment: async () => (window.__stripeTries = (window.__stripeTries || 0) + 1) === 1
-          ? { error: { message: 'Your card was declined.' } }
-          : { paymentIntent: { id: 'pi_WBJ-GRP1', status: 'requires_capture' } },
+        ${confirms}
       });`,
     }),
+  );
+  return stripeCalls;
+}
+
+// Needs a build with VITE_STRIPE_PUBLISHABLE_KEY (CI sets a dummy one); Stripe.js itself is stubbed here.
+test('Stripe is the enabled provider: no choice is shown, a card error is shown, the retry holds the card and confirms', async ({ page }) => {
+  const rec = await mockBookingApi(page, { providers: ['stripe'] });
+  const stripeCalls = await stubStripeJs(
+    page,
+    `confirmPayment: async () => (window.__stripeTries = (window.__stripeTries || 0) + 1) === 1
+          ? { error: { message: 'Your card was declined.' } }
+          : { paymentIntent: { id: 'pi_WBJ-GRP1', status: 'requires_capture' } },`,
   );
   await reachGroupStep3(page, '10');
   await expect(page.getByTestId('payment-provider-choice')).toHaveCount(0);
@@ -1920,4 +1947,114 @@ test('one provider: no choice is shown and none is sent', async ({ page }) => {
   await expect(page.getByTestId('payment-provider-choice')).toHaveCount(0);
   await submitGroupStep3(page);
   expect(rec.providers).toEqual([null]);
+});
+
+const kstDateTimeEn = (iso: string) =>
+  `${new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(iso))} 12:00 PM`;
+// 12:00 KST, 3 days before the visit that reachGroupStep3 books (5 days ahead).
+const holdAtIso = () => `${kstYmd(2)}T03:00:00.000Z`;
+
+test('Stripe save-only: Step 4 says nothing is held today, the card is saved (SetupIntent) and Step 5 shows the scheduled hold', async ({ page }) => {
+  const holdAt = holdAtIso();
+  const rec = await mockBookingApi(page, { providers: ['stripe'], stripeHoldAt: holdAt });
+  const stripeCalls = await stubStripeJs(
+    page,
+    `confirmPayment: async () => ({ error: { message: 'confirmPayment must not be used for a SetupIntent' } }),
+        confirmSetup: async () => ({ setupIntent: { id: 'seti_WBJ-GRP1', status: 'succeeded' } }),`,
+  );
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+
+  // Save-card wording everywhere: nothing on this step says a hold is placed now.
+  await expect(page.getByRole('heading', { name: 'Group Deposit', exact: true })).toBeVisible();
+  await expect(page.getByTestId('deposit-amount')).toHaveText('Save your card for the $100 USD deposit');
+  await expect(page.getByTestId('deposit-timer')).toHaveAttribute('aria-label', 'Time remaining to save your card');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByTestId('leave-deposit-modal').getByRole('button', { name: 'Stay and Save Card' }).click();
+
+  const notice = page.getByTestId('card-saved-notice');
+  await expect(notice).toContainText('Nothing is held on your card today.');
+  await expect(notice).toContainText(`A temporary hold of $100 USD will be placed on your card on ${kstDateTimeEn(holdAt)}`);
+  await expect(notice).toContainText('only charged if the cancellation policy applies');
+  expect(stripeCalls).toEqual(['pk_test_e2e|seti_WBJ-GRP1_secret_x']);
+  // Guests never see the provider's name.
+  expect(await page.locator('body').innerText()).not.toMatch(/stripe/i);
+
+  const pay = page.getByTestId('card-submit-btn');
+  await expect(pay).toHaveText('Save Card');
+  await page.getByTestId('deposit-consent').check();
+  await pay.click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  const card = page.getByTestId('confirmed-deposit-card');
+  await expect(card).toContainText(`Card Saved — $100 USD hold on ${kstDateTimeEn(holdAt)}`);
+  await expect(card).toContainText('Nothing is held on your card yet.');
+  await expect(card).not.toContainText('Card Hold Active');
+  expect(rec.authorizeOrders).toEqual(['seti_WBJ-GRP1']);
+});
+
+test('manage: CARD_SAVED shows the scheduled hold amount and date, and no active hold', async ({ page }) => {
+  const holdAt = holdAtIso();
+  await mockBookingApi(page, {
+    initial: { pax: 12, reservedDate: kstYmd(5) },
+    deposit: { depositStatus: 'CARD_SAVED', depositHoldAt: holdAt, depositHoldAmountUsd: 100 },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  await expect(page.getByTestId('deposit-status')).toHaveText('Card Saved');
+  await expect(page.getByTestId('deposit-scheduled')).toHaveText('$100 USD');
+  await expect(page.getByTestId('deposit-hold-at')).toHaveText(kstDateTimeEn(holdAt));
+  await expect(page.getByTestId('deposit-section')).toContainText('Nothing is held on your card yet.');
+  await expect(page.getByTestId('deposit-total')).toHaveCount(0);
+  // A pax increase is applied without a new checkout, so no "new hold" pre-notice.
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill('22');
+  await expect(page.getByTestId('pax-reauth-notice')).toHaveCount(0);
+});
+
+test('manage: AUTH_FAILED shows the alert; the button sends only the version and opens the payment step (DEPOSIT_RETRY)', async ({ page }) => {
+  const rec = await mockBookingApi(page, {
+    providers: ['stripe'],
+    initial: { pax: 12, reservedDate: kstYmd(3) },
+    deposit: { depositStatus: 'AUTH_FAILED', depositHoldAt: null, depositHoldAmountUsd: null },
+    patchReauth: 'DEPOSIT_RETRY',
+  });
+  await stubStripeJs(page, `confirmPayment: async () => ({ paymentIntent: { id: 'pi_RE1', status: 'requires_capture' } }),`);
+  await page.goto('/r/tok-v1?lang=en');
+  await expect(page.getByTestId('deposit-status')).toHaveText('Hold Failed');
+  const alert = page.getByTestId('deposit-auth-failed');
+  await expect(alert).toContainText('We could not place the deposit hold on your saved card. Please enter your card details again.');
+  await alert.getByRole('button', { name: 'Enter Card Details Again' }).click();
+
+  const modal = page.getByTestId('additional-deposit-modal');
+  await expect(modal.getByRole('heading', { name: 'Place Deposit Hold', exact: true })).toBeVisible();
+  await expect(modal.getByTestId('reauth-retry-notice')).toContainText('Enter your card details again to place the $100 USD hold.');
+  // Nothing was held before: no "current -> new" comparison.
+  await expect(modal.getByTestId('reauth-summary')).toHaveCount(0);
+  expect(rec.patchBodies).toEqual([{ version: 1 }]);
+
+  // Closing says the hold is still missing (not "your deposit hold is unchanged"); the alert stays for another try.
+  await modal.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByTestId('action-banner')).toHaveText(
+    'The deposit hold was not completed. Your reservation is unchanged, but the deposit hold is still missing. Please enter your card details again.',
+  );
+  await alert.getByRole('button', { name: 'Enter Card Details Again' }).click();
+  await expect(modal.getByLabel('Card number')).toBeVisible();
+  await modal.getByTestId('deposit-consent').check();
+  await modal.getByRole('button', { name: 'Place Deposit Hold ($100 USD)' }).click();
+
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('deposit-status')).toHaveText('Hold Active');
+  await expect(page.getByTestId('deposit-total')).toHaveText('$100 USD');
+  await expect(page.getByTestId('two-holds-notice')).toHaveCount(0);
+  expect(rec.reauthOrders).toEqual(['pi_RE1']);
+});
+
+test('manage: AUTH_FAILED after the modify cutoff shows no retry action', async ({ page }) => {
+  await mockBookingApi(page, {
+    initial: { pax: 12 },
+    deposit: { depositStatus: 'AUTH_FAILED' },
+    manageOverrides: { canModify: false },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  await expect(page.getByTestId('deposit-status')).toHaveText('Hold Failed');
+  await expect(page.getByTestId('deposit-auth-failed')).toHaveCount(0);
 });
