@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.40
-**최근작성일:** 2026.12.14 12:45:45
+**버전:** Draft 0.41
+**최근작성일:** 2026.12.14 12:51:39
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -20,6 +20,7 @@
 - [x] 결제사 선택(2026.12.14): Step 3 결제사 선택(2곳일 때), Step 4·재가승인 모달 Stripe 카드 입력(`StripeCardForm`), `VITE_STRIPE_PUBLISHABLE_KEY`, CSP Stripe 도메인 (`booking-flow.spec.ts`)
 - [x] 환경변수 기본값 제거(2026.12.14): `.env` 만 읽고 필수 값이 없으면 실행·빌드·테스트 중단(`checkEnv`), `.env.example` 간소화, CI 는 `.env.example` 복사
 - [x] Step 1 정리(2026.12.14): 워크인 전용 지점 카드에 위치 보기(지도) 토글 추가, 예약 마감 안내를 접지 않고 예약 가능 기간 문구와 한 문단으로 상시 노출 (`booking-flow.spec.ts`)
+- [x] Step 1 전 지점 지도(2026.12.14): Google 내 지도(My Maps) 임베드, 좁은 화면은 목록 아래·1440px 이상은 오른쪽 여백에 스크롤 고정, `hl=en` (`booking-flow.spec.ts`)
 - [x] 결제 키 누락 시 대체 버튼 제거(2026.12.14): dev·prod 빌드는 오류 안내만 표시, Step 3에서 제출 차단 (`deposit.test.tsx`)
 - [ ] Stripe 실제 키로 카드 입력·3-D Secure 검증 — 키 설정 후
 - [x] 약관 전문 보기 모달에 신규 예약 마감·결제 기록 5년 보관·국외 처리 수탁사 고지 추가(5개 언어), `POLICY_VERSION` `2026-12-v2` (2026.12.14)

@@ -54,6 +54,7 @@ export const zhHans = {
     upToGuests: '最多{{maxPax}}位',
     viewOnMaps: '在 Google 地图中查看',
     viewLocation: '查看地图',
+    allLocationsTitle: '全部门店地图',
     hideLocation: '收起地图',
     closedDay: '休息',
     breakTimeLabel: '休息时间',
