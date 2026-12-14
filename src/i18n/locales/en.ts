@@ -219,7 +219,7 @@ export const en = {
     depositActiveTitle: '${{amount}} USD — Card Hold Active',
     depositActiveBody: 'After a normal visit the restaurant releases the hold, or it is released automatically ($0 charge) if no no-show is recorded within 2 days after the visit date. Cancelling 3+ days before (by 11:59 PM on D-3) also releases 100%. D-2 cancellation charges 50%; D-1, same-day cancellation or no-show charges 100%. Restoring your card limit can take 3–7 business days. From D-2 the date cannot be changed online; reducing the party size keeps the original hold.',
     cardSavedTitle: 'Card Saved — ${{amount}} USD hold on {{date}}',
-    cardSavedBody: 'Nothing is held on your card yet. The hold is placed 3 days before your visit and released after a normal visit. Cancelling 3+ days before is free; D-2 cancellation charges 50%; D-1, same-day cancellation or no-show charges 100%. If the hold cannot be placed, we will email you a link to enter your card details again.',
+    cardSavedBody: 'Nothing is held on your card yet. The hold is placed 3 days before your visit and released after a normal visit. Cancelling 3+ days before is free; D-2 cancellation charges 50%; D-1, same-day cancellation or no-show charges 100%. If the hold cannot be placed, we will email you a link to enter your card details again. If it is still not placed by 11:59 PM Korea time 3 days before your visit, the reservation is cancelled automatically, free of charge.',
   },
   manage: {
     findTitle: 'Find My Reservation',
@@ -257,7 +257,7 @@ export const en = {
     depositScheduledHold: 'Scheduled card hold',
     depositHoldAt: 'Hold will be placed on',
     depositCardSavedNotice: 'Nothing is held on your card yet. The hold is placed 3 days before your visit, and your card is only charged if the cancellation policy applies. Cancelling before the hold is placed is free.',
-    depositAuthFailedAlert: 'We could not place the deposit hold on your saved card. Please enter your card details again.',
+    depositAuthFailedAlert: 'We could not place the deposit hold on your saved card. Please enter your card details again by {{date}} (Korea time). If the hold is not placed by then, your reservation will be cancelled automatically, free of charge.',
     depositRetryButton: 'Enter Card Details Again',
     depositReleaseNotice: 'After a normal visit the restaurant releases the hold, or it is released automatically ($0 charge) if no no-show is recorded within 2 days after the visit date. Restoring your card limit can take 3–7 business days.',
     depositVoidedNotice: 'The hold has been released. Restoring your card limit can take 3–7 business days depending on your card issuer.',

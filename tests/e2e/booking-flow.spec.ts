@@ -2014,14 +2014,15 @@ test('manage: AUTH_FAILED shows the alert; the button sends only the version and
   const rec = await mockBookingApi(page, {
     providers: ['stripe'],
     initial: { pax: 12, reservedDate: kstYmd(3) },
-    deposit: { depositStatus: 'AUTH_FAILED', depositHoldAt: null, depositHoldAmountUsd: null },
+    deposit: { depositStatus: 'AUTH_FAILED', depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
     patchReauth: 'DEPOSIT_RETRY',
   });
   await stubStripeJs(page, `confirmPayment: async () => ({ paymentIntent: { id: 'pi_RE1', status: 'requires_capture' } }),`);
   await page.goto('/r/tok-v1?lang=en');
   await expect(page.getByTestId('deposit-status')).toHaveText('Hold Failed');
   const alert = page.getByTestId('deposit-auth-failed');
-  await expect(alert).toContainText('We could not place the deposit hold on your saved card. Please enter your card details again.');
+  await expect(alert).toContainText('by Dec 19, 2026 11:59 PM (Korea time)');
+  await expect(alert).toContainText('We could not place the deposit hold on your saved card.');
   await alert.getByRole('button', { name: 'Enter Card Details Again' }).click();
 
   const modal = page.getByTestId('additional-deposit-modal');
