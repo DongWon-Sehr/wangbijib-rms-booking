@@ -46,6 +46,8 @@ const DEPOSIT_BADGE: Record<string, string> = {
   EXPIRED: 'bg-amber-100 text-amber-900',
   CAPTURE_DECLINED: 'bg-stone-200 text-stone-700',
   TRANSFERRED: 'bg-stone-200 text-stone-700',
+  CARD_SAVED: 'bg-stone-200 text-stone-700',
+  AUTH_FAILED: 'bg-red-100 text-red-900',
 };
 
 const contactMailLink = <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />;
@@ -123,6 +125,32 @@ export function ManageDetailPage() {
     if (!keepsOwnSlot && match?.status !== 'AVAILABLE') setModSlot('');
   }, [slotList, modSlot, modDate, detail]);
 
+  const openReauth = (result: PendingReauth['reauth'] & { clockOffsetMs: number }) => {
+    const next = { token: token!, reauth: result, clockOffsetMs: result.clockOffsetMs };
+    savePendingReauth(next);
+    setPendingReauth(next);
+  };
+
+  // AUTH_FAILED: a PATCH with only the version opens a new checkout (reason DEPOSIT_RETRY).
+  const handleDepositRetry = async () => {
+    if (!token || !detail) return;
+    setModSaving(true);
+    setActionBanner(null);
+    try {
+      const result = await patchManageReservation(token, { version: detail.version });
+      if (result.requiresAdditionalDeposit) openReauth(result);
+      else await query.refetch();
+    } catch (err) {
+      void query.refetch();
+      setActionBanner({
+        type: 'err',
+        text: err instanceof ApiError ? t(`errors:${err.code}`, { defaultValue: err.message }) : t('errors:INTERNAL_ERROR'),
+      });
+    } finally {
+      setModSaving(false);
+    }
+  };
+
   const handleSaveModify = async (e?: React.FormEvent, paxDecreaseConfirmed = false) => {
     e?.preventDefault();
     if (!token || !detail) return;
@@ -143,9 +171,7 @@ export function ManageDetailPage() {
         notes: modNotes.trim() ? modNotes.trim() : null,
       });
       if (result.requiresAdditionalDeposit) {
-        const next = { token, reauth: result, clockOffsetMs: result.clockOffsetMs };
-        savePendingReauth(next);
-        setPendingReauth(next);
+        openReauth(result);
         return;
       }
       setShowModify(false);
@@ -188,6 +214,9 @@ export function ManageDetailPage() {
     }
   };
 
+  // After a refused hold nothing is held: the banners say the hold is still missing (keys reauthRetry*).
+  const retryKey = pendingReauth?.reauth.reauthorizationReason === 'DEPOSIT_RETRY' ? 'Retry' : '';
+
   const closeReauth = (banner: { type: 'ok' | 'err' | 'info'; text: ReactNode }) => {
     clearPendingReauth();
     setPendingReauth(null);
@@ -195,9 +224,10 @@ export function ManageDetailPage() {
   };
 
   const handleReauthorized = async () => {
+    // After a refused hold nothing was held, so there is no old hold to mention.
+    setReauthDone(pendingReauth?.reauth.reauthorizationReason !== 'DEPOSIT_RETRY');
     closeReauth({ type: 'ok', text: t('manage:reauthSuccess') });
     setShowModify(false);
-    setReauthDone(true);
     await query.refetch();
   };
 
@@ -211,14 +241,14 @@ export function ManageDetailPage() {
       return true;
     }
     if (err.code === 'SLOT_FULL') {
-      closeReauth({ type: 'err', text: `${text} ${t('manage:reauthKeptNotice')}` });
+      closeReauth({ type: 'err', text: `${text} ${t(`manage:reauth${retryKey}KeptNotice`)}` });
       setModSlot('');
       void availQuery.refetch();
       return true;
     }
     if (err.code === 'PAYMENT_AUTHORIZATION_FAILED') {
       // The order is marked FAILED; saving again creates a new one.
-      closeReauth({ type: 'err', text: `${text} ${t('manage:reauthKeptNotice')}` });
+      closeReauth({ type: 'err', text: `${text} ${t(`manage:reauth${retryKey}KeptNotice`)}` });
       return true;
     }
     if (err.code === 'CUTOFF_EXCEEDED' || err.code === 'INVALID_MANAGE_TOKEN' || err.code === 'NOT_FOUND') {
@@ -363,7 +393,8 @@ export function ManageDetailPage() {
   const paxMax = Math.min(detail.branch.maxPax, MAX_PUBLIC_PAX);
   // Pre-save notices for a new card hold (booking-spec.md 4.2): pax tier increase and date past the hold expiry.
   const paxReauthUsd =
-    modPax > detail.pax && calcDepositUsd(modPax) > (holdActive ? detail.totalAuthorizedAmountUsd : 0)
+    // CARD_SAVED: nothing is held yet, a pax increase is applied without a new checkout.
+    detail.depositStatus !== 'CARD_SAVED' && modPax > detail.pax && calcDepositUsd(modPax) > (holdActive ? detail.totalAuthorizedAmountUsd : 0)
       ? calcDepositUsd(modPax)
       : 0;
   const dateReauth = holdActive && modDate !== detail.reservedDate && needsDateReauth(modDate, detail.depositExpiresAt);
@@ -573,6 +604,43 @@ export function ManageDetailPage() {
               <span data-testid="deposit-total" className="font-mono font-bold text-[#8B2635]">
                 ${detail.totalAuthorizedAmountUsd} USD
               </span>
+            </div>
+          )}
+          {detail.depositStatus === 'CARD_SAVED' && (
+            <>
+              <div className="flex justify-between gap-4">
+                <span className="text-stone-600">{t('manage:depositScheduledHold')}</span>
+                <span data-testid="deposit-scheduled" className="font-mono font-bold text-stone-900">
+                  ${detail.depositHoldAmountUsd} USD
+                </span>
+              </div>
+              {detail.depositHoldAt && (
+                <div className="flex justify-between gap-4 text-xs">
+                  <span className="text-stone-600">{t('manage:depositHoldAt')}</span>
+                  <span data-testid="deposit-hold-at" className="font-semibold text-stone-800">
+                    {formatKstDateTime(detail.depositHoldAt, i18n.language)}
+                  </span>
+                </div>
+              )}
+              <p className="text-xs leading-relaxed text-stone-700">{t('manage:depositCardSavedNotice')}</p>
+            </>
+          )}
+          {detail.depositStatus === 'AUTH_FAILED' && detail.status === 'CONFIRMED' && detail.canModify && (
+            <div
+              role="alert"
+              data-testid="deposit-auth-failed"
+              className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
+            >
+              <p>{t('manage:depositAuthFailedAlert')}</p>
+              <button
+                type="button"
+                data-testid="deposit-retry-btn"
+                disabled={modSaving}
+                onClick={() => void handleDepositRetry()}
+                className="min-h-11 w-full rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
+              >
+                {modSaving ? t('common:loading') : t('manage:depositRetryButton')}
+              </button>
             </div>
           )}
           {detail.depositExpiresAt && holdActive && (
@@ -841,8 +909,8 @@ export function ManageDetailPage() {
           detail={detail}
           branchName={branchName}
           onAuthorized={() => void handleReauthorized()}
-          onExpired={() => closeReauth({ type: 'info', text: t('manage:reauthExpired') })}
-          onClose={() => closeReauth({ type: 'info', text: t('manage:reauthCancelled') })}
+          onExpired={() => closeReauth({ type: 'info', text: t(`manage:reauth${retryKey}Expired`) })}
+          onClose={() => closeReauth({ type: 'info', text: t(`manage:reauth${retryKey}Cancelled`) })}
           onAuthorizeError={handleReauthError}
         />
       )}
