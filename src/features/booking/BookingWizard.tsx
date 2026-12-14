@@ -275,7 +275,7 @@ export function BookingWizard() {
             holdRef.current = null;
             clearPendingPayment();
             // Keep pendingDeposit set: clearing it here showed Step 3 for a frame before the route changed.
-            saveConfirmedSummary({ ...summary, depositAmountUsd: pendingDeposit.depositAmountUsd });
+            saveConfirmedSummary({ ...summary, depositAmountUsd: pendingDeposit.depositAmountUsd, depositHoldAt: pendingDeposit.holdAt });
             navigate(`/confirmed/${summary.reservationCode}`);
           }}
           // After the payment time ran out: back to Step 2 (slot re-checked), entered details kept.
@@ -322,7 +322,7 @@ export function BookingWizard() {
       )}
 
       {showLeaveDeposit && (
-        <LeaveDepositModal onStay={() => setShowLeaveDeposit(false)} onLeave={leaveDeposit} />
+        <LeaveDepositModal onStay={() => setShowLeaveDeposit(false)} onLeave={leaveDeposit} saveOnly={!!pendingDeposit?.holdAt} />
       )}
 
       {showActiveModal && (

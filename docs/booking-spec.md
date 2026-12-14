@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.59
-**최근작성일:** 2026.12.14 14:48:40
+**버전:** Draft 0.60
+**최근작성일:** 2026.12.14 16:50:12
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -196,6 +196,10 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 > **결제사 선택 (2026.12.14):** 콘솔에서 켠 결제사 목록을 `GET /public/payment-providers` 로 받는다(9인 이상일 때만 조회).
 > - **Step 3 (2026.12.14 변경):** 결제사 선택 UI는 없다. 콘솔에서 결제사는 한 번에 한 곳만 켜지므로 예약 요청에 `paymentProvider` 를 보내지 않고 서버가 켜진 결제사로 주문을 연다. 고객은 결제사 이름이나 로고를 고르지 않고 Step 4에서 카드 정보만 입력한다.
 > - **Step 4:** 응답이 `stripe` 이면 PayPal SDK 대신 Stripe.js(`https://js.stripe.com/v3/`, 이 단계에서만 지연 로딩)의 카드 입력(`StripeCardForm`)과 같은 문구의 결제 버튼을 보여 준다. 위약금 동의 전에는 버튼이 비활성이고, 버튼을 누르면 `confirmPayment`(3-D Secure 는 Stripe 자체 창)로 카드를 가승인한 뒤 PayPal 과 같은 `POST /public/reservations/:code/paypal/authorize` 를 `orderId` = PaymentIntent ID 로 호출한다. 카드 거절 등은 Stripe 가 준 문구를 카드 입력 아래에 표시한다. 타이머·만료·이탈 처리·새로고침 복원은 PayPal 과 같다(`clientSecret` 은 `sessionStorage` 의 결제 대기 정보에 함께 둔다).
+> - **Stripe 카드 등록 후 나중에 가승인 (2026.12.14):** 응답의 `stripe.holdAt` 이 있으면(방문이 3일보다 많이 남은 예약) 예약 시점에는 카드만 등록하고 금액은 잡지 않는다. 이때 `stripe.paymentIntentId`·`clientSecret` 은 SetupIntent(`seti_…`) 값이므로 `StripeCardForm` 은 `clientSecret` 이 `seti_` 로 시작하면 `confirmPayment` 대신 `confirmSetup` 을 호출하고(성공 상태 `succeeded`), 같은 authorize 엔드포인트를 `orderId` = SetupIntent ID 로 부른다(응답 `depositStatus: "CARD_SAVED"`, `depositHoldAt`). PayPal 은 그대로다.
+>   - Step 4: 회색 안내 상자(`card-saved-notice`)로 "오늘은 카드에 아무 금액도 잡히지 않으며, 방문 3일 전 `{holdAt}`(화면 공통 날짜·시각 형식, 한국 시간)에 보증금 금액이 가승인되고, 취소·노쇼 정책에 해당할 때만 청구된다"를 알린다. 동의 문구에 가승인 예정 일시를 넣고, 결제 버튼은 `Save Card`(카드 등록하기), 처리 중 문구는 `Saving card...` 로 바꾼다. 지금 가승인한다는 표현이 남지 않도록 제목은 `Group Deposit`, 금액 줄은 `Save your card for the $X USD deposit`, 타이머 읽기 문구는 `Time remaining to save your card`(5·2·1분 안내 포함), 이탈 확인 창의 머무르기 버튼은 `Stay and Save Card` 로 바꾼다(즉시 가승인 예약의 문구는 그대로). 결제사 이름·로고는 보여 주지 않는다.
+>   - 완료 화면: 보증금 카드 제목을 `Card Saved — $X USD hold on {일시}` 로, 본문을 "아직 잡힌 금액 없음 · 방문 3일 전 가승인 · 가승인 실패 시 카드 재입력 링크 메일 발송" 안내로 바꾼다(`ConfirmedSummary.depositHoldAt`).
+>   - 서버가 방문 3일 전 12:00(한국 시간)에 직접 가승인한다. 거절되면 예약은 확정으로 유지되고 `depositStatus` 가 `AUTH_FAILED` 가 되며, 고객은 메일의 예약 관리 링크에서 카드를 다시 입력한다(4.1절·4.2절).
 > - **셀프 변경 재가승인:** 선택 화면 없이 서버가 정한 결제사(현재 보증금을 잡고 있는 결제사)의 폼을 같은 모달에 띄운다.
 > - CSP 에 `js.stripe.com`(script·frame), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다. 일본어·중국어 문구는 원어민 검수 전이다.
 
@@ -300,6 +304,8 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - **가승인 금액 행 (`totalAuthorizedAmountUsd`):** 활성 홀드가 있는 `AUTHORIZED` 상태에서만 표시한다. 해제·청구·환불·만료 후에는 `$0 USD` 행을 숨기고 배지와 결제 이력(`payments[]`)의 실제 금액으로 안내한다(QA 실스택에서 해제 후 "가승인 금액 $0 USD"가 남던 문제).
     - `CAPTURE_DECLINED`: 회색 (`No Charge` — 위약금 승인이 카드사에서 거절되어 청구되지 않음)
     - `TRANSFERRED`: 회색 (`Moved to new booking` — 지점 이동으로 보증금 홀드가 새 예약으로 그대로 옮겨짐, 청구·해제 없음)
+    - `CARD_SAVED`: 회색 (`Card Saved` — Stripe 카드만 등록되고 아직 잡힌 금액 없음). 가승인 예정 금액(`depositHoldAmountUsd`)과 예정 일시(`depositHoldAt`, 한국 시간), "아직 잡힌 금액 없음 · 방문 3일 전 가승인 · 그 전 취소는 무료" 안내를 표시한다. `cancellationPreview` 가 `null` 이므로 취소 모달은 위약금 안내 없는 단순 확인이다. 인원 증가는 새 결제 없이 바로 반영되므로 변경 폼의 새 가승인 사전 안내(`pax-reauth-notice`)를 띄우지 않는다.
+    - `AUTH_FAILED`: 빨강 (`Hold Failed` — 등록한 카드로 가승인하지 못함). 변경 가능(`canModify`)한 확정 예약이면 보증금 영역에 빨간 `role="alert"` 안내("We could not place the deposit hold on your saved card. Please enter your card details again.")와 버튼 하나(`Enter Card Details Again`)를 표시한다. 버튼은 `PATCH /public/manage/:token` 을 `{ version }` 만 담아 보내고, 응답(`requiresAdditionalDeposit: true`, `reauthorizationReason: "DEPOSIT_RETRY"`)으로 4.2절의 재가승인 결제 창을 연다. 변경 마감 후에는 배지만 보인다.
   - **보증금 가승인액(`totalAuthorizedAmountUsd`) 및 만료일(`depositExpiresAt`) 표시:**
     - 구체화: `depositStatus !== "NA"`이면 상세 카드 아래에 보증금 영역(상태 배지, 가승인액, `AUTHORIZED`일 때 만료일 KST, `payments[].capturedAmountUsd` 합계가 0보다 크면 청구 금액)을 표시한다. 인원 축소 유지 안내는 `depositStatus === "AUTHORIZED"`이고 현재 인원 기준 보증금(차등 공식)이 `totalAuthorizedAmountUsd`보다 작을 때 표시한다.
     - 예약당 활성 가승인은 항상 1건이며, 보증금 영역 상단에 그 가승인액(`${totalAuthorizedAmountUsd} USD`)을 대표 금액으로, 가승인 만료 예정일(`depositExpiresAt`, KST)을 보조 정보로 표시한다.
@@ -341,6 +347,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
        - 구체화: 변경 폼 인원 입력 범위는 `1..min(branch.maxPax, 79)`이며 라벨에 `(1–{상한})`을 표시한다. 인원이 현재보다 늘고 `calcDeposit(새 인원)`이 현재 활성 가승인액(활성 가승인이 없으면 `0`)보다 크면 폼 안에 새 전체 보증금 사전 안내를, 보증금 예약에서 날짜를 바꿔 `(새 방문일 + 2일) 04:00 KST > depositExpiresAt`이면 날짜 재승인 사전 안내를 표시한다(판정은 서버가 최종).
        - **재가승인 화면은 짧게(구체화):** 제목 `보증금 가승인 변경`(Update Deposit Hold), 변경 예정 일시·인원 한 줄, 가장 눈에 띄는 카드 1개(`현재 가승인 $X` → `새 가승인 $Y`)와 바로 아래 한 문장 "새 $Y 가승인이 완료되는 즉시 기존 $X 가승인은 해제되며, 청구되지 않습니다.", 작은 회색 메모 2줄("카드사에 따라 3–7 영업일 동안 두 건이 함께 보일 수 있습니다." / "10분 안에 완료하지 않으면 기존 예약은 그대로 유지됩니다.")만 둔다. 예약번호·가승인 금액 중복 블록, 사유 문구, "차액이 아닌 전체 금액" 긴 안내, 안전 유지 배너는 두지 않는다. 가승인 안내와 위약금 표는 기본으로 닫힌 `<details>` "취소·노쇼 정책 보기" 안에 넣고, 위약금 구간이면 짧은 경고 한 줄("방문 2일 이내라 지금 취소하면 50–100%가 청구되며, 날짜는 온라인에서 변경할 수 없습니다."), 동의 문구는 "취소·노쇼 정책과 카드 $Y 가승인에 동의합니다."로 줄인다. 동의 전 결제 버튼 차단·PayPal 버튼·타이머(모달 헤더)·만료 처리 등 동작은 신규 예약 Step 4와 같다. 아래 기존 구체화의 배너·사유·금액 표시 설명은 이 구성으로 대체한다.
        - 구체화: `AdditionalDepositModal`은 Step 4 화면 컴포넌트(위약금 표·동의 체크·`D-2` 경고(새 방문일 기준)·타이머·PayPal/스텁 버튼·SDK 재시도)를 그대로 재사용하고, 상단에 안전 유지 배너·사유(`reauthorizationReason`)·변경 예정 일시/인원·`currentAuthorizedTotalUsd`(승인 후 해제)·`newDepositAmountUsd`(새 전체 가승인액)를 표시한다. 타이머는 `PATCH` 응답 `Date` 헤더 시계 보정값을 쓰며, 대기 상태는 `sessionStorage`(`wbj_pending_reauth`, 관리 토큰 일치·TTL 내만 복구)에 저장해 새로고침 시 모달을 다시 연다. `Idempotency-Key`는 모달 1회 표시당 1개로, `IDEMPOTENCY_IN_PROGRESS`·`502 PAYMENT_PROVIDER_ERROR` 재시도 시 같은 키를 쓴다.
+       - 구체화(`DEPOSIT_RETRY`, 2026.12.14): `depositStatus === "AUTH_FAILED"` 인 예약은 어떤 `PATCH` 든(버전만 보낸 요청 포함) `reauthorizationReason: "DEPOSIT_RETRY"` 로 응답한다. 같은 모달을 쓰되 잡혀 있던 금액이 없으므로 "현재 → 새 가승인" 비교 카드와 "두 건의 홀드" 안내 대신 회색 안내(`reauth-retry-notice`: 등록한 카드로 가승인하지 못했으니 카드 정보를 다시 입력하면 `$X USD` 가 가승인된다)를 보여 준다. 모달 제목은 `Place Deposit Hold` 이고, 닫기·10분 만료·오류로 모달이 닫힐 때의 안내는 "기존 보증금 유지" 대신 "예약은 그대로이며 보증금 가승인은 아직 완료되지 않았다 · 카드 정보를 다시 입력해 달라"(`reauthRetry*` 문구)로 바꾼다. 응답의 `stripe.holdAt` 이 있으면 Step 4와 같은 카드 등록 안내·버튼으로 바뀐다.
        - 구체화(오류): 모달 닫기·10분 만료·`PAYMENT_TTL_EXPIRED`는 "기존 예약·보증금 유지" 안내 후 변경 폼으로 복귀, `SLOT_FULL`(슬롯 재조회)·`PAYMENT_AUTHORIZATION_FAILED`(주문 실패 — 다시 저장하면 새 주문)도 모달을 닫고 유지 안내를 붙인다. `VERSION_CONFLICT`는 재조회 후 폼을 다시 채우고, `CUTOFF_EXCEEDED`·`INVALID_MANAGE_TOKEN`·`NOT_FOUND`는 폼까지 닫고 재조회한다. `PAYMENT_PROVIDER_ERROR` 등 그 밖의 오류는 모달 안에 표시하고 재시도할 수 있다. `PATCH`의 `409 MODIFY_RESTRICTED_PENALTY_WINDOW`는 날짜 잠금 배너와 같은 문구·`mailto:` 링크를 표시하고 폼 날짜를 원래 값으로 되돌린다.
        - 구체화: "두 건의 홀드" 안내(4.1절)는 재가승인 성공 직후, 그리고 `payments[]`에 `VOID_PENDING` 건이 남아 있는 동안 보증금 영역에 표시한다. 이메일 변경은 별도 버튼·요청으로만 보내므로 재가승인 요청과 섞이지 않는다(`400 VALIDATION_ERROR` `details.field = "guestEmail"` 방지).
   2. **인원 축소 (9인+ 구간 내 축소 및 9인+→8인 이하 축소 모두, 예: 25인 `$200`→12인 / 12인 `$100`→6인) — 보증금 변동 없이 원래 가승인 유지:**

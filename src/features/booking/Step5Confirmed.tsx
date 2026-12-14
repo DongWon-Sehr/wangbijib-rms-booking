@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { CopyButton } from '../../components/ui/CopyButton';
 import { OFFICIAL_SITE_URL } from '../../config/env';
 import { downloadReservationIcs } from '../../utils/ics';
-import { formatDateLabel, formatTime12 } from '../../utils/kst';
+import { formatDateLabel, formatKstDateTime, formatTime12 } from '../../utils/kst';
 
 export interface ConfirmedSummary {
   reservationCode: string;
@@ -20,6 +20,8 @@ export interface ConfirmedSummary {
   notes: string | null;
   /** Set for 9+ group reservations after the PayPal hold is authorized. */
   depositAmountUsd?: number;
+  /** Set when the card was only saved: the hold is placed at this time (ISO), nothing is held yet. */
+  depositHoldAt?: string | null;
 }
 
 const CONFIRMED_KEY = 'wbj_confirmed_summary';
@@ -156,9 +158,11 @@ export function Step5Confirmed() {
         >
           <p className="flex items-center gap-2 text-sm font-bold">
             <CreditCard className="h-4 w-4" aria-hidden="true" />
-            {t('booking:depositActiveTitle', { amount: summary.depositAmountUsd })}
+            {summary.depositHoldAt
+              ? t('booking:cardSavedTitle', { amount: summary.depositAmountUsd, date: formatKstDateTime(summary.depositHoldAt, i18n.language) })
+              : t('booking:depositActiveTitle', { amount: summary.depositAmountUsd })}
           </p>
-          <p>{t('booking:depositActiveBody')}</p>
+          <p>{summary.depositHoldAt ? t('booking:cardSavedBody') : t('booking:depositActiveBody')}</p>
         </div>
       ) : null}
 
