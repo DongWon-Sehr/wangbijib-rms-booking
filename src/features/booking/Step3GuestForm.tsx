@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
 import { useQuery } from '@tanstack/react-query';
-import { createReservation, fetchPaymentProviders, type CreateReservationBody, type PaymentProviderCode, type PublicBranch } from '../../api/queries';
+import { createReservation, fetchPaymentProviders, type CreateReservationBody, type PublicBranch } from '../../api/queries';
 import { useBookingSession } from '../../api/useBookingSession';
 import { BackButton } from '../../components/ui/BackButton';
 import { EmailInput, focusField } from '../../components/ui/EmailInput';
@@ -87,8 +87,8 @@ export function Step3GuestForm({
   const [groupAgreed, setGroupAgreed] = useState(false);
   const isGroup = pax >= DEPOSIT_MIN_PAX;
   const providers = useQuery({ queryKey: ['payment-providers'], queryFn: fetchPaymentProviders, enabled: isGroup, staleTime: 60_000 }).data ?? [];
-  const [chosenProvider, setChosenProvider] = useState<PaymentProviderCode | null>(null);
-  const paymentProvider = chosenProvider && providers.includes(chosenProvider) ? chosenProvider : providers[0];
+  // The console keeps exactly one provider on; the API opens the deposit order there.
+  const paymentProvider = providers[0];
   const depositEstimate = calcDepositUsd(pax);
   const consentsOk = policyAgreed && (!isGroup || groupAgreed);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
@@ -178,8 +178,6 @@ export function Step3GuestForm({
         notes: notes.trim() ? notes.trim() : null,
         policyAgreed: true,
         policyVersion: POLICY_VERSION,
-        // Sent only when the guest had a choice; otherwise the API uses the one enabled provider.
-        ...(isGroup && providers.length > 1 ? { paymentProvider } : {}),
       };
       const signature = JSON.stringify(body);
       if (idempotencyRef.current?.signature !== signature) {
@@ -390,32 +388,6 @@ export function Step3GuestForm({
             </span>
           </label>
         </div>
-
-        {isGroup && providers.length > 1 && (
-          <fieldset data-testid="payment-provider-choice" className="space-y-2 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5">
-            <legend className="px-1 text-xs font-semibold text-stone-800">{t('booking:paymentMethodLabel')}</legend>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              {providers.map((code) => (
-                <label
-                  key={code}
-                  className={`flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm ${
-                    paymentProvider === code ? 'border-[#8B2635] font-semibold text-[#8B2635]' : 'border-stone-200 text-stone-700'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentProvider"
-                    data-testid={`payment-provider-${code}`}
-                    checked={paymentProvider === code}
-                    onChange={() => setChosenProvider(code)}
-                    className="accent-[#8B2635]"
-                  />
-                  {t(`booking:paymentMethod_${code}`)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
         {isGroup && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5">
             <label className="flex cursor-pointer items-start gap-3">

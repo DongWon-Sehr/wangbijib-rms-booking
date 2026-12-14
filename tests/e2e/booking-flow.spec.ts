@@ -231,6 +231,8 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
   await page.route('**/api/v1/public/reservations', async (route) => {
     const chosen = (route.request().postDataJSON() as { paymentProvider?: string }).paymentProvider ?? null;
     rec.providers.push(chosen);
+    // Like the API: the order opens at the one enabled provider.
+    const viaStripe = (opts.providers ?? ['paypal'])[0] === 'stripe';
     rec.reservationKeys.push(route.request().headers()['idempotency-key'] ?? '');
     rec.resumeTokens.push((route.request().postDataJSON() as { resumePendingToken?: string | null }).resumePendingToken ?? null);
     if (reservation401) {
@@ -275,8 +277,8 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
             depositStatus: 'PENDING',
             depositAmountUsd: hold.amount,
             paymentExpiresAt: hold.expiresAt,
-            paypal: chosen === 'stripe' ? null : { orderId: hold.orderId },
-            stripe: chosen === 'stripe' ? { paymentIntentId: `pi_${hold.code}`, clientSecret: `pi_${hold.code}_secret_x`, currency: 'USD', amount: `${hold.amount}.00` } : null,
+            paypal: viaStripe ? null : { orderId: hold.orderId },
+            stripe: viaStripe ? { paymentIntentId: `pi_${hold.code}`, clientSecret: `pi_${hold.code}_secret_x`, currency: 'USD', amount: `${hold.amount}.00` } : null,
             pendingToken: hold.token,
           },
         },
@@ -1864,8 +1866,8 @@ test('unknown URL shows the shared 404 page with booking and lookup links', asyn
 });
 
 // Needs a build with VITE_STRIPE_PUBLISHABLE_KEY (CI sets a dummy one); Stripe.js itself is stubbed here.
-test('two providers: the guest picks Stripe, a card error is shown, the retry holds the card and confirms', async ({ page }) => {
-  const rec = await mockBookingApi(page, { providers: ['paypal', 'stripe'] });
+test('Stripe is the enabled provider: no choice is shown, a card error is shown, the retry holds the card and confirms', async ({ page }) => {
+  const rec = await mockBookingApi(page, { providers: ['stripe'] });
   const stripeCalls: string[] = [];
   await page.exposeFunction('recordStripe', (v: string) => stripeCalls.push(v));
   await page.route('https://js.stripe.com/v3/', (route) =>
@@ -1880,10 +1882,9 @@ test('two providers: the guest picks Stripe, a card error is shown, the retry ho
     }),
   );
   await reachGroupStep3(page, '10');
-  await expect(page.getByTestId('payment-provider-paypal')).toBeChecked();
-  await page.getByTestId('payment-provider-stripe').check();
+  await expect(page.getByTestId('payment-provider-choice')).toHaveCount(0);
   await submitGroupStep3(page);
-  expect(rec.providers).toEqual(['stripe']);
+  expect(rec.providers).toEqual([null]);
 
   // Stripe's card form, never PayPal's SDK or the stub button.
   await expect(page.getByLabel('Card number')).toBeVisible();
