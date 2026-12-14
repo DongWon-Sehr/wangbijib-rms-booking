@@ -96,6 +96,13 @@ describe('Step4DepositPayPal', () => {
     expect(pay).not.toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('shows a configuration error, never a substitute pay button, when the Stripe key is missing', () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', '');
+    render(<Step4DepositPayPal pending={pending({ stripeClientSecret: 'pi_1_secret_x' })} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+    expect(screen.getByTestId('payment-config-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('sandbox-paypal-authorize-btn')).not.toBeInTheDocument();
+  });
+
   it('warns when the visit date is already inside the D-2 penalty window', () => {
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
     const p = pending();
