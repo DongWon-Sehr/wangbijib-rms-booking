@@ -194,6 +194,12 @@ export function ManageDetailPage() {
             ),
           });
           return;
+        } else if (err.code === 'LEGACY_CHANGE_CONTACT_STORE') {
+          // Old-website booking: a change needing a new deposit is by email only; put the form back (booking-spec.md 4.2).
+          setModDate(detail.reservedDate);
+          setModSlot(detail.slotTime);
+          setModPax(detail.pax);
+          void query.refetch();
         }
         setActionBanner({
           type: 'err',
@@ -801,7 +807,7 @@ export function ManageDetailPage() {
                   setModDate(e.target.value);
                   setModSlot('');
                 }}
-                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm disabled:bg-stone-100 disabled:text-stone-500"
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-base sm:text-sm disabled:bg-stone-100 disabled:text-stone-500"
               />
               {/* The native picker uses the device's day/month order; spell the month out to remove doubt. */}
               {modDate && (
@@ -821,7 +827,7 @@ export function ManageDetailPage() {
                 max={paxMax}
                 value={modPax}
                 onChange={(e) => setModPax(Number(e.target.value))}
-                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-base sm:text-sm"
               />
             </div>
           </div>
@@ -853,7 +859,7 @@ export function ManageDetailPage() {
               translate="no"
               disabled={!session.ready || availQuery.isLoading}
               onChange={(e) => setModSlot(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-sm disabled:bg-stone-50"
+              className="mt-1 h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-base sm:text-sm disabled:bg-stone-50"
             >
               <option value="" disabled>
                 {!session.ready || availQuery.isLoading ? t('common:loading') : t('booking:selectTime')}
@@ -893,7 +899,7 @@ export function ManageDetailPage() {
               rows={2}
               value={modNotes}
               onChange={(e) => setModNotes(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-stone-200 p-2.5 text-sm"
+              className="mt-1 w-full rounded-xl border border-stone-200 p-2.5 text-base sm:text-sm"
             />
           </div>
 
@@ -946,7 +952,7 @@ export function ManageDetailPage() {
                 data-autofocus
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-base sm:text-sm"
               />
               {emailSuggestion && (
                 <button
@@ -1108,7 +1114,7 @@ export function ManageDetailPage() {
                 type="text"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-base sm:text-sm"
               />
             </div>
             <div className="flex gap-2">

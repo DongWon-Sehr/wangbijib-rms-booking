@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.55
-**최근작성일:** 2026.12.16 00:10:40
+**버전:** Draft 0.56
+**최근작성일:** 2026.12.16 01:42:55
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.16):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신은 0.8.1(운영 반영 2026.12.16, 예약 조회·링크 받기 안내 수정 — 0.8.0 예약 변경 최종 확인 창은 2026.12.15). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)도 이 릴리스로 운영 반영. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 남은 작업: 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
+> **현재 상태 (2026.12.16):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신은 0.9.0(운영 반영 2026.12.16 — 0.9.0 오픈 전 점검 수정·레거시 예약 변경 매장 문의 안내, 0.8.1 예약 조회·링크 받기 안내 수정 — 0.8.0 예약 변경 최종 확인 창은 2026.12.15). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)도 이 릴리스로 운영 반영. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 남은 작업: 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
 >
 > **이전 기록 (2026.12.08 기준):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #37(2026.12.07)에 #29~#36(공용 하단 선택 바, 결제 만료 복귀, Step 4 동의 게이팅·홀드 재사용/해제, `StatusPage`·ja/zh 언어, 한국 표준시 안내, 12시간제·월 이름 날짜·`Current time` 칩) 포함. 이어서 2026.12.07 운영 릴리스(#49): #42(Step 4 카드 버튼만 표시 + 카드 발급 국가 플로팅 안내) · #43(안내 뱃지·`남은 시간` 칸 연한 호박색) · #44(Step 3 제출 버튼 Turnstile 토큰 대기 + 제출 중 로딩 표시) · #46(Step 4 자체 결제 버튼 · 안내 문구) · #47(결제 버튼 문구). 2026.12.08 운영 릴리스(#52): #50(화면 다듬기 · 카드 발급 국가 플로팅 안내 삭제) · #51(USD 단위·한국어 결제 문구·타이머 문구). 현재 `dev`와 `main` 내용이 같다. 남은 작업: 운영 컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기).
 >
@@ -118,6 +118,7 @@
 - [x] 재승인 모달(`AdditionalDepositModal`) — 증원·날짜 연기, `currentAuthorizedTotalUsd`·`newDepositAmountUsd` 표시, Step 4 결제 UI·시계 보정 재사용, `wbj_pending_reauth` 새로고침 복구, 오류 코드별 처리 (4.2절)
 - [x] 재승인 후 "홀드 2건" 안내(`VOID_PENDING` 동안 유지), 위약금 구간 안내, 날짜 연기 재승인(`DATE_EXPIRY`) 사전 안내, `MODIFY_RESTRICTED_PENALTY_WINDOW` 문의 링크
 - [x] 수정 폼 인원 `(1–8)` 제한 해제 → `1..min(branch.maxPax, 79)` (api #34)
+- [x] 출시 전 점검 수정(v0.9.0, `dev` 반영 전 — 로컬): 이전 홈페이지 예약 변경 `409 LEGACY_CHANGE_CONTACT_STORE` 안내·폼 원복(API 0.14.0 배포 필요), Stripe 가승인 후 확정 호출 실패 시 `다시 확인`(같은 Intent ID) + 확정 메일 확인 안내 + `pagehide` 해제 안 함, Step 3 제출 성공 후에도 Turnstile 토큰 초기화, Turnstile 위젯 오류·만료 시 `TURNSTILE_FAILED` 안내·다시 시도, 예약 조회·링크 받기 토큰 대기·매 요청 새 토큰, 링크 받기 완료 문구 `manage:resendSent`(5개 언어), 운영 빌드 키 검사(Stripe `pk_live_`, Turnstile 테스트 키 불가)·운영 CSP 에서 dev 호스트 제거·`*.js.stripe.com` 추가, Stripe 카드 입력 중국어 로케일(`zh`·`zh-TW`), `.ics` `VTIMEZONE`·자정 넘는 종료 날짜·다운로드 URL 지연 해제, 조회·관리 화면 입력칸 모바일 16px — `booking-flow.spec.ts`, `useBookingSession.test.tsx`, `utils.test.ts`, `buildEnv.test.ts`
 
 ## QA — 실제 스택 Live E2E (2026.12.05)
 

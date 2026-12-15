@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.67
-**최근작성일:** 2026.12.16 00:07:08
+**버전:** Draft 0.68
+**최근작성일:** 2026.12.16 01:42:55
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -120,6 +120,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - Step 2에 처음 진입할 때 Cloudflare Turnstile을 보이지 않는 모드(필요 시에만 체크박스 노출)로 실행하고, 통과 토큰으로 `POST /public/booking-session`을 호출해 **30분짜리 예약 세션 토큰** 을 받는다.
 - 토큰은 `sessionStorage`(`wbj_booking_session`)에 보관하고, 이후 슬롯 조회(`availability`)와 예약 제출 요청에 `X-Booking-Session` 헤더로 첨부한다.
 - `401 BOOKING_SESSION_REQUIRED`(만료·누락) 응답 시 사용자 안내 없이 Turnstile을 다시 실행해 토큰을 재발급하고 원래 요청을 1회 재시도한다. 재검증에서 Turnstile이 체크박스를 요구하면 Step 2 상단에 위젯을 노출한다.
+- **위젯 오류·만료 (v0.9.0):** 세션을 기다리는 중 Turnstile 위젯이 오류를 내거나 토큰이 만료되면 대기를 실패로 끝내 Step 2·변경 폼에 `TURNSTILE_FAILED` 안내와 `다시 시도` 버튼을 보여 준다(끝없는 `불러오는 중...` 방지). 다시 시도하면 위젯을 초기화해 새 토큰을 받는다.
 - `/r/:token`의 변경 폼을 열 때도 같은 방식으로 예약 세션 토큰을 받는다(변경 대상 슬롯 조회용). 메일 링크·새 탭으로 직접 진입해 세션이 없으면 변경 폼 안에서 실제 Turnstile 위젯을 실행해 그 토큰으로만 세션을 만든다(임의 문자열 토큰 사용 금지). Step 3 제출 중 `401`도 같은 방식으로 Turnstile을 재실행한다(공통 훅 `useBookingSession`).
 
 #### 2) 날짜(`reservedDate`) 선택
@@ -189,7 +190,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - `429 RATE_LIMITED`: 잠시 후 재시도 안내.
   - `502 PAYMENT_PROVIDER_ERROR` (9인 이상, 결제사 주문 생성 실패 — 장애·API 키 권한 부족 등): "We could not load the payment screen. Please try again in a moment or contact wangbijib@gmail.com." 안내(별도 재시도 버튼 없이 같은 제출 버튼으로 다시 제출). 결제사 이름은 쓰지 않는다.
   - **확정 화면 이동 조건 (2026.12.14):** 응답 `status` 가 `CONFIRMED` 일 때만 확정 화면으로 간다. `PENDING_PAYMENT` 인데 이 빌드가 아는 결제 정보(`paypal`·`stripe`)가 없으면 확정으로 넘기지 않고 "Reload the page to continue with the latest version." 을 보여 준다. (결제사가 추가되기 전에 열어 둔 탭이 결제 대기 예약을 확정으로 잘못 보여 주던 문제 — 예약은 10분 뒤 만료됨.)
-  - **제출 실패 후 봇 검증 재발급 (2026.12.14):** 제출이 어떤 오류로든 실패하면 Turnstile 위젯을 초기화해 새 토큰을 받는다. 토큰은 1회용이고 서버는 봇 검증을 통과시킨 뒤에 실패할 수 있어(예: 결제사 거부), 같은 토큰으로 다시 제출하면 `TURNSTILE_FAILED` 가 떠서 실제 오류를 가리기 때문이다.
+  - **제출 실패 후 봇 검증 재발급 (2026.12.14):** 제출이 어떤 오류로든 실패하면 Turnstile 위젯을 초기화해 새 토큰을 받는다. 토큰은 1회용이고 서버는 봇 검증을 통과시킨 뒤에 실패할 수 있어(예: 결제사 거부), 같은 토큰으로 다시 제출하면 `TURNSTILE_FAILED` 가 떠서 실제 오류를 가리기 때문이다. v0.9.0부터는 제출이 **성공해도** (9인 이상 → Step 4) 토큰을 초기화해, Step 4에서 `Back` 후 다시 제출할 때 새 토큰을 보낸다.
 
 ---
 
@@ -203,7 +204,9 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 >   - 완료 화면: 보증금 카드 제목을 `Card Saved — $X USD hold on {일시}` 로, 본문을 "아직 잡힌 금액 없음 · 방문 3일 전 가승인 · 가승인 실패 시 카드 재입력 링크 메일 발송" 안내로 바꾼다(`ConfirmedSummary.depositHoldAt`).
 >   - 서버가 방문 3일 전 12:00(한국 시간)에 직접 가승인한다. 거절되면 예약은 확정으로 유지되고 `depositStatus` 가 `AUTH_FAILED` 가 되며, 고객은 메일의 예약 관리 링크에서 카드를 다시 입력한다(4.1절·4.2절). 무료 취소 기간이 끝나는 방문 3일 전 23:59(한국 시간)까지 가승인이 걸리지 않으면 서버가 예약을 위약금 없이 자동 취소한다.
 > - **셀프 변경 재가승인:** 선택 화면 없이 서버가 정한 결제사(현재 보증금을 잡고 있는 결제사)의 폼을 같은 모달에 띄운다.
-> - CSP 에 `js.stripe.com`(script·frame), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다.
+> - **가승인은 됐는데 예약 확정 호출이 실패할 때 (v0.9.0):** Stripe 가 카드 가승인(또는 카드 등록)을 마친 뒤 `paypal/authorize` 호출이 실패하면(네트워크·서버 오류) 카드 입력 폼을 숨기고 주황 안내 상자(`held-confirm-failed`)에 "카드 승인은 완료됐지만 예약 확정 처리를 마치지 못했습니다. 카드를 다시 입력하지 마세요." · "먼저 예약 확정 메일이 왔는지 확인해 주세요. 메일이 없으면 '다시 확인'을 눌러 주세요." 와 `다시 확인` 버튼을 보여 준다(5개 언어). 버튼은 같은 PaymentIntent/SetupIntent ID·같은 `Idempotency-Key` 로 확정을 다시 부른다. 홀드가 이미 있으므로 이때부터는 탭 닫기·새로고침(`pagehide`)에도 홀드를 해제하지 않는다(서버 웹훅이 확정할 수 있음). PayPal 은 승인 전 실패라 기존처럼 해제한다.
+> - **Stripe 카드 입력 언어:** `zh-Hans` → `zh`, `zh-Hant` → `zh-TW` 로 바꿔 넘기고(Stripe Elements 로케일 이름), 나머지는 화면 언어 그대로다.
+> - CSP 에 `js.stripe.com`·`*.js.stripe.com`(script·frame, Stripe CSP 문서 권장 — Stripe.js 가 다른 출처에서 프레임을 띄울 수 있음), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다.
 
 9인 이상 단체 예약(`PENDING_PAYMENT`)에서만 진입한다.
 
@@ -278,7 +281,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **예약 상세 카드:** 지점명, 방문 일시(`12월 9일 (수) · 6:30 PM` 형식, 시각 뒤 `KST` 없음), 인원, 예약자명·이메일·연락처, `googleMapLink`가 있으면 Google 지도 링크(주소·요청사항은 표시하지 않음).
 - **단체 보증금 카드 (9인 이상):** `${depositAmountUsd} USD — Card Hold Active` + "정상 방문 시 매장에서 수동 즉시 해제(`Void`)하거나, **방문 예정일 후 2일 이내 노쇼 처리가 없으면 시스템이 자동 해제(`Auto-Void`, 청구 `$0`)** 합니다. 방문 3일 전(`D-3 23:59 KST`) 이전 취소 시에도 100% 해제(`Void`, 수수료 `$0`)되며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일 소요될 수 있습니다. `D-2` 취소 시 50% 청구(`Partial Capture`), `D-1`·당일 취소 및 노쇼 시 100% 청구(`Full Capture`). `D-2` 이후 날짜 변경은 셀프 불가(인원 축소 시 기존 보증금 변동 없이 유지, 인원 증가로 구간 상승 시 새 전체 보증금으로 재가승인 가능)." 안내.
 - **관리 링크 이메일 안내:** "`{guestEmail}`로 관리 링크가 포함된 확인 메일을 발송했습니다. 보이지 않으면 스팸함을 확인해 주세요." (`booking:emailSentNotice`). 예약 조회 안내는 위 예약번호 보관 문구가 맡는다.
-- **하단 액션:** 캘린더 추가(`.ics` 파일 다운로드, `TZID=Asia/Seoul`), `View My Reservation`(예약 관리 화면 `/r/:token` 을 바로 연다 — 확인 메일의 **Manage Reservation** 링크와 같은 화면. 토큰이 없으면 `/manage/find` 예약 조회로 이동), `Back to Official Website`. *(고객당 방문 예정 예약 1건 제한 때문에 추가 예약 버튼은 두지 않는다.)* 관리 토큰은 예약 생성(`POST /public/reservations`, `CONFIRMED` 일 때 `manageToken`, 결제 대기면 `null`)·가승인(`POST /public/reservations/{code}/paypal/authorize`, PayPal·Stripe 가승인·Stripe 카드 저장 모두 `manageToken`) 응답에서 받아 확정 요약(`sessionStorage` `wbj_confirmed_summary`)에 함께 저장한다. 토큰이 없으면(예전 응답으로 저장된 요약, 새 탭 등 요약 없는 진입) `/manage/find` 로 보낸다.
+- **하단 액션:** 캘린더 추가(`.ics` 파일 다운로드, `TZID=Asia/Seoul` + 같은 파일 안의 `VTIMEZONE`(+09:00, 서머타임 없음) 정의 — RFC 5545 규칙, 자정을 넘으면 종료 날짜를 다음 날로, 다운로드 URL은 Safari·인앱 브라우저가 읽을 수 있게 60초 뒤 해제), `View My Reservation`(예약 관리 화면 `/r/:token` 을 바로 연다 — 확인 메일의 **Manage Reservation** 링크와 같은 화면. 토큰이 없으면 `/manage/find` 예약 조회로 이동), `Back to Official Website`. *(고객당 방문 예정 예약 1건 제한 때문에 추가 예약 버튼은 두지 않는다.)* 관리 토큰은 예약 생성(`POST /public/reservations`, `CONFIRMED` 일 때 `manageToken`, 결제 대기면 `null`)·가승인(`POST /public/reservations/{code}/paypal/authorize`, PayPal·Stripe 가승인·Stripe 카드 저장 모두 `manageToken`) 응답에서 받아 확정 요약(`sessionStorage` `wbj_confirmed_summary`)에 함께 저장한다. 토큰이 없으면(예전 응답으로 저장된 요약, 새 탭 등 요약 없는 진입) `/manage/find` 로 보낸다.
 
 ---
 
@@ -327,6 +330,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **이메일 주소 수정 (`guestEmail`):** `Modify Reservation` 버튼(`canModify`·30분 마감 적용)과 분리된 별도 `이메일 주소 수정` 버튼을 관리 화면에 두어, `CONFIRMED` 예약이면 방문 시각 전까지 고객이 직접 이메일 오타 등을 고칠 수 있다(이메일 링크·예약 조회 어느 경로로 들어와도 가능, 이메일만 바꾸는 요청은 30분 변경 마감과 무관하게 허용). 이름·전화번호는 고객이 수정할 수 없으며 매장 문의로 안내한다.
   - 이메일 수정 모달 1개에 입력칸(브라우저 `type="email"` 형식 검증 + Step 3과 같은 도메인 오타 감지)과 "이메일을 변경하면 기존 관리 링크는 모두 무효화되고 새 주소로 새 확인 메일이 발송됩니다." 안내를 함께 두며, 별도의 저장 전 확인 단계는 없다.
   - 성공 시 응답의 새 `manageToken`으로 현재 URL을 `/r/:newToken`으로 교체(`history.replace`)해 세션을 이어가고, "이메일 주소가 변경되었습니다. 이전 링크는 더 이상 사용할 수 없으며, 새 주소로 새 확인 메일을 보냈습니다." 안내를 표시한다.
+- **이전 홈페이지 예약의 변경 제한 (v0.9.0, API 0.14.0):** 이전 홈페이지에서 옮겨 온 예약이 새 보증금이 필요한 변경(인원 증가, 재가승인이 필요한 날짜 변경)을 저장하면 서버가 `409 LEGACY_CHANGE_CONTACT_STORE` 를 돌려준다. 변경 폼의 날짜·시간·인원을 원래 값으로 되돌리고(요청사항 입력은 유지) 예약을 다시 불러온 뒤 "이전 홈페이지에서 하신 예약이라 이 변경은 온라인으로 할 수 없습니다. 인원·날짜 변경은 wangbijib@gmail.com 으로 문의해 주세요." 를 표시한다(5개 언어).
 - **위약금 구간 진입 후 날짜 변경(연기) 우회 차단 (`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`):**
   - 인원 축소로 보증금이 줄어들지 않으므로 `D-2` 이후 위약금 구간 차단(`409 MODIFY_RESTRICTED_PENALTY_WINDOW`)은 **날짜 변경(연기)에만 적용** 된다.
   - 보증금 예약(`depositStatus === "AUTHORIZED"`)이 `D-2 00:00 KST` 이후(`daysUntilVisit <= 2`)에 진입하면 변경 폼에서 **날짜 선택기만 비활성화** 하고, **동일 날짜 내 시간 변경** (새 대상 슬롯이 방문 6시간 전 마감 충족 시), **인원 증감** (구간 상승 시 새 전체 금액 재가승인 포함, 인원 축소 시 기존 보증금 유지), **요청사항(`notes`) 수정** 은 변경 마감(30분 전)까지 모두 셀프로 허용한다.
@@ -375,7 +379,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - 마감 경과(`canModify === false` / `canCancel === false` 또는 `409 CUTOFF_EXCEEDED`): 해당 버튼을 개별 비활성화하고, 변경 마감(방문 30분 전) 경과 시 "셀프 변경 마감 시간(방문 30분 전)이 지났습니다(취소는 방문 1분 전까지 가능).", 취소 마감(방문 1분 전) 경과 시 "셀프 변경·취소 마감 시간이 지났습니다. 매장으로 직접 문의해 주세요 (`wangbijib@gmail.com`)." 문구를 표시한다.
 
 ### 4.4 예약 조회 (`/manage/find`)
-페이지 제목은 `예약 조회`(`Find My Reservation`)이며 2개 탭으로 구성한다. 두 탭 모두 Cloudflare Turnstile 토큰(`turnstileToken`)을 함께 전송한다.
+페이지 제목은 `예약 조회`(`Find My Reservation`)이며 2개 탭으로 구성한다. 두 탭 모두 Cloudflare Turnstile 토큰(`turnstileToken`)을 함께 전송한다. 버튼은 토큰을 받기 전까지 비활성(`불러오는 중...`)이고 임의 토큰으로 대신 보내지 않으며, 요청이 끝나면(성공·실패 모두) 토큰을 비우고 위젯을 초기화해 다음 요청은 새 토큰으로 보낸다(v0.9.0). 입력칸 글자는 모바일에서 16px(iOS 자동 확대 방지, `sm` 이상 14px) — `/r/:token` 변경·이메일 수정·취소 폼 입력칸도 같다.
 
 - **탭 ① 예약번호로 조회 (기본 탭):**
   - 입력: 예약번호(`reservationCode`, 예: `WBJ-8K3P2M`, 대문자 자동 변환·앞뒤 공백 제거) + **이메일(`guestEmail`) 또는 전화번호(`guestPhone`, E.164)** 중 하나(라디오/토글로 선택, Step 3과 같은 국가코드 선택기 사용).
@@ -385,7 +389,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - 이메일 또는 전화번호만으로는 조회할 수 없다(예약번호 필수).
 - **탭 ② 이메일로 링크 받기 (예약번호 분실 시):**
   - 입력: 예약 시 이메일(`guestEmail`)만.
-  - `POST /public/manage/resend-link` 호출 → 서버가 해당 이메일 주소로만 그 이메일의 방문 전 확정 예약(방문 시각 + 10분 전 `CONFIRMED`, 고객당 1건 — 예약번호 + 현재 관리 링크)을 발송한다. 기존 링크는 그대로 유지된다. 성공하면 서버 응답 문구(`data.message`)를 완료 상자에 표시한다.
+  - `POST /public/manage/resend-link` 호출 → 서버가 해당 이메일 주소로만 그 이메일의 방문 전 확정 예약(방문 시각 + 10분 전 `CONFIRMED`, 고객당 1건 — 예약번호 + 현재 관리 링크)을 발송한다. 기존 링크는 그대로 유지된다. 성공하면 완료 상자에 화면 언어의 안내 `manage:resendSent`("이 이메일 주소로 예약 관리 링크를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.")를 표시한다(v0.9.0 — 이전에는 서버의 영어 문구 `data.message` 를 그대로 보여 줌).
   - **대상 예약이 없으면 (v0.8.1, API 0.12.0):** 서버가 메일 없이 `404 RESERVATION_LOOKUP_FAILED` 를 돌려주고, 탭 ①과 같은 "예약 정보가 없습니다. 입력하신 정보를 다시 확인해 주세요." 를 표시한다(결제 대기·만료·취소·노쇼·방문이 지난 예약 포함). 이전의 "일치 여부와 무관한 중립 완료 화면"은 2026.12.15 사용자 결정으로 없앴다.
   - 이메일 오타 등으로 메일을 받을 수 없으면 탭 ①에서 예약번호 + 전화번호로 조회한 뒤 `/r/:token`에서 이메일 주소를 수정할 수 있다(이 경로를 알리는 화면 안내 문구는 구현 예정).
 - `429 RATE_LIMITED` 시 잠시 후 재시도 안내.
@@ -442,8 +446,8 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | `VITE_APP_ENV` | `local` / `dev` / `prod` | 실행 환경 식별자 |
 | `VITE_API_BASE_URL` | 로컬: `http://localhost:3000/api/v1`<br>개발: `https://dev-api.wangbijib-restaurant.com/api/v1`<br>운영: `https://api.wangbijib-restaurant.com/api/v1` | **`/api/v1` 포함 규약 통일** (클라이언트는 뒤에 `/public/branches` 등 상대 경로 결합) |
 | `VITE_PAYPAL_CLIENT_ID` | PayPal Business Client ID (Sandbox / Live 분리) | 9인+ JS SDK 로드용 공개 클라이언트 ID (Secret 금지) |
-| `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe Publishable Key (`pk_test_…` / `pk_live_…`) | Stripe 로 보증금을 받을 때 Stripe.js 카드 입력용 공개 키 (Secret Key 금지). 비어 있으면 Stripe 홀드에도 스텁 버튼 표시 |
-| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile Site Key | 위젯 렌더링용 공개 사이트 키 (Secret Key 금지) |
+| `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe Publishable Key (`pk_test_…` / `pk_live_…`) | Stripe 로 보증금을 받을 때 Stripe.js 카드 입력용 공개 키 (Secret Key 금지). 비어 있으면 Stripe 결제 단계는 `payment-config-error` 오류 안내. 운영(`prod`) 빌드는 `pk_live_…` 필수 |
+| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile Site Key | 위젯 렌더링용 공개 사이트 키 (Secret Key 금지). 운영(`prod`) 빌드는 필수이며 Cloudflare 테스트 키 불가 |
 | `VITE_OFFICIAL_SITE_URL` | `https://www.wangbijib-restaurant.com` | 공식 홈페이지 복귀 링크 |
 
 ### 6.3 폴더 구조
@@ -522,6 +526,7 @@ wangbijib-rms-booking/
 | `409` | `IDEMPOTENCY_MISMATCH` | 동일 `Idempotency-Key`에 서로 다른 요청 본문 전송 시 충돌 안내 + 새 UUID `Idempotency-Key` 생성 후 재시도 유도 |
 | `409` | `IDEMPOTENCY_IN_PROGRESS` | 동일 `Idempotency-Key` 최초 요청 처리 중 — 사용자 안내 없이 잠시 대기 후 **같은 키** 로 자동 재시도 (키 교체 금지) |
 | `409` | `MODIFY_RESTRICTED_PENALTY_WINDOW` | 보증금 예약 위약금 구간(`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`) **날짜 변경(연기)** 셀프 불가 안내(동일 날짜 시간·인원 증감·요청사항은 변경 마감 30분 전까지 수정 가능) + `wangbijib@gmail.com` 문의 링크 |
+| `409` | `LEGACY_CHANGE_CONTACT_STORE` | 이전 홈페이지 예약의 새 보증금이 필요한 셀프 변경(인원 증가·재가승인 날짜 변경, API 0.14.0) — 폼 날짜·시간·인원 원복 + `wangbijib@gmail.com` 문의 안내 |
 | `409` | `PAYMENT_TTL_EXPIRED` | 10분 결제 대기 만료(서버가 PayPal authorize를 호출하지 않아 청구·홀드 없음) — 신규 9인+ 예약은 Step 4 만료 안내 + 예약 시간 다시 확인하기(Step 2 슬롯 재확인, 입력 유지), 인원 증원 재가승인은 기존 확정 예약(원래 인원·원래 가승인) 무변경 안전 유지 안내 후 변경 폼 복귀 |
 | `409` | `PAYMENT_ORDER_SUPERSEDED` | 더 최근 결제로 교체됨(예: 다른 탭) 안내 + `Back` 후 재제출 유도 |
 | `409` | `RESERVATION_NOT_MODIFIABLE` | `CONFIRMED`가 아닌 예약(취소·노쇼·만료 등)의 셀프 변경 시도 — 온라인 변경 불가 안내 + `wangbijib@gmail.com` 문의, 예약 재조회 |
@@ -547,8 +552,11 @@ wangbijib-rms-booking/
   X-Frame-Options: DENY
   X-Robots-Tag: noindex, nofollow
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com; frame-src https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com https://maps.google.com https://www.google.com; connect-src 'self' https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com https://www.paypal.com https://www.sandbox.paypal.com https://challenges.cloudflare.com; img-src 'self' data: https://www.paypalobjects.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://www.paypal.com https://www.sandbox.paypal.com https://maps.google.com https://www.google.com; connect-src 'self' https://api.stripe.com https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com https://www.paypal.com https://www.sandbox.paypal.com https://challenges.cloudflare.com; img-src 'self' data: https://www.paypalobjects.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
 ```
+
+- **환경별 CSP (v0.9.0):** `public/_headers` 하나가 dev·운영 두 Pages 프로젝트에 함께 쓰이므로 위 원본에는 dev용 호스트(`dev-api.wangbijib-restaurant.com`, `www.sandbox.paypal.com`)가 있다. `VITE_APP_ENV=prod` 빌드는 `vite.config.ts` 의 빌드 후처리(`prodHeaders`)가 `dist/_headers` 에서 이 두 호스트를 지운다(dev 빌드는 원본 그대로).
+- **운영 빌드 키 검사 (v0.9.0):** `VITE_APP_ENV=prod` 빌드는 `VITE_STRIPE_PUBLISHABLE_KEY` 가 `pk_live_…` 가 아니거나 `VITE_TURNSTILE_SITE_KEY` 가 비었거나 Cloudflare 테스트 키(`1x…AA`·`2x…AB`·`3x…FF` 등)면 실패한다. `VITE_PAYPAL_CLIENT_ID` 는 검사하지 않는다(콘솔에서 PayPal 을 켤 때만 필요하고, 없으면 Step 3 에서 예약을 잡기 전에 `paymentUnavailable` 로 막힘). CI·dev 빌드는 검사하지 않는다.
 
 | 대상 구간 | 방어 방식 | 목적 / 구현 원칙 |
 |---|---|---|
