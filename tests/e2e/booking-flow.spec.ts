@@ -288,6 +288,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
               ? { paymentIntentId: `${stripeIdPrefix}_${hold.code}`, clientSecret: `${stripeIdPrefix}_${hold.code}_secret_x`, currency: 'USD', amount: `${hold.amount}.00`, holdAt: opts.stripeHoldAt ?? null }
               : null,
             pendingToken: hold.token,
+            manageToken: null,
           },
         },
       });
@@ -323,6 +324,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
           depositAmountUsd: 0,
           paymentExpiresAt: null,
           paypal: null,
+          manageToken: state.token,
         },
       },
     });
@@ -582,6 +584,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
           status: 'CONFIRMED',
           depositStatus: opts.stripeHoldAt ? 'CARD_SAVED' : 'AUTHORIZED',
           depositHoldAt: opts.stripeHoldAt ?? null,
+          manageToken: state.token,
         },
       },
     });
@@ -643,20 +646,30 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
 
   // Copy: label goes Copy -> Copy again (no revert); the result is a toast; a clipboard failure shows an error toast.
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const codeBox = await page.getByTestId('confirmed-code').boundingBox();
+  const copyWidth = (await page.getByRole('button', { name: 'Copy', exact: true }).boundingBox())?.width;
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Copied to clipboard' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('WBJ-E2E123');
   const copyAgain = page.getByRole('button', { name: 'Copy again' });
   await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 4000 });
   await expect(copyAgain).toBeVisible();
+  // The label change must not resize the button or move the code beside it.
+  expect((await copyAgain.boundingBox())?.width).toBe(copyWidth);
+  expect(await page.getByTestId('confirmed-code').boundingBox()).toEqual(codeBox);
   await page.evaluate(() => {
     navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
   });
   await copyAgain.click();
   await expect(page.getByTestId('toast')).toHaveText('Could not copy. Please copy it manually.');
 
-  // Navigate to Find My Reservation -> Lookup -> Manage page
+  // View My Reservation opens the manage page directly (token from the create response).
   await page.getByRole('link', { name: 'View My Reservation' }).click();
+  await expect(page).toHaveURL(/\/r\/tok-v1$/);
+  await expect(page.getByTestId('manage-code')).toHaveText('WBJ-E2E123');
+
+  // Find My Reservation -> Lookup -> Manage page
+  await page.getByRole('link', { name: 'Find My Reservation' }).first().click();
   await expect(page).toHaveURL(/\/manage\/find$/);
   await page.getByLabel(/Reservation Code/i).fill('WBJ-E2E123');
   await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
@@ -807,6 +820,27 @@ test('Step 3: a payment provider failure shows its own message and the retry car
   await expect(page).toHaveURL(/\/confirmed\/WBJ-E2E123$/);
   expect(rec.createTurnstileTokens).toHaveLength(2);
   expect(rec.createTurnstileTokens[1]).not.toBe(rec.createTurnstileTokens[0]);
+});
+
+test('Step 5: without a manage token (older API) View My Reservation falls back to the lookup form', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.route('**/api/v1/public/reservations', async (route) => {
+    await route.fulfill({
+      status: 201,
+      json: { data: { reservationCode: 'WBJ-E2E123', status: 'CONFIRMED', depositStatus: 'NA', depositAmountUsd: 0, paymentExpiresAt: null, paypal: null } },
+    });
+  });
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.getByRole('tab', { name: /Dinner/ }).click();
+  await page.getByTestId('slot-18:00').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel(/Full Name/i).fill('Jane Doe');
+  await page.getByLabel(/Email Address/i).fill('jane@gmail.com');
+  await page.getByLabel(/Mobile Phone/i).fill('4155550199');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Confirm Reservation' }).click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-E2E123$/);
+  await expect(page.getByRole('link', { name: 'View My Reservation' })).toHaveAttribute('href', '/manage/find');
 });
 
 test('Step 3: a pending reservation without a known checkout is never shown as confirmed', async ({ page }) => {
@@ -1041,6 +1075,8 @@ test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold ->
 
   await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
   await expect(page.getByTestId('confirmed-deposit-card')).toContainText('$100 USD — Card Hold Active');
+  // The manage token comes from the authorize response.
+  await expect(page.getByRole('link', { name: 'View My Reservation' })).toHaveAttribute('href', '/r/tok-v1');
   expect(rec.authorizeOrders).toEqual(['ORDER-WBJ-GRP1']);
   expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_payment'))).toBeNull();
 });

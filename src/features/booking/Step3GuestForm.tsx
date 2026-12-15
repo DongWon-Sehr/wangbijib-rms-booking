@@ -16,6 +16,7 @@ import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { isValidE164, toE164 } from '../../utils/phone';
 import { calcDepositUsd, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
 import { canTakeCard, type PendingDepositData } from './Step4DepositPayPal';
+import type { ConfirmedSummary } from './Step5Confirmed';
 
 const ENGLISH_NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
 
@@ -43,19 +44,7 @@ interface Step3GuestFormProps {
   onSlotConflict: (message: string) => void;
   onActiveReservationExists: () => void;
   onPendingDeposit: (pending: PendingDepositData) => void;
-  onConfirmed: (summary: {
-    reservationCode: string;
-    branchName: string;
-    address: string;
-    googleMapLink: string | null;
-    reservedDate: string;
-    slotTime: string;
-    pax: number;
-    guestName: string;
-    guestEmail: string;
-    guestPhone: string;
-    notes: string | null;
-  }) => void;
+  onConfirmed: (summary: ConfirmedSummary) => void;
 }
 
 export function Step3GuestForm({
@@ -232,7 +221,7 @@ export function Step3GuestForm({
         return;
       }
 
-      onConfirmed(summary);
+      onConfirmed({ ...summary, manageToken: data.manageToken });
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === 'ACTIVE_RESERVATION_EXISTS') {

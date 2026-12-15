@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.64
-**최근작성일:** 2026.12.15 10:00:31
+**버전:** Draft 0.65
+**최근작성일:** 2026.12.15 13:58:27
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -56,7 +56,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 - **오류 화면:** 공통 상태 화면 `StatusPage`(콘솔과 같은 디자인 — 아이콘 원·`404`/`500` 코드·제목·설명·버튼, 원문 오류·모듈명 비노출): `404`(없는 주소·만료 관리 링크), `500`(렌더링 오류 `ErrorBoundary`·지점 목록/관리 상세 첫 로딩 실패, 다시 시도 버튼), 새 버전(배포 후 옛 파일 로드 실패 시 `vite:preloadError`로 1회 자동 새로고침, 10초 내 재실패면 안내). 입력·저장·결제 중 서버 오류는 전체 화면으로 넘기지 않고 그 자리에 안내한다(입력값 보존). Step 4 결제 영역의 렌더링 오류도 결제 전용 `ErrorBoundary` 가 그 자리에서 받는다(6.6절).
 
-> **보안 원칙:** `/confirmed/:code`는 예약번호만으로 타인의 개인정보를 조회할 수 없도록 별도 조회 API를 두지 않는다(예약번호 단독 조회 불가 — 조회는 `/manage/find`에서 예약번호 + 이메일 또는 전화번호 2요소로만 가능). 예약 완료 직후 브라우저 `sessionStorage`에 저장된 요약 정보만 표시하며, 새 탭/만료 세션으로 직접 진입 시 "확인 이메일에서 예약 상세와 관리 링크를 확인하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요" 안내와 `/manage/find` 버튼을 노출한다.
+> **보안 원칙:** `/confirmed/:code`는 예약번호만으로 타인의 개인정보를 조회할 수 없도록 별도 조회 API를 두지 않는다(예약번호 단독 조회 불가 — 조회는 `/manage/find`에서 예약번호 + 이메일 또는 전화번호 2요소로만 가능). 예약 완료 직후 브라우저 `sessionStorage`에 저장된 요약 정보(확정·가승인 응답의 관리 토큰 포함, 같은 탭에서만 유지)만 표시하며, 새 탭/만료 세션으로 직접 진입 시 "확인 이메일에서 예약 상세와 관리 링크를 확인하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요" 안내와 `/manage/find` 버튼을 노출한다.
 
 ---
 
@@ -273,12 +273,12 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 ### Step 5: 예약 확정 화면 (`/confirmed/:code`)
 
-- **헤더:** 체크 아이콘 + `Reservation Confirmed` + 예약번호(`reservationCode`, 예: `WBJ-8K3P2M`, 원클릭 복사 버튼). 공통 `CopyButton`: 처음 `복사`(Copy), 한 번 복사한 뒤에는 `다시 복사`(Copy again)로 바뀌고 되돌아가지 않는다. 결과는 화면 위 가운데 토스트(약 2초, 하단 선택 바와 겹치지 않음, `role="status"`/`aria-live`)로 "클립보드에 복사되었습니다"를, 실패하면 빨간 토스트로 "복사하지 못했습니다. 직접 복사해 주세요."를 알린다.
+- **헤더:** 체크 아이콘 + `Reservation Confirmed` + 예약번호(`reservationCode`, 예: `WBJ-8K3P2M`, 원클릭 복사 버튼). 공통 `CopyButton`: 처음 `복사`(Copy), 한 번 복사한 뒤에는 `다시 복사`(Copy again)로 바뀌고 되돌아가지 않는다. 두 문구를 같은 칸에 겹쳐(보이지 않게) 두어 버튼 폭은 언제나 긴 쪽에 맞춰 고정되므로, 문구가 바뀌어도 옆의 예약번호가 움직이지 않는다(5개 언어 공통, 화면 낭독기는 보이는 문구만 읽음). 결과는 화면 위 가운데 토스트(약 2초, 하단 선택 바와 겹치지 않음, `role="status"`/`aria-live`)로 "클립보드에 복사되었습니다"를, 실패하면 빨간 토스트로 "복사하지 못했습니다. 직접 복사해 주세요."를 알린다.
 - **예약번호 보관 강조:** 예약번호를 큰 글꼴·강조 박스로 표시하고 "예약번호를 꼭 보관해 주세요. 예약 조회(`/manage/find`)에서 예약번호와 이메일 또는 전화번호로 언제든 예약을 확인·변경·취소할 수 있습니다." 안내를 함께 노출한다.
 - **예약 상세 카드:** 지점명, 방문 일시(`12월 9일 (수) · 6:30 PM` 형식, 시각 뒤 `KST` 없음), 인원, 예약자명·이메일·연락처, `googleMapLink`가 있으면 Google 지도 링크(주소·요청사항은 표시하지 않음).
 - **단체 보증금 카드 (9인 이상):** `${depositAmountUsd} USD — Card Hold Active` + "정상 방문 시 매장에서 수동 즉시 해제(`Void`)하거나, **방문 예정일 후 2일 이내 노쇼 처리가 없으면 시스템이 자동 해제(`Auto-Void`, 청구 `$0`)** 합니다. 방문 3일 전(`D-3 23:59 KST`) 이전 취소 시에도 100% 해제(`Void`, 수수료 `$0`)되며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일 소요될 수 있습니다. `D-2` 취소 시 50% 청구(`Partial Capture`), `D-1`·당일 취소 및 노쇼 시 100% 청구(`Full Capture`). `D-2` 이후 날짜 변경은 셀프 불가(인원 축소 시 기존 보증금 변동 없이 유지, 인원 증가로 구간 상승 시 새 전체 보증금으로 재가승인 가능)." 안내.
 - **관리 링크 이메일 안내:** "`{guestEmail}`로 관리 링크가 포함된 확인 메일을 발송했습니다. 보이지 않으면 스팸함을 확인해 주세요." (`booking:emailSentNotice`). 예약 조회 안내는 위 예약번호 보관 문구가 맡는다.
-- **하단 액션:** 캘린더 추가(`.ics` 파일 다운로드, `TZID=Asia/Seoul`), `View My Reservation`(`/manage/find` 예약 조회로 이동, 확인 메일의 **Manage Reservation** 링크로도 관리 가능 안내), `Back to Official Website`. *(고객당 방문 예정 예약 1건 제한 때문에 추가 예약 버튼은 두지 않는다.)*
+- **하단 액션:** 캘린더 추가(`.ics` 파일 다운로드, `TZID=Asia/Seoul`), `View My Reservation`(예약 관리 화면 `/r/:token` 을 바로 연다 — 확인 메일의 **Manage Reservation** 링크와 같은 화면. 토큰이 없으면 `/manage/find` 예약 조회로 이동), `Back to Official Website`. *(고객당 방문 예정 예약 1건 제한 때문에 추가 예약 버튼은 두지 않는다.)* 관리 토큰은 예약 생성(`POST /public/reservations`, `CONFIRMED` 일 때 `manageToken`, 결제 대기면 `null`)·가승인(`POST /public/reservations/{code}/paypal/authorize`, PayPal·Stripe 가승인·Stripe 카드 저장 모두 `manageToken`) 응답에서 받아 확정 요약(`sessionStorage` `wbj_confirmed_summary`)에 함께 저장한다. 토큰이 없으면(예전 응답으로 저장된 요약, 새 탭 등 요약 없는 진입) `/manage/find` 로 보낸다.
 
 ---
 
