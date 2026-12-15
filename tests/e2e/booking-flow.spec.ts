@@ -476,8 +476,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     await route.fulfill({
       json: {
         data: {
-          message:
-            'If there are upcoming reservations for this email address, their management links have been sent to it.',
+          message: 'The management link has been sent to this email address.',
         },
       },
     });
@@ -726,6 +725,33 @@ test('deep link (?store=&lang=ko), active reservation conflict modal, and resend
   await page.locator('#resend-email').fill('jane@gmail.com');
   await page.getByRole('button', { name: '관리 링크 받기' }).click();
   await expect(page.getByTestId('resend-success')).toBeVisible();
+});
+
+test('find page: not-found and unfinished-payment messages on lookup and email resend', async ({ page }) => {
+  await mockBookingApi(page);
+  const lookupErrors = [
+    { status: 404, json: apiError('RESERVATION_LOOKUP_FAILED') },
+    { status: 409, json: apiError('RESERVATION_PAYMENT_INCOMPLETE') },
+  ];
+  await page.route('**/api/v1/public/manage/lookup', (route) => route.fulfill(lookupErrors.shift()!));
+  await page.route('**/api/v1/public/manage/resend-link', (route) =>
+    route.fulfill({ status: 404, json: apiError('RESERVATION_LOOKUP_FAILED') }),
+  );
+  await page.goto('/manage/find?lang=ko');
+  await page.locator('#lookup-code').fill('WBJ-A3F9KX');
+  await page.locator('#lookup-email').fill('jane@gmail.com');
+  const submit = page.locator('form button[type="submit"]');
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('예약 정보가 없습니다');
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText('예약 도중 이탈되어 확정된 예약이 없습니다. 약 10분 뒤 새 예약을 진행해 주세요.');
+  await expect(page).toHaveURL(/\/manage\/find/); // no manage token, stays on the page
+
+  await page.getByRole('button', { name: '이메일로 링크 받기' }).click();
+  await page.locator('#resend-email').fill('nobody@example.com');
+  await page.getByRole('button', { name: '관리 링크 받기' }).click();
+  await expect(page.getByRole('alert')).toContainText('예약 정보가 없습니다');
+  await expect(page.getByTestId('resend-success')).toHaveCount(0);
 });
 
 test('direct /r/:token entry in a fresh context gets a Turnstile-backed session and modifies the slot', async ({
