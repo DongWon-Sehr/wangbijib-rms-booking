@@ -262,8 +262,11 @@ export const zhHant = {
     depositVoidedNotice: '預先授權已解除。可用額度恢復可能需要3–7個工作天，依發卡銀行而定。',
     depositPartialReleaseNotice: '已扣款 ${{charged}} USD 作為取消費用，預先授權其餘的 ${{released}} USD 已解除。該部分可用額度恢復可能需要3–7個工作天，依發卡銀行而定。',
     depositRetainedNotice: '減少人數後，原訂金預先授權金額（${{amount}} USD）維持不變，正常到店後將全額解除（不扣款）。',
-    paxDecreaseConfirmTitle: '要減少人數嗎？',
-    paxDecreaseConfirmSave: '儲存變更',
+    changeConfirmTitle: '確定要變更預約嗎？',
+    changeConfirmBody: '將依下列內容變更您的預約。',
+    changeConfirmSubmit: '變更',
+    changeConfirmDateTime: '用餐日期與時間',
+    changeConfirmNotes: '特殊需求',
     depositStatusLabels: {
       PENDING: '待付款',
       AUTHORIZED: '預先授權中',

@@ -263,8 +263,11 @@ export const en = {
     depositVoidedNotice: 'The hold has been released. Restoring your card limit can take 3–7 business days depending on your card issuer.',
     depositPartialReleaseNotice: '${{charged}} USD was charged as the cancellation penalty and the remaining ${{released}} USD of the hold has been released. Restoring that part of your card limit can take 3–7 business days depending on your card issuer.',
     depositRetainedNotice: 'Your original deposit hold (${{amount}} USD) stays unchanged after reducing the party size and is fully released after a normal visit (no charge).',
-    paxDecreaseConfirmTitle: 'Reduce the party size?',
-    paxDecreaseConfirmSave: 'Save changes',
+    changeConfirmTitle: 'Change your reservation?',
+    changeConfirmBody: 'Your reservation will be changed as follows.',
+    changeConfirmSubmit: 'Change',
+    changeConfirmDateTime: 'Date & Time',
+    changeConfirmNotes: 'Special Requests',
     depositStatusLabels: {
       PENDING: 'Payment Pending',
       AUTHORIZED: 'Hold Active',

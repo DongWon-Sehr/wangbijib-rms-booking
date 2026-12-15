@@ -262,8 +262,11 @@ export const zhHans = {
     depositVoidedNotice: '预授权已解除。可用额度恢复可能需要3–7个工作日，具体取决于发卡行。',
     depositPartialReleaseNotice: '已扣款 ${{charged}} USD 作为取消费用，预授权剩余的 ${{released}} USD 已解除。该部分可用额度恢复可能需要3–7个工作日，具体取决于发卡行。',
     depositRetainedNotice: '减少人数后，原押金预授权金额（${{amount}} USD）保持不变，正常到店后将全额解除（不扣款）。',
-    paxDecreaseConfirmTitle: '要减少人数吗？',
-    paxDecreaseConfirmSave: '保存更改',
+    changeConfirmTitle: '确定要更改预约吗？',
+    changeConfirmBody: '将按以下内容更改您的预约。',
+    changeConfirmSubmit: '更改',
+    changeConfirmDateTime: '到店日期与时间',
+    changeConfirmNotes: '特殊要求',
     depositStatusLabels: {
       PENDING: '待支付',
       AUTHORIZED: '预授权中',

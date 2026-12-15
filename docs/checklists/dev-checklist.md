@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.53
-**최근작성일:** 2026.12.15 14:00:39
+**버전:** Draft 0.54
+**최근작성일:** 2026.12.15 15:28:35
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신은 0.7.0(운영 반영 2026.12.15). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)도 이 릴리스로 운영 반영. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 남은 작업: 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
+> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신은 0.8.0(운영 반영 2026.12.15, 예약 변경 최종 확인 창 포함). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)도 이 릴리스로 운영 반영. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 남은 작업: 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
 >
 > **이전 기록 (2026.12.08 기준):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #37(2026.12.07)에 #29~#36(공용 하단 선택 바, 결제 만료 복귀, Step 4 동의 게이팅·홀드 재사용/해제, `StatusPage`·ja/zh 언어, 한국 표준시 안내, 12시간제·월 이름 날짜·`Current time` 칩) 포함. 이어서 2026.12.07 운영 릴리스(#49): #42(Step 4 카드 버튼만 표시 + 카드 발급 국가 플로팅 안내) · #43(안내 뱃지·`남은 시간` 칸 연한 호박색) · #44(Step 3 제출 버튼 Turnstile 토큰 대기 + 제출 중 로딩 표시) · #46(Step 4 자체 결제 버튼 · 안내 문구) · #47(결제 버튼 문구). 2026.12.08 운영 릴리스(#52): #50(화면 다듬기 · 카드 발급 국가 플로팅 안내 삭제) · #51(USD 단위·한국어 결제 문구·타이머 문구). 현재 `dev`와 `main` 내용이 같다. 남은 작업: 운영 컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기).
 >
@@ -55,6 +55,7 @@
 - [x] Step 5 예약 확정 화면, "View My Reservation"
 - [x] 관리 링크 조회 `/r/:token` (4.1절) — 지점 변경 안내 문구
 - [x] 셀프 변경 (4.2절, 보증금 재승인 모달은 4단계)
+- [x] 셀프 변경 최종 확인 창: 바꾼 항목만 이전 값(취소선) → 새 값, 보증금 안내 포함, `변경`/`취소`(입력값 유지), 바뀐 항목 없으면 바로 저장 — 인원 축소 확인 모달 대체 (v0.8.0, 단위·E2E 테스트)
 - [x] 셀프 취소 — `Idempotency-Key` (4.3절)
 - [x] 이메일 주소 셀프 수정
 - [x] 예약 조회 `/manage/find` (4.4절)
@@ -111,7 +112,7 @@
 - [x] Step 4 `wbj_pending_payment` 새로고침 복구, 뒤로가기 확인 모달(재제출 시 새 `Idempotency-Key`), SDK 로드 실패 재시도, `onCancel` 배너, 에러 코드 문구
 - [x] Step 4 서버 `Date` 헤더 시계 보정 — api CORS `Access-Control-Expose-Headers: Date` 반영 확인(로컬 실제 스택)
 - [x] Step 5 보증금 카드, `/r/:token` 보증금 영역(상태 배지·가승인액·만료일·청구액·해제/유지 안내)
-- [x] `/r/:token` 위약금 발생 시 지점 변경 안내(`mailto:` 제목에 예약번호), `D-2` 날짜 선택 잠금 배너, 인원 축소 안내 배너·확인 모달 (api #34로 실제 동작)
+- [x] `/r/:token` 위약금 발생 시 지점 변경 안내(`mailto:` 제목에 예약번호), `D-2` 날짜 선택 잠금 배너, 인원 축소 안내 배너·확인 모달 (api #34로 실제 동작, v0.8.0부터 변경 최종 확인 창에 포함)
 - [x] 취소 모달 `cancellationPreview` 위약금 표시(빨간 `role="alert"`)·지점 이동 `mailto:`·필수 확인 체크박스, 취소 후 청구/해제 요약·`depositProcessing = RETRYING` 안내 (api #40) — `D-2` 50% 부분 승인 취소 요약 안내는 "청구 X · 나머지 Y 해제" 문구로 구분(전액 해제 문구 오표시 수정)
 - [x] 재승인 모달(`AdditionalDepositModal`) — 증원·날짜 연기, `currentAuthorizedTotalUsd`·`newDepositAmountUsd` 표시, Step 4 결제 UI·시계 보정 재사용, `wbj_pending_reauth` 새로고침 복구, 오류 코드별 처리 (4.2절)
 - [x] 재승인 후 "홀드 2건" 안내(`VOID_PENDING` 동안 유지), 위약금 구간 안내, 날짜 연기 재승인(`DATE_EXPIRY`) 사전 안내, `MODIFY_RESTRICTED_PENALTY_WINDOW` 문의 링크
