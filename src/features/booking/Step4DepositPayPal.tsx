@@ -274,11 +274,12 @@ function DepositPayment({
     setNotice(null);
     setAuthorizing(true);
     try {
-      await retryWhileInProgress(() =>
-        authorize ? authorize(orderId, idemKey) : authorizePayPalDeposit(pending.reservationCode, orderId, idemKey),
+      // Only the booking authorize returns a manage token; the manage re-auth override has none (it is already on /r/:token).
+      const res = await retryWhileInProgress(() =>
+        authorize ? authorize(orderId, idemKey).then(() => null) : authorizePayPalDeposit(pending.reservationCode, orderId, idemKey),
       );
       // Stay in the loading state until the caller has moved on (no flash of the pay controls).
-      onAuthorized(pending.summary);
+      onAuthorized({ ...pending.summary, manageToken: res?.manageToken });
     } catch (err) {
       setAuthorizing(false);
       if (err instanceof ApiError && err.code === 'PAYMENT_TTL_EXPIRED') {

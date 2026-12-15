@@ -35,7 +35,12 @@ export function CopyButton({ text }: { text: string }) {
         className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
       >
         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-        {copiedOnce ? t('copyAgain') : t('copy')}
+        {/* Both labels share one grid cell, hidden, so the width is the longer one in every locale and the code never shifts. */}
+        <span className="grid text-center">
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t('copy')}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t('copyAgain')}</span>
+          <span className="col-start-1 row-start-1">{copiedOnce ? t('copyAgain') : t('copy')}</span>
+        </span>
       </button>
       {/* Top-center so it never collides with the bottom selection bar; the live region stays mounted to announce. */}
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
