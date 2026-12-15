@@ -101,7 +101,7 @@ test('lookup: wrong details give a neutral error; the 6th attempt for one code i
   for (let i = 1; i <= 5; i++) {
     await page.getByLabel(/Email Address/i).fill(`wrong${i}@example.com`);
     await page.getByRole('button', { name: 'Find Reservation' }).click();
-    await expect(page.getByRole('alert')).toContainText('No reservation matched');
+    await expect(page.getByRole('alert')).toContainText('No reservation found');
   }
   await page.getByLabel(/Email Address/i).fill(g.email);
   await page.getByRole('button', { name: 'Find Reservation' }).click();
