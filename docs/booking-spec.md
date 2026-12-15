@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.62
-**최근작성일:** 2026.12.14 18:35:41
+**버전:** Draft 0.63
+**최근작성일:** 2026.12.15 09:10:58
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -31,7 +31,7 @@
   - **푸터(`BrandFooter`):** 공식 푸터(영업시간·지점·소셜 3열, 하단 스크롤 띠)는 따라 하지 않고 가운데 공식 로고만 둔다(높이 70px, 상하 여백 48px, 대체 텍스트 `Wangbijib`, 링크 없음). 링크·주소·소셜·띠·저작권 문구는 두지 않는다.
   - **파비콘·제목·글꼴:** 공식 사이트 파비콘(소유주 로고, Squarespace에 올린 1000×1000 이미지)을 받아 `public/favicon.png`(48px)·`public/apple-touch-icon.png`(180px)로 둔다(공식에는 apple-touch-icon 지정이 없어 같은 이미지로 생성). 문서 제목은 공식 패턴 `<페이지> | <사이트>` 를 따라 `Reservations | Wangbijib Seoul`(ko `예약 | Wangbijib Seoul`, ja `ご予約 | Wangbijib Seoul`, zh-Hans `预订 | Wangbijib Seoul`, zh-Hant `線上訂位 | Wangbijib Seoul`)이며 언어 변경 시 제목과 `<html lang>`(활성 코드)을 함께 갱신한다. 공식 글꼴은 Squarespace 라이선스의 Adobe Fonts(Typekit) `acumin-pro-semi-condensed`(본문·메뉴)와 `kepler-std-condensed-display`(대형 제목)라 재사용할 수 없으므로, Playwright로 무료 후보(Barlow·Archivo·IBM Plex·Fira·Roboto·Open Sans·Sofia·Saira 등 Semi/Condensed 계열)를 공식 메뉴 글자 폭·모양과 비교해 가장 가까운 **Encode Sans Semi Condensed** (OFL, 400·600, `@fontsource` 자체 호스팅, CSP 변경 없음, 15px 기준 `Menu`·`Reservations` 폭이 공식과 1px 이내)를 사이트 전체 기본 글꼴로 쓴다(한글은 시스템 글꼴로 대체). Encode Sans에는 CJK 글리프가 없으므로 `body:lang(ja|zh-Hans|zh-Hant)`에서 언어별 시스템 글꼴(ja `Hiragino Sans`·`Noto Sans JP`·`Yu Gothic`·`Meiryo`, zh-Hans `PingFang SC`·`Noto Sans SC`·`Microsoft YaHei`, zh-Hant `PingFang TC`·`Noto Sans TC`·`Microsoft JhengHei`)로 대체해 한자가 한국어 자형(`Noto Sans KR`)으로 그려지지 않게 한다(웹폰트 추가 없음). 페이지 배경은 공식과 같은 흰색(`#FFFFFF`)이며 버튼 등 예약 UI 강조색(`#8B2635`)은 유지한다.
   - **가독성 (구체화):** 고령 외국인 고객도 읽기 쉽게 Step 1~3 본문은 16px 이상, 지점명·섹션 제목 18~20px, 지점 메타(최대 인원·오늘 영업시간·주소)·도움말·오류 문구는 14~16px에 `stone-700` 이상 진한 색(실제 내용에 `stone-400/500` 금지, WCAG AA 4.5:1 이상)을 쓴다. 버튼·날짜 칩·시간 버튼·인원 스테퍼는 터치 영역 48px 이상, 입력칸은 16px(iOS 확대 방지)·높이 48px. Step 1 안내는 예약 가능 기간("방문일 기준 최대 21일 전부터 예약할 수 있습니다(한국 시간).")과 신규 6시간·변경 30분·취소 1분 전 마감을 접지 않고 한 문단으로 항상 보여 준다(2026.12.14 접이식 제거). 시간대 안내는 모든 화면 상단(예약 조회·언어 선택 줄)에 한 줄("모든 시간은 한국 표준시(서울) 기준입니다" + 안내 앞 정보 아이콘, 흰색 시계 칩 "🕒 현재 시각 12월 7일 (월) 2:37 AM"(en "🕒 Current time Mon, Dec 7, 2:37 AM", 라벨은 연한 색·시각은 굵게, 1초마다 확인해 분이 바뀌면 바로 갱신·초는 표시하지 않음) — 날짜는 화면 언어, 시각은 언어와 관계없이 12시간제)로 표시한다(5.2절), Turnstile 위젯은 가운데 정렬. 스텝바 라벨은 진행·완료 단계를 굵고 진하게 표시한다. 레이아웃·브랜드색은 그대로다.
-  - **Squarespace 측 설정(운영 컷오버 시):** 공식 사이트 `Reservations` 메뉴 링크를 `https://booking.wangbijib-restaurant.com` 으로 바꾸고 **새 탭에서 열기(Open in new tab)를 끈다**. 모바일 메뉴 상단의 헤더 버튼 `Reservations`(현재 `https://dev-booking.wangbijib-restaurant.com/`)도 운영 주소로 바꾸고 새 탭을 끈다.
+  - **Squarespace 측 설정(운영 컷오버 시):** 공식 사이트 `Reservations` 메뉴 링크를 `https://booking.wangbijib-restaurant.com` 으로 바꾸고 **새 탭에서 열기(Open in new tab)를 끈다**. 모바일 메뉴 상단의 헤더 버튼 `Reservations` 도 운영 주소로 바꾸고 새 탭을 끈다. (2026.12.15 공개 페이지 HTML 확인: 데스크톱 메뉴 링크와 모바일 헤더 버튼 `Reservations` 는 모두 Squarespace `/reservations`(기존 Elfsight 예약 페이지)를 가리키며, `dev-booking.`·`booking.` 으로 가는 링크는 없다.)
   - **교차 도메인 분석(analytics):** 보류. 공식 사이트 제작자와 협의 후 결정한다(예약 사이트에는 현재 분석 스크립트 없음).
   - 해외 여행객 대다수가 모바일 브라우저·인앱 브라우저로 접속하므로 360px~430px 뷰포트를 기본 레이아웃으로 설계하고, 데스크톱에서는 중앙 정렬 컨테이너(`max-w-2xl` / Step 1 카드 그리드 `max-w-4xl`)로 확장한다.
 
@@ -203,7 +203,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 >   - 완료 화면: 보증금 카드 제목을 `Card Saved — $X USD hold on {일시}` 로, 본문을 "아직 잡힌 금액 없음 · 방문 3일 전 가승인 · 가승인 실패 시 카드 재입력 링크 메일 발송" 안내로 바꾼다(`ConfirmedSummary.depositHoldAt`).
 >   - 서버가 방문 3일 전 12:00(한국 시간)에 직접 가승인한다. 거절되면 예약은 확정으로 유지되고 `depositStatus` 가 `AUTH_FAILED` 가 되며, 고객은 메일의 예약 관리 링크에서 카드를 다시 입력한다(4.1절·4.2절). 무료 취소 기간이 끝나는 방문 3일 전 23:59(한국 시간)까지 가승인이 걸리지 않으면 서버가 예약을 위약금 없이 자동 취소한다.
 > - **셀프 변경 재가승인:** 선택 화면 없이 서버가 정한 결제사(현재 보증금을 잡고 있는 결제사)의 폼을 같은 모달에 띄운다.
-> - CSP 에 `js.stripe.com`(script·frame), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다. 일본어·중국어 문구는 원어민 검수 전이다.
+> - CSP 에 `js.stripe.com`(script·frame), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다.
 
 9인 이상 단체 예약(`PENDING_PAYMENT`)에서만 진입한다.
 
