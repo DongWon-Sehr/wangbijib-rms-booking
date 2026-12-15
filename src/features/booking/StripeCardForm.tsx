@@ -28,6 +28,11 @@ declare global {
 
 const STRIPE_SDK_ID = 'stripe-js-sdk';
 
+/** Stripe Elements knows 'zh' (Simplified) and 'zh-TW' (Traditional), not our zh-Hans / zh-Hant tags. */
+export function stripeLocale(lang: string): string {
+  return ({ 'zh-Hans': 'zh', 'zh-Hant': 'zh-TW' } as Record<string, string>)[lang] ?? lang;
+}
+
 interface StripeCardFormProps {
   publishableKey: string;
   clientSecret: string;
@@ -60,7 +65,7 @@ export function StripeCardForm({ publishableKey, clientSecret, amount, consented
     const mount = () => {
       if (cancelled || !window.Stripe || !mountRef.current) return;
       const stripe = window.Stripe(publishableKey);
-      const elements = stripe.elements({ clientSecret, locale: i18n.language });
+      const elements = stripe.elements({ clientSecret, locale: stripeLocale(i18n.language) });
       element = elements.create('payment');
       element.mount(mountRef.current);
       stripeRef.current = { stripe, elements };

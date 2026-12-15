@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { stripeLocale } from '../../src/features/booking/StripeCardForm';
 import { suggestEmailCorrection } from '../../src/utils/emailTypo';
-import { buildReservationIcs } from '../../src/utils/ics';
+import { buildReservationIcs, downloadReservationIcs } from '../../src/utils/ics';
 import {
   addDaysYmd,
   calcDaysUntilVisit,
@@ -62,6 +63,38 @@ describe('ics generator', () => {
     expect(ics).toContain('DTSTART;TZID=Asia/Seoul:20261226T183000');
     expect(ics).toContain('DTEND;TZID=Asia/Seoul:20261226T200000');
     expect(ics).toContain('WBJ-A3F9KX');
+    // The TZID is defined in the file (+09:00, no DST), before the event that uses it.
+    expect(ics).toContain(
+      ['BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE', 'BEGIN:VEVENT'].join('\r\n'),
+    );
+  });
+
+  it('rolls the end over to the next day when the visit crosses midnight', () => {
+    const ics = buildReservationIcs({ reservationCode: 'WBJ-1', branchName: 'B', address: 'A', reservedDate: '2026-12-31', slotTime: '23:30', pax: 2 });
+    expect(ics).toContain('DTSTART;TZID=Asia/Seoul:20261231T233000');
+    expect(ics).toContain('DTEND;TZID=Asia/Seoul:20270101T010000');
+  });
+
+  it('keeps the download URL alive after the click (Safari / in-app browsers read it later)', () => {
+    vi.useFakeTimers();
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    URL.createObjectURL ??= () => '';
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    downloadReservationIcs({ reservationCode: 'WBJ-1', branchName: 'B', address: 'A', reservedDate: '2026-12-26', slotTime: '18:30', pax: 2 });
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000);
+    expect(revoke).toHaveBeenCalledWith('blob:x');
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+});
+
+describe('stripeLocale', () => {
+  it('maps our Chinese tags to the ones Stripe Elements knows', () => {
+    expect(stripeLocale('zh-Hans')).toBe('zh');
+    expect(stripeLocale('zh-Hant')).toBe('zh-TW');
+    for (const l of ['en', 'ko', 'ja']) expect(stripeLocale(l)).toBe(l);
   });
 });
 

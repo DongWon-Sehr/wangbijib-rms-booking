@@ -267,8 +267,9 @@ export function BookingWizard() {
           onAuthorizeStart={() => {
             authorizingRef.current = true;
           }}
-          onAuthorizeError={() => {
-            authorizingRef.current = false;
+          onAuthorizeError={(_err, held) => {
+            // A placed Stripe hold must survive pagehide: the retry (or the webhook) still confirms it.
+            if (!held) authorizingRef.current = false;
             return false;
           }}
           onAuthorized={(summary) => {

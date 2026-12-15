@@ -724,7 +724,42 @@ test('deep link (?store=&lang=ko), active reservation conflict modal, and resend
   await expect(page).toHaveURL(/\/manage\/find\?tab=resend$/);
   await page.locator('#resend-email').fill('jane@gmail.com');
   await page.getByRole('button', { name: '관리 링크 받기' }).click();
+  // Our own Korean text, not the server's English message.
+  await expect(page.getByTestId('resend-success')).toHaveText(
+    '이 이메일 주소로 예약 관리 링크를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.',
+  );
+});
+
+test('find page: every lookup / resend sends its own fresh Turnstile token', async ({ page }) => {
+  await mockBookingApi(page);
+  const tokens: string[] = [];
+  await page.route('**/api/v1/public/manage/lookup', (route) => {
+    tokens.push((route.request().postDataJSON() as { turnstileToken: string }).turnstileToken);
+    return route.fulfill({ status: 404, json: apiError('RESERVATION_LOOKUP_FAILED') });
+  });
+  await page.route('**/api/v1/public/manage/resend-link', (route) => {
+    tokens.push((route.request().postDataJSON() as { turnstileToken: string }).turnstileToken);
+    return route.fulfill({ json: { data: { message: 'sent' } } });
+  });
+  await page.goto('/manage/find?lang=en');
+  await page.locator('#lookup-code').fill('WBJ-A3F9KX');
+  await page.locator('#lookup-email').fill('jane@gmail.com');
+  const submit = page.locator('form button[type="submit"]');
+  await submit.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await submit.click();
+  await expect.poll(() => tokens.length).toBe(2);
+
+  await page.getByRole('button', { name: 'Resend Link by Email' }).click();
+  await page.locator('#resend-email').fill('jane@gmail.com');
+  const send = page.getByRole('button', { name: 'Send Management Links' });
+  await send.click();
   await expect(page.getByTestId('resend-success')).toBeVisible();
+  await send.click();
+  await expect.poll(() => tokens.length).toBe(4);
+  for (const token of tokens) expect(token).toMatch(LOCAL_TURNSTILE);
+  expect(new Set(tokens.slice(0, 2)).size).toBe(2);
+  expect(new Set(tokens.slice(2)).size).toBe(2);
 });
 
 test('find page: not-found and unfinished-payment messages on lookup and email resend', async ({ page }) => {
@@ -1492,6 +1527,19 @@ test('modify: MODIFY_RESTRICTED_PENALTY_WINDOW resets the date and shows the con
   await expect(page.locator('#mod-date')).toHaveValue(kstYmd(6));
 });
 
+test('modify: LEGACY_CHANGE_CONTACT_STORE (old-website booking) shows the contact message and resets the form', async ({
+  page,
+}) => {
+  await mockBookingApi(page, { ...groupHold(6, 100), patchErrors: ['LEGACY_CHANGE_CONTACT_STORE'] });
+  await page.goto('/r/tok-v1?lang=en');
+  await saveModify(page, '14');
+  await expect(page.getByTestId('action-banner')).toHaveText(
+    "This reservation was made on our previous website, so this change can't be made online. Please contact wangbijib@gmail.com to change the party size or date.",
+  );
+  await expect(page.locator('#mod-pax')).toHaveValue('12');
+  await expect(page.getByTestId('reauth-summary')).toHaveCount(0);
+});
+
 test('modify: a 1–8 booking increased to 9+ is told about the first deposit hold', async ({ page }) => {
   await mockBookingApi(page);
   await page.goto('/r/tok-v1?lang=en');
@@ -1895,6 +1943,9 @@ test('9+ group: Back -> resubmit reuses the hold with resumePendingToken; the co
   await expect(page.getByTestId('deposit-timer')).toHaveText(/^09:5[0-7]$/);
   expect(rec.resumeTokens).toEqual([null, 'ptok-WBJ-GRP1']);
   expect(rec.reservationKeys[1]).not.toBe(rec.reservationKeys[0]);
+  // The first token was spent by the successful submit: the resubmit carries a fresh one.
+  expect(rec.createTurnstileTokens).toHaveLength(2);
+  expect(rec.createTurnstileTokens[1]).not.toBe(rec.createTurnstileTokens[0]);
   expect(rec.releases).toEqual([]);
 
   await page.getByTestId('deposit-consent').check();
@@ -2209,4 +2260,43 @@ test('manage: AUTH_FAILED after the modify cutoff shows no retry action', async 
   await page.goto('/r/tok-v1?lang=en');
   await expect(page.getByTestId('deposit-status')).toHaveText('Hold Failed');
   await expect(page.getByTestId('deposit-auth-failed')).toHaveCount(0);
+});
+
+test('Stripe: the hold is placed but confirming fails -> clear message and "Check again" confirms the same intent', async ({ page }) => {
+  const rec = await mockBookingApi(page, { providers: ['stripe'], authorizeErrors: ['INTERNAL_ERROR'] });
+  await stubStripeJs(page, `confirmPayment: async () => ({ paymentIntent: { id: 'pi_WBJ-GRP1', status: 'requires_capture' } }),`);
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('card-submit-btn').click();
+
+  const failed = page.getByTestId('held-confirm-failed');
+  await expect(failed).toContainText("Your card was accepted, but we couldn't finish confirming your reservation.");
+  await expect(failed).toContainText('check your inbox for a confirmation email');
+  // No second card entry: the card form (and its stuck spinner) is gone.
+  await expect(page.getByTestId('card-submit-btn')).toBeHidden();
+  await failed.getByRole('button', { name: 'Check again' }).click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  expect(rec.authorizeOrders).toEqual(['pi_WBJ-GRP1', 'pi_WBJ-GRP1']);
+});
+
+test('Stripe: after the hold is placed, leaving the page (pagehide) never releases it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = window.fetch;
+    window.fetch = (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith('/release')) localStorage.setItem('e2e_release', url);
+      return orig(input, init);
+    };
+  });
+  const rec = await mockBookingApi(page, { providers: ['stripe'], authorizeErrors: ['INTERNAL_ERROR'] });
+  await stubStripeJs(page, `confirmPayment: async () => ({ paymentIntent: { id: 'pi_WBJ-GRP1', status: 'requires_capture' } }),`);
+  await reachGroupStep3(page, '10');
+  await submitGroupStep3(page);
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('card-submit-btn').click();
+  await expect(page.getByTestId('held-confirm-failed')).toBeVisible();
+  await page.reload();
+  expect(await page.evaluate(() => localStorage.getItem('e2e_release'))).toBeNull();
+  expect(rec.releases).toEqual([]);
 });

@@ -109,4 +109,37 @@ describe('useBookingSession', () => {
     expect(session.error).toBeNull();
     expect(screen.getByTestId('ready')).toHaveTextContent('true');
   });
+
+  it('a widget error / expiry while waiting fails the call (error banner + retry) instead of loading forever', async () => {
+    succeed();
+    let bare!: ReturnType<typeof useBookingSession>;
+    function NoWidget() {
+      bare = useBookingSession(false);
+      return null;
+    }
+    render(<NoWidget />);
+    let pending!: Promise<string>;
+    act(() => {
+      pending = bare.refresh();
+    });
+    act(() => bare.onToken(''));
+    await act(async () => {
+      await expect(pending).rejects.toThrow('TURNSTILE_FAILED');
+    });
+    expect(bare.error).toBeInstanceOf(Error);
+    expect(createBookingSession).not.toHaveBeenCalled();
+
+    // The retry resets the failed widget and goes through with its next token.
+    const resetBefore = bare.resetSignal;
+    act(() => {
+      pending = bare.refresh();
+    });
+    expect(bare.resetSignal).toBe(resetBefore + 1);
+    act(() => bare.onToken('tok-2'));
+    await act(async () => {
+      await expect(pending).resolves.toBe('sess-1');
+    });
+    expect(createBookingSession).toHaveBeenCalledWith('tok-2');
+    expect(bare.error).toBeNull();
+  });
 });

@@ -34,6 +34,16 @@ export function FindReservationPage() {
   const [resendDoneMsg, setResendDoneMsg] = useState<string | null>(null);
   const [resendLoading, setResendLoading] = useState(false);
 
+  // Turnstile tokens are single-use: drop the spent one at once so the button waits for the fresh one.
+  const resetLookupToken = () => {
+    setLookupToken('');
+    setLookupReset((n) => n + 1);
+  };
+  const resetResendToken = () => {
+    setResendToken('');
+    setResendReset((n) => n + 1);
+  };
+
   const switchTab = (next: 'lookup' | 'resend') => {
     setTab(next);
     setSearchParams(next === 'resend' ? { tab: 'resend' } : {});
@@ -48,22 +58,23 @@ export function FindReservationPage() {
       return;
     }
 
+    if (!lookupToken) return;
     setLookupLoading(true);
     try {
       const data = await lookupReservation({
         reservationCode: code.trim().toUpperCase(),
         ...(method === 'email' ? { guestEmail: email.trim().toLowerCase() } : { guestPhone: e164 }),
-        turnstileToken: lookupToken || 'local-turnstile-token',
+        turnstileToken: lookupToken,
       });
       navigate(`/r/${data.manageToken}`);
     } catch (err) {
-      setLookupReset((n) => n + 1);
       if (err instanceof ApiError) {
         setLookupError(t(`errors:${err.code}`, { defaultValue: err.message }));
       } else {
         setLookupError(t('errors:INTERNAL_ERROR'));
       }
     } finally {
+      resetLookupToken();
       setLookupLoading(false);
     }
   };
@@ -72,21 +83,22 @@ export function FindReservationPage() {
     e.preventDefault();
     setResendError(null);
     setResendDoneMsg(null);
+    if (!resendToken) return;
     setResendLoading(true);
     try {
-      const data = await resendManageLinks({
+      await resendManageLinks({
         guestEmail: resendEmail.trim().toLowerCase(),
-        turnstileToken: resendToken || 'local-turnstile-token',
+        turnstileToken: resendToken,
       });
-      setResendDoneMsg(data.message);
+      setResendDoneMsg(t('manage:resendSent'));
     } catch (err) {
-      setResendReset((n) => n + 1);
       if (err instanceof ApiError) {
         setResendError(t(`errors:${err.code}`, { defaultValue: err.message }));
       } else {
         setResendError(t('errors:INTERNAL_ERROR'));
       }
     } finally {
+      resetResendToken();
       setResendLoading(false);
     }
   };
@@ -138,7 +150,7 @@ export function FindReservationPage() {
               placeholder="WBJ-A3F9KX"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 font-mono text-sm uppercase outline-none focus:border-[#8B2635]"
+              className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 font-mono text-base uppercase sm:text-sm outline-none focus:border-[#8B2635]"
             />
           </div>
 
@@ -178,7 +190,7 @@ export function FindReservationPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
+                className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-base outline-none sm:text-sm focus:border-[#8B2635]"
               />
             </div>
           ) : (
@@ -203,10 +215,10 @@ export function FindReservationPage() {
 
           <button
             type="submit"
-            disabled={lookupLoading}
+            disabled={lookupLoading || !lookupToken}
             className="min-h-11 w-full rounded-xl bg-[#8B2635] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
           >
-            {lookupLoading ? t('common:loading') : t('manage:findButton')}
+            {lookupLoading || !lookupToken ? t('common:loading') : t('manage:findButton')}
           </button>
         </form>
       ) : (
@@ -239,7 +251,7 @@ export function FindReservationPage() {
               required
               value={resendEmail}
               onChange={(e) => setResendEmail(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-sm outline-none focus:border-[#8B2635]"
+              className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-base outline-none sm:text-sm focus:border-[#8B2635]"
             />
           </div>
 
@@ -247,10 +259,10 @@ export function FindReservationPage() {
 
           <button
             type="submit"
-            disabled={resendLoading}
+            disabled={resendLoading || !resendToken}
             className="min-h-11 w-full rounded-xl bg-[#8B2635] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
           >
-            {resendLoading ? t('common:loading') : t('manage:resendButton')}
+            {resendLoading || !resendToken ? t('common:loading') : t('manage:resendButton')}
           </button>
         </form>
       )}
