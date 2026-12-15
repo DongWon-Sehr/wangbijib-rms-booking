@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
 import { authorizePayPalDeposit } from '../../api/queries';
 import { APP_ENV } from '../../config/env';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { BackButton } from '../../components/ui/BackButton';
 import { Modal } from '../../components/ui/Modal';
 import { SelectionBar } from '../../components/ui/SelectionBar';
@@ -138,7 +139,49 @@ export function canTakeCard(provider: 'paypal' | 'stripe'): boolean {
   return !!(key as string | undefined)?.trim() || (provider === 'paypal' && APP_ENV === 'local');
 }
 
-export function Step4DepositPayPal({
+/** The payment area has its own boundary: a crash in it (or its lazy-loaded SDK) keeps the page and the pending booking (booking-spec.md 6.6). */
+export function Step4DepositPayPal(props: Step4DepositPayPalProps) {
+  const { t } = useTranslation(['booking', 'errors', 'common', 'manage']);
+  return (
+    <ErrorBoundary
+      fallback={(retry) => (
+        <div
+          role="alert"
+          data-testid="payment-error-fallback"
+          className="mx-auto max-w-xl space-y-3 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800"
+        >
+          {/* The re-authorization dialog is labelled by this id: keep a title when the payment area falls back. */}
+          {props.modalTitleId && (
+            <h2 id={props.modalTitleId} className="text-lg font-bold text-stone-900">
+              {props.modalTitle ?? t('manage:reauthTitle')}
+            </h2>
+          )}
+          <p>{t('errors:PAYMENT_PROVIDER_ERROR')}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={retry}
+              className="min-h-11 rounded-xl bg-[#8B2635] px-4 py-2 font-semibold text-white hover:bg-[#711E2A]"
+            >
+              {t('booking:paypalSdkRetry')}
+            </button>
+            {props.modalTitleId ? (
+              <button type="button" onClick={props.onBack} className="min-h-11 px-2 text-xs font-medium text-stone-600 hover:text-stone-900">
+                {t('common:close')}
+              </button>
+            ) : (
+              <BackButton onClick={props.onBack} />
+            )}
+          </div>
+        </div>
+      )}
+    >
+      <DepositPayment {...props} />
+    </ErrorBoundary>
+  );
+}
+
+function DepositPayment({
   pending,
   onAuthorized,
   onExpired,
@@ -181,6 +224,8 @@ export function Step4DepositPayPal({
   const requireConsentRef = useRef(requireConsent);
   requireConsentRef.current = requireConsent;
   const [sdkFailed, setSdkFailed] = useState(false);
+  // Errors in the SDK's onload callback happen outside React; rethrowing them in render reaches the payment boundary.
+  const [, setCrash] = useState<null>(null);
   const submitCardFormRef = useRef<(() => Promise<void>) | null>(null);
   const [ownSubmit, setOwnSubmit] = useState(false);
   const [cardSubmitting, setCardSubmitting] = useState(false);
@@ -298,7 +343,15 @@ export function Step4DepositPayPal({
     script.id = PAYPAL_SDK_ID;
     script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(paypalClientId)}&currency=USD&intent=authorize`;
     script.async = true;
-    script.onload = renderButtons;
+    script.onload = () => {
+      try {
+        renderButtons();
+      } catch (e) {
+        setCrash(() => {
+          throw e;
+        });
+      }
+    };
     script.onerror = () => {
       if (!cancelled) setSdkFailed(true);
     };

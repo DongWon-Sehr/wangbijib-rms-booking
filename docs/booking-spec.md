@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.62
-**최근작성일:** 2026.12.14 18:35:41
+**버전:** Draft 0.64
+**최근작성일:** 2026.12.15 10:00:31
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -31,7 +31,7 @@
   - **푸터(`BrandFooter`):** 공식 푸터(영업시간·지점·소셜 3열, 하단 스크롤 띠)는 따라 하지 않고 가운데 공식 로고만 둔다(높이 70px, 상하 여백 48px, 대체 텍스트 `Wangbijib`, 링크 없음). 링크·주소·소셜·띠·저작권 문구는 두지 않는다.
   - **파비콘·제목·글꼴:** 공식 사이트 파비콘(소유주 로고, Squarespace에 올린 1000×1000 이미지)을 받아 `public/favicon.png`(48px)·`public/apple-touch-icon.png`(180px)로 둔다(공식에는 apple-touch-icon 지정이 없어 같은 이미지로 생성). 문서 제목은 공식 패턴 `<페이지> | <사이트>` 를 따라 `Reservations | Wangbijib Seoul`(ko `예약 | Wangbijib Seoul`, ja `ご予約 | Wangbijib Seoul`, zh-Hans `预订 | Wangbijib Seoul`, zh-Hant `線上訂位 | Wangbijib Seoul`)이며 언어 변경 시 제목과 `<html lang>`(활성 코드)을 함께 갱신한다. 공식 글꼴은 Squarespace 라이선스의 Adobe Fonts(Typekit) `acumin-pro-semi-condensed`(본문·메뉴)와 `kepler-std-condensed-display`(대형 제목)라 재사용할 수 없으므로, Playwright로 무료 후보(Barlow·Archivo·IBM Plex·Fira·Roboto·Open Sans·Sofia·Saira 등 Semi/Condensed 계열)를 공식 메뉴 글자 폭·모양과 비교해 가장 가까운 **Encode Sans Semi Condensed** (OFL, 400·600, `@fontsource` 자체 호스팅, CSP 변경 없음, 15px 기준 `Menu`·`Reservations` 폭이 공식과 1px 이내)를 사이트 전체 기본 글꼴로 쓴다(한글은 시스템 글꼴로 대체). Encode Sans에는 CJK 글리프가 없으므로 `body:lang(ja|zh-Hans|zh-Hant)`에서 언어별 시스템 글꼴(ja `Hiragino Sans`·`Noto Sans JP`·`Yu Gothic`·`Meiryo`, zh-Hans `PingFang SC`·`Noto Sans SC`·`Microsoft YaHei`, zh-Hant `PingFang TC`·`Noto Sans TC`·`Microsoft JhengHei`)로 대체해 한자가 한국어 자형(`Noto Sans KR`)으로 그려지지 않게 한다(웹폰트 추가 없음). 페이지 배경은 공식과 같은 흰색(`#FFFFFF`)이며 버튼 등 예약 UI 강조색(`#8B2635`)은 유지한다.
   - **가독성 (구체화):** 고령 외국인 고객도 읽기 쉽게 Step 1~3 본문은 16px 이상, 지점명·섹션 제목 18~20px, 지점 메타(최대 인원·오늘 영업시간·주소)·도움말·오류 문구는 14~16px에 `stone-700` 이상 진한 색(실제 내용에 `stone-400/500` 금지, WCAG AA 4.5:1 이상)을 쓴다. 버튼·날짜 칩·시간 버튼·인원 스테퍼는 터치 영역 48px 이상, 입력칸은 16px(iOS 확대 방지)·높이 48px. Step 1 안내는 예약 가능 기간("방문일 기준 최대 21일 전부터 예약할 수 있습니다(한국 시간).")과 신규 6시간·변경 30분·취소 1분 전 마감을 접지 않고 한 문단으로 항상 보여 준다(2026.12.14 접이식 제거). 시간대 안내는 모든 화면 상단(예약 조회·언어 선택 줄)에 한 줄("모든 시간은 한국 표준시(서울) 기준입니다" + 안내 앞 정보 아이콘, 흰색 시계 칩 "🕒 현재 시각 12월 7일 (월) 2:37 AM"(en "🕒 Current time Mon, Dec 7, 2:37 AM", 라벨은 연한 색·시각은 굵게, 1초마다 확인해 분이 바뀌면 바로 갱신·초는 표시하지 않음) — 날짜는 화면 언어, 시각은 언어와 관계없이 12시간제)로 표시한다(5.2절), Turnstile 위젯은 가운데 정렬. 스텝바 라벨은 진행·완료 단계를 굵고 진하게 표시한다. 레이아웃·브랜드색은 그대로다.
-  - **Squarespace 측 설정(운영 컷오버 시):** 공식 사이트 `Reservations` 메뉴 링크를 `https://booking.wangbijib-restaurant.com` 으로 바꾸고 **새 탭에서 열기(Open in new tab)를 끈다**. 모바일 메뉴 상단의 헤더 버튼 `Reservations`(현재 `https://dev-booking.wangbijib-restaurant.com/`)도 운영 주소로 바꾸고 새 탭을 끈다.
+  - **Squarespace 측 설정(운영 컷오버 시):** 공식 사이트 `Reservations` 메뉴 링크를 `https://booking.wangbijib-restaurant.com` 으로 바꾸고 **새 탭에서 열기(Open in new tab)를 끈다**. 모바일 메뉴 상단의 헤더 버튼 `Reservations` 도 운영 주소로 바꾸고 새 탭을 끈다. (2026.12.15 공개 페이지 HTML 확인: 데스크톱 메뉴 링크와 모바일 헤더 버튼 `Reservations` 는 모두 Squarespace `/reservations`(기존 Elfsight 예약 페이지)를 가리키며, `dev-booking.`·`booking.` 으로 가는 링크는 없다.)
   - **교차 도메인 분석(analytics):** 보류. 공식 사이트 제작자와 협의 후 결정한다(예약 사이트에는 현재 분석 스크립트 없음).
   - 해외 여행객 대다수가 모바일 브라우저·인앱 브라우저로 접속하므로 360px~430px 뷰포트를 기본 레이아웃으로 설계하고, 데스크톱에서는 중앙 정렬 컨테이너(`max-w-2xl` / Step 1 카드 그리드 `max-w-4xl`)로 확장한다.
 
@@ -54,7 +54,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | `/manage/find` | 예약 조회 | 공개 (Turnstile 보호) | 탭 ① 예약번호 + 이메일 또는 전화번호로 즉시 조회(`POST /public/manage/lookup` → `/r/:token` 이동) / 탭 ② 이메일만 입력 시 해당 이메일의 예정 예약 목록·관리 링크 메일 발송(`POST /public/manage/resend-link`, 기존 링크 유지) |
 | `*` | 404 / 만료 링크 | 공개 | 잘못된 경로 안내 및 새 예약(`/`) · 예약 조회(`/manage/find`) 이동 |
 
-- **오류 화면:** 공통 상태 화면 `StatusPage`(콘솔과 같은 디자인 — 아이콘 원·`404`/`500` 코드·제목·설명·버튼, 원문 오류·모듈명 비노출): `404`(없는 주소·만료 관리 링크), `500`(렌더링 오류 `ErrorBoundary`·지점 목록/관리 상세 첫 로딩 실패, 다시 시도 버튼), 새 버전(배포 후 옛 파일 로드 실패 시 `vite:preloadError`로 1회 자동 새로고침, 10초 내 재실패면 안내). 입력·저장·결제 중 서버 오류는 전체 화면으로 넘기지 않고 그 자리에 안내한다(입력값 보존).
+- **오류 화면:** 공통 상태 화면 `StatusPage`(콘솔과 같은 디자인 — 아이콘 원·`404`/`500` 코드·제목·설명·버튼, 원문 오류·모듈명 비노출): `404`(없는 주소·만료 관리 링크), `500`(렌더링 오류 `ErrorBoundary`·지점 목록/관리 상세 첫 로딩 실패, 다시 시도 버튼), 새 버전(배포 후 옛 파일 로드 실패 시 `vite:preloadError`로 1회 자동 새로고침, 10초 내 재실패면 안내). 입력·저장·결제 중 서버 오류는 전체 화면으로 넘기지 않고 그 자리에 안내한다(입력값 보존). Step 4 결제 영역의 렌더링 오류도 결제 전용 `ErrorBoundary` 가 그 자리에서 받는다(6.6절).
 
 > **보안 원칙:** `/confirmed/:code`는 예약번호만으로 타인의 개인정보를 조회할 수 없도록 별도 조회 API를 두지 않는다(예약번호 단독 조회 불가 — 조회는 `/manage/find`에서 예약번호 + 이메일 또는 전화번호 2요소로만 가능). 예약 완료 직후 브라우저 `sessionStorage`에 저장된 요약 정보만 표시하며, 새 탭/만료 세션으로 직접 진입 시 "확인 이메일에서 예약 상세와 관리 링크를 확인하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요" 안내와 `/manage/find` 버튼을 노출한다.
 
@@ -203,7 +203,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 >   - 완료 화면: 보증금 카드 제목을 `Card Saved — $X USD hold on {일시}` 로, 본문을 "아직 잡힌 금액 없음 · 방문 3일 전 가승인 · 가승인 실패 시 카드 재입력 링크 메일 발송" 안내로 바꾼다(`ConfirmedSummary.depositHoldAt`).
 >   - 서버가 방문 3일 전 12:00(한국 시간)에 직접 가승인한다. 거절되면 예약은 확정으로 유지되고 `depositStatus` 가 `AUTH_FAILED` 가 되며, 고객은 메일의 예약 관리 링크에서 카드를 다시 입력한다(4.1절·4.2절). 무료 취소 기간이 끝나는 방문 3일 전 23:59(한국 시간)까지 가승인이 걸리지 않으면 서버가 예약을 위약금 없이 자동 취소한다.
 > - **셀프 변경 재가승인:** 선택 화면 없이 서버가 정한 결제사(현재 보증금을 잡고 있는 결제사)의 폼을 같은 모달에 띄운다.
-> - CSP 에 `js.stripe.com`(script·frame), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다. 일본어·중국어 문구는 원어민 검수 전이다.
+> - CSP 에 `js.stripe.com`(script·frame), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다.
 
 9인 이상 단체 예약(`PENDING_PAYMENT`)에서만 진입한다.
 
@@ -425,7 +425,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | 폼 / 검증 | React 상태 + 자체 검증(정규식·E.164) | 클라이언트 입력 검증, E.164 전화번호·에러 바인딩 (`react-hook-form` 은 설치만 되어 있고 사용하지 않음) |
 | 다국어 | `i18next` + `react-i18next` | `en`/`ko`/`ja`/`zh-Hans`/`zh-Hant`, `en` 폴백 |
 | 결제 / 봇 방지 | PayPal JS SDK(스크립트 태그 Lazy Load, `window.paypal.Buttons` 직접 사용), `@marsidev/react-turnstile` | 9인+ 인라인 카드 가승인(결제사 어댑터 추상화는 구현 예정), 예약/예약 조회/링크재발송 봇 차단 |
-| API 계약 타입 | `openapi-typescript` + `openapi-fetch` | `wangbijib-rms-api` OpenAPI 3.1 스펙 단일 기준 동기화 + 로컬 드리프트 검증(`pnpm api:check`, CI 연동은 구현 예정) |
+| API 계약 타입 | `openapi-typescript` + `openapi-fetch` | `wangbijib-rms-api` OpenAPI 3.1 스펙 단일 기준 동기화 + 드리프트 검증(`pnpm api:check`, 로컬·CI `check` 잡) |
 | 테스트 | Vitest + React Testing Library + Playwright | 단위(유틸·컴포넌트) 및 Playwright(`page.route` 목) 모바일·데스크톱 chromium E2E 검증 |
 
 ### 6.2 환경변수 (`.env.example` 및 Cloudflare Pages 빌드 타임 주입)
@@ -464,7 +464,7 @@ wangbijib-rms-booking/
 │   ├── config/
 │   │   └── env.ts                      # VITE_* 환경변수 읽기
 │   ├── components/
-│   │   ├── ErrorBoundary.tsx           # 루트 전역 ErrorBoundary + 복구 UI
+│   │   ├── ErrorBoundary.tsx           # 루트 전역 ErrorBoundary + 복구 UI, fallback prop(Step 4 결제 영역용)
 │   │   ├── StatusPage.tsx              # 공통 404 / 오류 / 새 버전 화면
 │   │   ├── layout/                     # BrandHeader(공식 GNB 미러 + 모바일 메뉴), BrandFooter(로고만), LocaleBar(예약 조회·언어 선택 바), Stepper
 │   │   └── ui/                         # BackButton, Combobox, CopyButton, EmailInput, LiveKstClock, Modal, PhoneInput, SelectionBar, TurnstileBox
@@ -496,8 +496,9 @@ wangbijib-rms-booking/
 
 ### 6.4 OpenAPI 계약 연동, CI 드리프트 검증 및 표준 에러 코드 i18n 매핑
 - **타입 생성 및 CI 드리프트 검증:**
-  - `wangbijib-rms-api` 저장소에 커밋된 `openapi.json` 스냅샷(raw GitHub URL 또는 git submodule/CI checkout 로컬 경로)을 기준으로 `pnpm generate:api`(`openapi-typescript`)를 실행해 `src/api/schema.d.ts`를 갱신한다. 운영 서버는 `/openapi.json`을 비활성화하므로 운영 API에서 스펙을 받아오지 않는다.
-  - 드리프트 검증은 로컬에서 `pnpm api:check`(스펙 기준 재생성 후 `git diff --exit-code src/api/schema.d.ts`)로 수행한다. CI(`ci.yml`) 연동은 구현 예정이다.
+  - `wangbijib-rms-api` 저장소에 커밋된 `openapi.json` 스냅샷을 기준으로 `pnpm generate:api`(`openapi-typescript`)를 실행해 `src/api/schema.d.ts`를 갱신한다. 운영 서버는 `/openapi.json`을 비활성화하므로 운영 API에서 스펙을 받아오지 않는다.
+  - 스펙 위치는 `OPENAPI_SPEC_URL`(경로 또는 URL)로 정하며, 없으면 형제 폴더 `../wangbijib-rms-api/openapi.json` 을 읽는다.
+  - 드리프트 검증은 `pnpm api:check`(스펙 기준 재생성 후 `git diff --exit-code src/api/schema.d.ts`)로 로컬과 CI 모두에서 수행한다. CI(`ci.yml` `check` 잡)는 api 저장소를 체크아웃하지 않고 `OPENAPI_SPEC_URL` 에 api 저장소 `dev` 브랜치 `openapi.json` 의 raw GitHub URL을 넣는다(CI는 `dev` 대상 PR·`dev` 배포에서만 돌므로 같은 브랜치 기준). api `dev` 스펙이 바뀌었는데 이 레포 타입을 다시 생성하지 않으면 CI가 실패한다.
 - **표준 에러 코드 1:1 i18n 매핑 (`errors` 네임스페이스):**
 
 | HTTP | 표준 에러 코드 | 사용자 안내 및 프론트엔드 복구 동작 |
@@ -563,7 +564,8 @@ wangbijib-rms-booking/
   - 에러 배너, 슬롯 상태 갱신, 10분 결제 타이머 경고에는 `aria-live="polite"`/`role="alert"`를 적용해 스크린리더에 전달한다.
   - **공통 드롭다운 `Combobox`(`src/components/ui/Combobox.tsx`, 구체화):** 네이티브 `<select>` 대신 쓰는 스타일 드롭다운 1종으로 언어 선택(선택 전용·컴팩트), 이메일 도메인·전화 국가 번호(검색형)에 공통 사용한다. WAI-ARIA combobox + listbox 패턴(`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `role="option"`·`aria-selected`), 키보드 `↑`/`↓`·`Home`/`End`·`Enter`·`Esc`·`Tab`(닫기), 선택 전용 모드의 글자 입력 이동(typeahead), 바깥 클릭(포인터) 시 닫기, 옵션 최소 높이 40px, 포커스 링을 지원한다. 검색형은 입력하면 목록을 필터링하고, `pinnedOption`(예: 이메일 `직접 입력`)은 필터와 무관하게 목록 맨 아래에 고정한다.
   - 10분 타이머는 `role="timer"`로 표시하고, 매초 낭독을 피하기 위해 남은 시간 5분·2분·1분 시점에만 `aria-live="polite"` 영역으로 경고 문구를 알린다. 만료 시점은 만료 안내의 `role="alert"`로 알린다(구체화).
-  - 루트 전역 `ErrorBoundary` 1개를 두어 예기치 않은 런타임 예외 발생 시 백지 화면 대신 안전한 복구 UI(새로고침 / 새 예약 시작, `wangbijib@gmail.com` 안내)를 노출한다. Step 4 결제 전용 `ErrorBoundary` 분리는 구현 예정이다.
+  - 루트 전역 `ErrorBoundary` 1개를 두어 예기치 않은 런타임 예외 발생 시 백지 화면 대신 안전한 복구 UI(공통 `StatusPage`: 새로고침 / 새 예약 시작, `wangbijib@gmail.com` 안내)를 노출한다.
+  - **Step 4 결제 전용 `ErrorBoundary` (2026.12.15):** `Step4DepositPayPal`(신규 Step 4와 `/r/:token` 재가승인 모달 공용)은 같은 `ErrorBoundary` 컴포넌트를 `fallback` prop으로 감싼다. PayPal 버튼·Stripe 카드 폼 또는 지연 로드한 SDK가 예외를 던지면 결제 영역만 `role="alert"` 안내(`errors:PAYMENT_PROVIDER_ERROR` — 잠시 후 다시 시도 또는 `wangbijib@gmail.com` 문의)와 `결제 폼 다시 불러오기`(`booking:paypalSdkRetry`, 경계 초기화 후 다시 마운트), 뒤로(모달은 닫기) 버튼으로 바뀐다. 재가승인 모달에서는 안내 위에 모달 제목(`aria-labelledby` 대상 id)을 그대로 두어 대화상자 이름이 유지된다. 헤더·스텝 표시기 등 나머지 화면과 위저드가 가진 결제 대기 예약(예약번호·`orderId`/Stripe client secret·타이머 기준 시각)은 그대로 유지된다. SDK `script.onload` 안의 오류는 React 밖에서 나므로 상태 갱신으로 다시 던져 이 경계로 전달한다.
 - **테스트 전략 (Vitest · Playwright):**
   - **단위 테스트 (`Vitest` + `React Testing Library`, 유틸·컴포넌트) 및 흐름 검증 범위:**
     - KST 날짜/21일(`maxAdvanceDays`) 범위 계산, 신규 6시간/변경 30분/취소 1분 마감 경계, 서버 `Date` 헤더 시계 오프셋 보정, `Lunch (~4:50 PM)` / `Dinner (5:00 PM~)` 슬롯 그룹핑 및 `BREAK_TIME` 다국어 배지 표시.

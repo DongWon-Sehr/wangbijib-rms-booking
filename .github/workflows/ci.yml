@@ -23,6 +23,10 @@ jobs:
       # CI runs with the local sample values; .env is the app's only source of settings.
       - run: cp .env.example .env
       - run: pnpm typecheck
+      # API type drift: regenerate from the openapi.json snapshot committed on the API repo's dev branch.
+      - run: pnpm api:check
+        env:
+          OPENAPI_SPEC_URL: https://raw.githubusercontent.com/DongWon-Sehr/wangbijib-rms-api/dev/openapi.json
       - run: pnpm test
       - run: pnpm build
 
