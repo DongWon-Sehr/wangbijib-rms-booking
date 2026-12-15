@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.52
-**최근작성일:** 2026.12.15 11:20:21
+**버전:** Draft 0.53
+**최근작성일:** 2026.12.15 14:00:39
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신은 0.6.3(운영 반영 2026.12.15). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)도 이 릴리스로 운영 반영. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 남은 작업: 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
+> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신은 0.7.0(운영 반영 2026.12.15). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)도 이 릴리스로 운영 반영. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 남은 작업: 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
 >
 > **이전 기록 (2026.12.08 기준):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #37(2026.12.07)에 #29~#36(공용 하단 선택 바, 결제 만료 복귀, Step 4 동의 게이팅·홀드 재사용/해제, `StatusPage`·ja/zh 언어, 한국 표준시 안내, 12시간제·월 이름 날짜·`Current time` 칩) 포함. 이어서 2026.12.07 운영 릴리스(#49): #42(Step 4 카드 버튼만 표시 + 카드 발급 국가 플로팅 안내) · #43(안내 뱃지·`남은 시간` 칸 연한 호박색) · #44(Step 3 제출 버튼 Turnstile 토큰 대기 + 제출 중 로딩 표시) · #46(Step 4 자체 결제 버튼 · 안내 문구) · #47(결제 버튼 문구). 2026.12.08 운영 릴리스(#52): #50(화면 다듬기 · 카드 발급 국가 플로팅 안내 삭제) · #51(USD 단위·한국어 결제 문구·타이머 문구). 현재 `dev`와 `main` 내용이 같다. 남은 작업: 운영 컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기).
 >
@@ -104,7 +104,8 @@
 - [x] 화면 다듬기: Step 4 결제 버튼 문구를 Step 3과 같은 형식으로(`Place Deposit Hold ($100 USD)`, 5개 언어), 공통 `Combobox` 옵션 포커스 배경 진하게(`stone-200`), `SelectionBar` 인원 글씨 키움(16px 굵게), 타이머 라벨 `Time left to pay`(5개 언어, 이후 `Complete your booking in` 으로 변경 — 아래 항목), GNB 메뉴명 영어 고정(`common:navMenu`·`navBranches`·`reservations` 삭제)
 - [x] 문구 통일(영어는 hold, 한국어 버튼은 짧게 "결제", 가승인 설명은 본문에): 금액에 `USD` 단위 표기(Step 4 상단 `$100 USD temporary hold`, 동의 문구, 인원 증가 재승인 창의 기존·신규 금액과 안내), 뒤로가기 확인 창 버튼 `Stay and Place Hold`(ko `계속 결제하기`), 한국어 버튼 `보증금 결제로 계속`·`보증금 결제하기`, 하단 바 타이머 라벨 `Complete your booking in`(ko `예약 완료까지 남은 시간`) + 작은 안내 "시간이 지나면 예약 시간 선택부터 다시 진행해야 합니다." — 5개 언어
 - [x] 승인 처리 중 `가승인 처리 중...` 로딩(`role="status"`)으로 결제 버튼 대체, 성공 시 위저드 Step 4 상태를 지우지 않고 `/confirmed/:code` 로 이동(이동 직전 Step 3 화면이 한 프레임 보이던 깜빡임 수정)
-- [x] 공용 `CopyButton`(`복사` → 복사 후 `다시 복사`), 화면 위 가운데 토스트 "클립보드에 복사되었습니다"/실패 시 빨간 토스트 — Step 5 예약번호에 적용
+- [x] 공용 `CopyButton`(`복사` → 복사 후 `다시 복사`), 화면 위 가운데 토스트 "클립보드에 복사되었습니다"/실패 시 빨간 토스트 — Step 5 예약번호에 적용, 문구가 바뀌어도 버튼 폭 고정(두 문구를 숨겨 겹쳐 둠)
+- [x] 확정 화면 `View My Reservation` → 관리 화면 `/r/:token` 바로 열기(예약 생성·가승인 응답의 `manageToken`, 토큰 없으면 `/manage/find`)
 - [x] Step 3 9인+ 추가 동의·예상 보증금·`Continue to Deposit Hold ($XXX USD)` 버튼
 - [x] Step 4 위약금 표·동의 체크박스(버튼 활성 조건)·`D-2`~당일 경고·해제 3~7일/29일 안내·i18n
 - [x] Step 4 `wbj_pending_payment` 새로고침 복구, 뒤로가기 확인 모달(재제출 시 새 `Idempotency-Key`), SDK 로드 실패 재시도, `onCancel` 배너, 에러 코드 문구

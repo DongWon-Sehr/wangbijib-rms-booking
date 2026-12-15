@@ -22,6 +22,8 @@ export interface ConfirmedSummary {
   depositAmountUsd?: number;
   /** Set when the card was only saved: the hold is placed at this time (ISO), nothing is held yet. */
   depositHoldAt?: string | null;
+  /** Opens the manage page (`/r/:token`, same as the email link); absent in older stored summaries. */
+  manageToken?: string | null;
 }
 
 const CONFIRMED_KEY = 'wbj_confirmed_summary';
@@ -180,7 +182,7 @@ export function Step5Confirmed() {
           {t('booking:addToCalendar')}
         </button>
         <Link
-          to="/manage/find"
+          to={summary.manageToken ? `/r/${summary.manageToken}` : '/manage/find'}
           className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#8B2635] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#711E2A]"
         >
           <Search className="h-4 w-4" />
