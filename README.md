@@ -1,7 +1,7 @@
 # Wangbijib RMS Booking
 
-**버전:** Draft 0.12  
-**최근작성일:** 2026.12.14 01:29:07  
+**버전:** Draft 0.13  
+**최근작성일:** 2026.12.15 09:57:40  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집(Wangbijib) 및 한식 왕비집(Hansik Wangbijib) **해외(외국인) 고객** 을 위한 온라인 예약 웹 애플리케이션입니다. *(국내 고객은 캐치테이블·네이버예약 별도 운영)* 기존 Elfsight 예약 위젯을 대체하며, Cloudflare Pages(`https://booking.wangbijib-restaurant.com`)에 배포됩니다.
@@ -17,7 +17,7 @@
 
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS
 - **Hosting:** Cloudflare Pages (`booking.wangbijib-restaurant.com`)
-- **API 연동:** `wangbijib-rms-api` (`https://api.wangbijib-restaurant.com/api/v1`, `wangbijib-rms-api`에 커밋된 `openapi.json` 스냅샷 기반 타입 생성, 드리프트 검증은 로컬 `pnpm api:check`(CI 연동은 구현 예정) — 운영 서버 `/openapi.json`은 비활성화)
+- **API 연동:** `wangbijib-rms-api` (`https://api.wangbijib-restaurant.com/api/v1`, `wangbijib-rms-api`에 커밋된 `openapi.json` 스냅샷 기반 타입 생성, 드리프트 검증은 `pnpm api:check`(로컬, CI `check` 잡은 api 저장소 `dev` 브랜치 `openapi.json` raw URL 기준) — 운영 서버 `/openapi.json`은 비활성화)
 
 ## 테스트
 

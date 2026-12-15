@@ -1972,6 +1972,37 @@ test('Stripe is the enabled provider: no choice is shown, a card error is shown,
   expect(rec.authorizeOrders).toEqual(['pi_WBJ-GRP1']);
 });
 
+test('a crash in the payment area shows the payment fallback, keeps the page and the booking, and the retry recovers', async ({ page }) => {
+  await mockBookingApi(page, { providers: ['stripe'] });
+  const stripeCalls: string[] = [];
+  await page.exposeFunction('recordStripe', (v: string) => stripeCalls.push(v));
+  // Stripe.js throws on its first call (inside the script's onload), then works.
+  await page.route('https://js.stripe.com/v3/', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.Stripe = (pk) => {
+        if (!window.__stripeCrashed) { window.__stripeCrashed = true; throw new Error('stripe boom'); }
+        return { elements: ({ clientSecret }) => { window.recordStripe(pk + '|' + clientSecret); return { create: () => ({ mount: (el) => { el.innerHTML = '<input aria-label="Card number" />'; }, destroy: () => {} }) }; } };
+      };`,
+    }),
+  );
+  await reachGroupStep3(page, '10');
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await page.getByRole('button', { name: 'Continue to Deposit Hold ($100 USD)' }).click();
+
+  const fallback = page.getByTestId('payment-error-fallback');
+  await expect(fallback).toContainText(en.errors.PAYMENT_PROVIDER_ERROR);
+  await expect(page.getByTestId('status-page')).toHaveCount(0);
+  await expect(page.getByTestId('locale-bar')).toBeVisible();
+
+  await fallback.getByRole('button', { name: en.booking.paypalSdkRetry }).click();
+  await expect(page.getByLabel('Card number')).toBeVisible();
+  await expect(fallback).toHaveCount(0);
+  // Same pending booking (client secret) after the retry.
+  expect(stripeCalls).toEqual(['pk_test_e2e|pi_WBJ-GRP1_secret_x']);
+});
+
 test('the all-branches map is hidden when it is switched off in the console', async ({ page }) => {
   await mockBookingApi(page, { allLocationsMap: false });
   await page.goto('/');

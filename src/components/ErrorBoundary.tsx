@@ -5,6 +5,8 @@ import { primaryBtn, secondaryBtn, StatusPage } from './StatusPage';
 
 interface Props {
   children: ReactNode;
+  /** A local fallback (e.g. the Step 4 payment area) instead of the full-page one; `retry` re-mounts the children. */
+  fallback?: (retry: () => void) => ReactNode;
 }
 interface State {
   error: unknown;
@@ -27,6 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.error) return this.props.children;
+    if (this.props.fallback) return this.props.fallback(() => this.setState({ error: null }));
     return (
       <StatusPage
         kind={isChunkLoadError(this.state.error) ? 'update' : 'error'}

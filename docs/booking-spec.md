@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.63
-**최근작성일:** 2026.12.15 09:10:58
+**버전:** Draft 0.64
+**최근작성일:** 2026.12.15 10:00:31
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -54,7 +54,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | `/manage/find` | 예약 조회 | 공개 (Turnstile 보호) | 탭 ① 예약번호 + 이메일 또는 전화번호로 즉시 조회(`POST /public/manage/lookup` → `/r/:token` 이동) / 탭 ② 이메일만 입력 시 해당 이메일의 예정 예약 목록·관리 링크 메일 발송(`POST /public/manage/resend-link`, 기존 링크 유지) |
 | `*` | 404 / 만료 링크 | 공개 | 잘못된 경로 안내 및 새 예약(`/`) · 예약 조회(`/manage/find`) 이동 |
 
-- **오류 화면:** 공통 상태 화면 `StatusPage`(콘솔과 같은 디자인 — 아이콘 원·`404`/`500` 코드·제목·설명·버튼, 원문 오류·모듈명 비노출): `404`(없는 주소·만료 관리 링크), `500`(렌더링 오류 `ErrorBoundary`·지점 목록/관리 상세 첫 로딩 실패, 다시 시도 버튼), 새 버전(배포 후 옛 파일 로드 실패 시 `vite:preloadError`로 1회 자동 새로고침, 10초 내 재실패면 안내). 입력·저장·결제 중 서버 오류는 전체 화면으로 넘기지 않고 그 자리에 안내한다(입력값 보존).
+- **오류 화면:** 공통 상태 화면 `StatusPage`(콘솔과 같은 디자인 — 아이콘 원·`404`/`500` 코드·제목·설명·버튼, 원문 오류·모듈명 비노출): `404`(없는 주소·만료 관리 링크), `500`(렌더링 오류 `ErrorBoundary`·지점 목록/관리 상세 첫 로딩 실패, 다시 시도 버튼), 새 버전(배포 후 옛 파일 로드 실패 시 `vite:preloadError`로 1회 자동 새로고침, 10초 내 재실패면 안내). 입력·저장·결제 중 서버 오류는 전체 화면으로 넘기지 않고 그 자리에 안내한다(입력값 보존). Step 4 결제 영역의 렌더링 오류도 결제 전용 `ErrorBoundary` 가 그 자리에서 받는다(6.6절).
 
 > **보안 원칙:** `/confirmed/:code`는 예약번호만으로 타인의 개인정보를 조회할 수 없도록 별도 조회 API를 두지 않는다(예약번호 단독 조회 불가 — 조회는 `/manage/find`에서 예약번호 + 이메일 또는 전화번호 2요소로만 가능). 예약 완료 직후 브라우저 `sessionStorage`에 저장된 요약 정보만 표시하며, 새 탭/만료 세션으로 직접 진입 시 "확인 이메일에서 예약 상세와 관리 링크를 확인하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요" 안내와 `/manage/find` 버튼을 노출한다.
 
@@ -425,7 +425,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | 폼 / 검증 | React 상태 + 자체 검증(정규식·E.164) | 클라이언트 입력 검증, E.164 전화번호·에러 바인딩 (`react-hook-form` 은 설치만 되어 있고 사용하지 않음) |
 | 다국어 | `i18next` + `react-i18next` | `en`/`ko`/`ja`/`zh-Hans`/`zh-Hant`, `en` 폴백 |
 | 결제 / 봇 방지 | PayPal JS SDK(스크립트 태그 Lazy Load, `window.paypal.Buttons` 직접 사용), `@marsidev/react-turnstile` | 9인+ 인라인 카드 가승인(결제사 어댑터 추상화는 구현 예정), 예약/예약 조회/링크재발송 봇 차단 |
-| API 계약 타입 | `openapi-typescript` + `openapi-fetch` | `wangbijib-rms-api` OpenAPI 3.1 스펙 단일 기준 동기화 + 로컬 드리프트 검증(`pnpm api:check`, CI 연동은 구현 예정) |
+| API 계약 타입 | `openapi-typescript` + `openapi-fetch` | `wangbijib-rms-api` OpenAPI 3.1 스펙 단일 기준 동기화 + 드리프트 검증(`pnpm api:check`, 로컬·CI `check` 잡) |
 | 테스트 | Vitest + React Testing Library + Playwright | 단위(유틸·컴포넌트) 및 Playwright(`page.route` 목) 모바일·데스크톱 chromium E2E 검증 |
 
 ### 6.2 환경변수 (`.env.example` 및 Cloudflare Pages 빌드 타임 주입)
@@ -464,7 +464,7 @@ wangbijib-rms-booking/
 │   ├── config/
 │   │   └── env.ts                      # VITE_* 환경변수 읽기
 │   ├── components/
-│   │   ├── ErrorBoundary.tsx           # 루트 전역 ErrorBoundary + 복구 UI
+│   │   ├── ErrorBoundary.tsx           # 루트 전역 ErrorBoundary + 복구 UI, fallback prop(Step 4 결제 영역용)
 │   │   ├── StatusPage.tsx              # 공통 404 / 오류 / 새 버전 화면
 │   │   ├── layout/                     # BrandHeader(공식 GNB 미러 + 모바일 메뉴), BrandFooter(로고만), LocaleBar(예약 조회·언어 선택 바), Stepper
 │   │   └── ui/                         # BackButton, Combobox, CopyButton, EmailInput, LiveKstClock, Modal, PhoneInput, SelectionBar, TurnstileBox
@@ -496,8 +496,9 @@ wangbijib-rms-booking/
 
 ### 6.4 OpenAPI 계약 연동, CI 드리프트 검증 및 표준 에러 코드 i18n 매핑
 - **타입 생성 및 CI 드리프트 검증:**
-  - `wangbijib-rms-api` 저장소에 커밋된 `openapi.json` 스냅샷(raw GitHub URL 또는 git submodule/CI checkout 로컬 경로)을 기준으로 `pnpm generate:api`(`openapi-typescript`)를 실행해 `src/api/schema.d.ts`를 갱신한다. 운영 서버는 `/openapi.json`을 비활성화하므로 운영 API에서 스펙을 받아오지 않는다.
-  - 드리프트 검증은 로컬에서 `pnpm api:check`(스펙 기준 재생성 후 `git diff --exit-code src/api/schema.d.ts`)로 수행한다. CI(`ci.yml`) 연동은 구현 예정이다.
+  - `wangbijib-rms-api` 저장소에 커밋된 `openapi.json` 스냅샷을 기준으로 `pnpm generate:api`(`openapi-typescript`)를 실행해 `src/api/schema.d.ts`를 갱신한다. 운영 서버는 `/openapi.json`을 비활성화하므로 운영 API에서 스펙을 받아오지 않는다.
+  - 스펙 위치는 `OPENAPI_SPEC_URL`(경로 또는 URL)로 정하며, 없으면 형제 폴더 `../wangbijib-rms-api/openapi.json` 을 읽는다.
+  - 드리프트 검증은 `pnpm api:check`(스펙 기준 재생성 후 `git diff --exit-code src/api/schema.d.ts`)로 로컬과 CI 모두에서 수행한다. CI(`ci.yml` `check` 잡)는 api 저장소를 체크아웃하지 않고 `OPENAPI_SPEC_URL` 에 api 저장소 `dev` 브랜치 `openapi.json` 의 raw GitHub URL을 넣는다(CI는 `dev` 대상 PR·`dev` 배포에서만 돌므로 같은 브랜치 기준). api `dev` 스펙이 바뀌었는데 이 레포 타입을 다시 생성하지 않으면 CI가 실패한다.
 - **표준 에러 코드 1:1 i18n 매핑 (`errors` 네임스페이스):**
 
 | HTTP | 표준 에러 코드 | 사용자 안내 및 프론트엔드 복구 동작 |
@@ -563,7 +564,8 @@ wangbijib-rms-booking/
   - 에러 배너, 슬롯 상태 갱신, 10분 결제 타이머 경고에는 `aria-live="polite"`/`role="alert"`를 적용해 스크린리더에 전달한다.
   - **공통 드롭다운 `Combobox`(`src/components/ui/Combobox.tsx`, 구체화):** 네이티브 `<select>` 대신 쓰는 스타일 드롭다운 1종으로 언어 선택(선택 전용·컴팩트), 이메일 도메인·전화 국가 번호(검색형)에 공통 사용한다. WAI-ARIA combobox + listbox 패턴(`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `role="option"`·`aria-selected`), 키보드 `↑`/`↓`·`Home`/`End`·`Enter`·`Esc`·`Tab`(닫기), 선택 전용 모드의 글자 입력 이동(typeahead), 바깥 클릭(포인터) 시 닫기, 옵션 최소 높이 40px, 포커스 링을 지원한다. 검색형은 입력하면 목록을 필터링하고, `pinnedOption`(예: 이메일 `직접 입력`)은 필터와 무관하게 목록 맨 아래에 고정한다.
   - 10분 타이머는 `role="timer"`로 표시하고, 매초 낭독을 피하기 위해 남은 시간 5분·2분·1분 시점에만 `aria-live="polite"` 영역으로 경고 문구를 알린다. 만료 시점은 만료 안내의 `role="alert"`로 알린다(구체화).
-  - 루트 전역 `ErrorBoundary` 1개를 두어 예기치 않은 런타임 예외 발생 시 백지 화면 대신 안전한 복구 UI(새로고침 / 새 예약 시작, `wangbijib@gmail.com` 안내)를 노출한다. Step 4 결제 전용 `ErrorBoundary` 분리는 구현 예정이다.
+  - 루트 전역 `ErrorBoundary` 1개를 두어 예기치 않은 런타임 예외 발생 시 백지 화면 대신 안전한 복구 UI(공통 `StatusPage`: 새로고침 / 새 예약 시작, `wangbijib@gmail.com` 안내)를 노출한다.
+  - **Step 4 결제 전용 `ErrorBoundary` (2026.12.15):** `Step4DepositPayPal`(신규 Step 4와 `/r/:token` 재가승인 모달 공용)은 같은 `ErrorBoundary` 컴포넌트를 `fallback` prop으로 감싼다. PayPal 버튼·Stripe 카드 폼 또는 지연 로드한 SDK가 예외를 던지면 결제 영역만 `role="alert"` 안내(`errors:PAYMENT_PROVIDER_ERROR` — 잠시 후 다시 시도 또는 `wangbijib@gmail.com` 문의)와 `결제 폼 다시 불러오기`(`booking:paypalSdkRetry`, 경계 초기화 후 다시 마운트), 뒤로(모달은 닫기) 버튼으로 바뀐다. 재가승인 모달에서는 안내 위에 모달 제목(`aria-labelledby` 대상 id)을 그대로 두어 대화상자 이름이 유지된다. 헤더·스텝 표시기 등 나머지 화면과 위저드가 가진 결제 대기 예약(예약번호·`orderId`/Stripe client secret·타이머 기준 시각)은 그대로 유지된다. SDK `script.onload` 안의 오류는 React 밖에서 나므로 상태 갱신으로 다시 던져 이 경계로 전달한다.
 - **테스트 전략 (Vitest · Playwright):**
   - **단위 테스트 (`Vitest` + `React Testing Library`, 유틸·컴포넌트) 및 흐름 검증 범위:**
     - KST 날짜/21일(`maxAdvanceDays`) 범위 계산, 신규 6시간/변경 30분/취소 1분 마감 경계, 서버 `Date` 헤더 시계 오프셋 보정, `Lunch (~4:50 PM)` / `Dinner (5:00 PM~)` 슬롯 그룹핑 및 `BREAK_TIME` 다국어 배지 표시.
