@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.50
-**최근작성일:** 2026.12.15 09:10:08
+**버전:** Draft 0.51
+**최근작성일:** 2026.12.15 09:57:40
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신 릴리스 #82(0.6.2, `booking.` 응답 확인). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). `dev`에는 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)이 더 있다. 남은 작업: `ci.yml` 에 `pnpm api:check` 추가(0절), Step 4 결제 전용 `ErrorBoundary`(1절), 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
+> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신 릴리스 #82(0.6.2, `booking.` 응답 확인). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). `dev`에는 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)이 더 있다. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 남은 작업: 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
 >
 > **이전 기록 (2026.12.08 기준):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #37(2026.12.07)에 #29~#36(공용 하단 선택 바, 결제 만료 복귀, Step 4 동의 게이팅·홀드 재사용/해제, `StatusPage`·ja/zh 언어, 한국 표준시 안내, 12시간제·월 이름 날짜·`Current time` 칩) 포함. 이어서 2026.12.07 운영 릴리스(#49): #42(Step 4 카드 버튼만 표시 + 카드 발급 국가 플로팅 안내) · #43(안내 뱃지·`남은 시간` 칸 연한 호박색) · #44(Step 3 제출 버튼 Turnstile 토큰 대기 + 제출 중 로딩 표시) · #46(Step 4 자체 결제 버튼 · 안내 문구) · #47(결제 버튼 문구). 2026.12.08 운영 릴리스(#52): #50(화면 다듬기 · 카드 발급 국가 플로팅 안내 삭제) · #51(USD 단위·한국어 결제 문구·타이머 문구). 현재 `dev`와 `main` 내용이 같다. 남은 작업: 운영 컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기).
 >
@@ -37,8 +37,8 @@
 - [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([booking-spec.md](../booking-spec.md) 6.1·6.3절)
 - [x] `.env.example` 기준 로컬 `.env` 설정 (6.2절)
 - [x] `openapi.json` 기반 API 타입 생성(`pnpm generate:api`), 로컬 드리프트 검증 `pnpm api:check` (6.4절)
-- [ ] CI 드리프트 검증 연동(`ci.yml` 에 `pnpm api:check` 추가) — 구현 예정
-- [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 모바일·데스크톱 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
+- [x] CI 드리프트 검증 연동(2026.12.15, 앱 버전 0.6.3): `check` 잡에서 `pnpm api:check` 실행, 스펙은 `OPENAPI_SPEC_URL` 로 api 저장소 `dev` 브랜치에 커밋된 `openapi.json`(raw GitHub URL)을 받는다. 연동하며 뒤처져 있던 `schema.d.ts`(메일 템플릿 코드 `DEPOSIT_HOLD_PLACED`)를 다시 생성
+- [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·API 타입 드리프트·단위 테스트·빌드) + `e2e` 잡(Playwright, 모바일·데스크톱 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
 - [x] CI 실행 시점 정리(2026.12.14): `dev` 대상 PR 과 `dev` 배포 직전에만 실행, 릴리스 PR(`dev` → `main`)과 `main` 배포에서는 같은 코드를 다시 검사하지 않음
 - [x] 표준 에러 코드 → i18n 문구 매핑 골격 (6.4절)
 - [x] 다국어(i18n)·KST 타임존 처리 (5절)
@@ -58,8 +58,8 @@
 - [x] 셀프 취소 — `Idempotency-Key` (4.3절)
 - [x] 이메일 주소 셀프 수정
 - [x] 예약 조회 `/manage/find` (4.4절)
-- [x] UX 견고성·접근성·테스트 (6.6절) — 루트 `ErrorBoundary` 1개, 흐름 검증은 Playwright 목 E2E
-- [ ] Step 4 결제 전용 `ErrorBoundary` 분리 (6.6절) — 구현 예정
+- [x] UX 견고성·접근성·테스트 (6.6절) — 루트 `ErrorBoundary` + Step 4 결제 영역 `ErrorBoundary`, 흐름 검증은 Playwright 목 E2E
+- [x] Step 4 결제 전용 `ErrorBoundary` 분리 (6.6절, 2026.12.15, 앱 버전 0.6.3): 공통 `ErrorBoundary` 의 `fallback` 으로 결제 영역(재가승인 모달 포함)만 결제 오류 안내·다시 불러오기·뒤로(닫기)로 바꾸고 예약 상태는 유지, SDK `onload` 오류도 이 경계로 전달 (`booking-flow.spec.ts`)
 - [x] 관리 링크(`/r/:token`) 직접 진입(메일 링크·새 탭, 세션 미보유) 시 슬롯 조회 Turnstile 세션 오류 수정 — 공통 훅 `useBookingSession`(실제 Turnstile 토큰으로만 세션 생성, Step 2·3 `401` 시 Turnstile 재실행 후 1회 재시도)
 - [x] E2E 테스트: 세션 없이 `/r/:token` 직접 진입 → 슬롯 조회·셀프 변경 성공 확인 (목은 `manage-`·`refresh-` 토큰을 `422` 로 거부)
 - [x] 마감 경과 시 변경·취소 버튼 비활성 표시 + 정책 문구 (4.3절)

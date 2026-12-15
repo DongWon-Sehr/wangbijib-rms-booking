@@ -49,6 +49,8 @@ export function StripeCardForm({ publishableKey, clientSecret, amount, consented
   const [ready, setReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Errors in Stripe.js's onload callback happen outside React; rethrowing them in render reaches the payment boundary.
+  const [, setCrash] = useState<null>(null);
   // Save-only checkout (hold placed later by the server): the secret belongs to a SetupIntent.
   const saveOnly = clientSecret.startsWith('seti_');
 
@@ -72,7 +74,15 @@ export function StripeCardForm({ publishableKey, clientSecret, amount, consented
       script.id = STRIPE_SDK_ID;
       script.src = 'https://js.stripe.com/v3/';
       script.async = true;
-      script.onload = mount;
+      script.onload = () => {
+        try {
+          mount();
+        } catch (e) {
+          setCrash(() => {
+            throw e;
+          });
+        }
+      };
       script.onerror = () => {
         if (!cancelled) setFailed(true);
       };

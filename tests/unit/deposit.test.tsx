@@ -103,6 +103,33 @@ describe('Step4DepositPayPal', () => {
     expect(screen.queryByTestId('sandbox-paypal-authorize-btn')).not.toBeInTheDocument();
   });
 
+  it('falls back inside the re-authorization dialog and keeps the dialog labelled', () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_unit');
+    vi.stubGlobal('Stripe', () => {
+      throw new Error('stripe boom');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(
+        <div role="dialog" aria-labelledby="reauth-title">
+          <Step4DepositPayPal
+            pending={pending({ stripeClientSecret: 'pi_1_secret_x' })}
+            modalTitleId="reauth-title"
+            modalTitle="Update Card"
+            onAuthorized={vi.fn()}
+            onExpired={vi.fn()}
+            onBack={vi.fn()}
+          />
+        </div>,
+      );
+      expect(screen.getByTestId('payment-error-fallback')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Update Card' })).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.mocked(console.error).mockRestore();
+    }
+  });
+
   it('warns when the visit date is already inside the D-2 penalty window', () => {
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
     const p = pending();
