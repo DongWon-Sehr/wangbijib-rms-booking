@@ -20,6 +20,7 @@ test('9+: stub hold -> manage deposit section -> pax increase re-authorization (
   await page.locator('#mod-pax').fill('22');
   await expect(page.getByTestId('pax-reauth-notice')).toContainText('$200 USD');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
   const modal = page.getByTestId('additional-deposit-modal');
   await expect(modal.getByTestId('reauth-current')).toHaveText('$100 USD');
   await expect(modal.getByTestId('reauth-new')).toHaveText('$200 USD');
