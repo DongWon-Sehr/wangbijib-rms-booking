@@ -94,8 +94,11 @@ interface Step4DepositPayPalProps {
   onBack: () => void;
   /** Overrides the authorize call (manage re-authorization uses `authorize-additional`). */
   authorize?: (orderId: string, idempotencyKey: string) => Promise<unknown>;
-  /** Return true when the caller handled the error (e.g. closed the modal); otherwise it is shown inline. */
-  onAuthorizeError?: (err: unknown) => boolean;
+  /**
+   * Return true when the caller handled the error (e.g. closed the modal); otherwise it is shown inline.
+   * `held`: the Stripe card hold already exists, so the caller must keep it (no release on pagehide).
+   */
+  onAuthorizeError?: (err: unknown, held: boolean) => boolean;
   /** Set when rendered inside a Modal: heading id for aria-labelledby, and the card frame is dropped. */
   modalTitleId?: string;
   /** Modal only: replace the re-authorization title / time-ran-out text (deposit retry: nothing is held). */
@@ -204,6 +207,8 @@ function DepositPayment({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [authorizing, setAuthorizing] = useState(false);
+  // Stripe placed the hold but our confirm call failed: offer "Check again" with the same intent, never a new card entry.
+  const [heldId, setHeldId] = useState<string | null>(null);
   const [consented, setConsented] = useState(false);
   // Shown when the pay button is clicked before the penalty consent is checked.
   const [consentError, setConsentError] = useState(false);
@@ -268,7 +273,7 @@ function DepositPayment({
     return () => clearInterval(id);
   }, [pending]);
 
-  async function finalizeAuthorize(orderId: string) {
+  async function finalizeAuthorize(orderId: string, held = false) {
     onAuthorizeStart?.();
     setError(null);
     setNotice(null);
@@ -286,7 +291,7 @@ function DepositPayment({
         setSecondsLeft(0);
         return;
       }
-      if (onAuthorizeError?.(err)) return;
+      if (onAuthorizeError?.(err, held)) return;
       setError(
         err instanceof ApiError
           ? t(`errors:${err.code}`, { defaultValue: t('errors:INTERNAL_ERROR') })
@@ -586,15 +591,32 @@ function DepositPayment({
             </div>
           )}
 
+          {heldId && !authorizing && (
+            <div role="alert" data-testid="held-confirm-failed" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950">
+              <p className="font-semibold">{t('booking:heldConfirmFailed')}</p>
+              <p>{t('booking:heldConfirmHint')}</p>
+              <button
+                type="button"
+                data-testid="held-confirm-retry"
+                onClick={() => void finalizeAuthorize(heldId, true)}
+                className="min-h-10 rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white hover:bg-[#711E2A]"
+              >
+                {t('booking:heldConfirmRetry')}
+              </button>
+            </div>
+          )}
           {viaStripe && stripeKey ? (
-            <div hidden={authorizing}>
+            <div hidden={authorizing || !!heldId}>
               <StripeCardForm
                 publishableKey={stripeKey}
                 clientSecret={pending.stripeClientSecret!}
                 amount={amount}
                 consented={consented}
                 requireConsent={requireConsent}
-                onHeld={(id) => void finalizeAuthorize(id)}
+                onHeld={(id) => {
+                  setHeldId(id);
+                  void finalizeAuthorize(id, true);
+                }}
               />
             </div>
           ) : paypalClientId ? (

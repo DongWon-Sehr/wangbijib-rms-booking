@@ -239,11 +239,11 @@ export function Step3GuestForm({
       } else {
         setSubmitError(t('errors:INTERNAL_ERROR'));
       }
-      // The token is single-use and the server may have spent it before failing (e.g. the payment provider refused):
-      // always get a new one, or the next try would fail as TURNSTILE_FAILED and hide the real error.
+    } finally {
+      // The token is single-use: spent on success (Back from Step 4 resubmits) and maybe before a failure
+      // (e.g. the payment provider refused). Always get a new one, or the next try fails as TURNSTILE_FAILED.
       setTurnstileToken('');
       setResetSignal((n) => n + 1);
-    } finally {
       setSubmitting(false);
     }
   };

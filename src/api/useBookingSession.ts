@@ -14,7 +14,7 @@ export function useBookingSession(autoStart: boolean) {
   const [error, setError] = useState<unknown>(null);
   const readyRef = useRef(ready);
   const unusedTokenRef = useRef('');
-  const waitersRef = useRef<Array<(token: string) => void>>([]);
+  const waitersRef = useRef<Array<{ resolve: (token: string) => void; reject: (err: Error) => void }>>([]);
   const inFlightRef = useRef<Promise<string> | null>(null);
   // Whether the mounted widget already handed out its token (Turnstile tokens are single-use).
   const consumedRef = useRef(false);
@@ -25,16 +25,19 @@ export function useBookingSession(autoStart: boolean) {
   };
 
   const onToken = useCallback((token: string) => {
+    const waiters = waitersRef.current.splice(0);
     if (!token) {
+      // Widget error / expiry: fail the waiting call so the TURNSTILE_FAILED banner + retry shows, not endless loading.
       unusedTokenRef.current = '';
+      if (waiters.length > 0) consumedRef.current = true; // the retry must reset the widget
+      waiters.forEach((w) => w.reject(new Error('TURNSTILE_FAILED')));
       return;
     }
-    const waiters = waitersRef.current.splice(0);
     if (waiters.length === 0) {
       unusedTokenRef.current = token;
       return;
     }
-    waiters.forEach((resolve) => resolve(token));
+    waiters.forEach((w) => w.resolve(token));
   }, []);
 
   const nextTurnstileToken = useCallback((): Promise<string> => {
@@ -44,10 +47,13 @@ export function useBookingSession(autoStart: boolean) {
       consumedRef.current = true;
       return Promise.resolve(token);
     }
-    const promise = new Promise<string>((resolve) =>
-      waitersRef.current.push((token) => {
-        consumedRef.current = true;
-        resolve(token);
+    const promise = new Promise<string>((resolve, reject) =>
+      waitersRef.current.push({
+        resolve: (token) => {
+          consumedRef.current = true;
+          resolve(token);
+        },
+        reject,
       }),
     );
     if (readyRef.current) {
