@@ -84,8 +84,8 @@ export function ManageDetailPage() {
   const [cancelResult, setCancelResult] = useState<CancelManageData | null>(null);
   const emailTitleId = useId();
   const cancelTitleId = useId();
-  const paxConfirmTitleId = useId();
-  const [showPaxConfirm, setShowPaxConfirm] = useState(false);
+  const changeConfirmTitleId = useId();
+  const [showChangeConfirm, setShowChangeConfirm] = useState(false);
 
   // Slot lookup needs a booking session from a real Turnstile token (booking-spec.md Step 2 "0)").
   const session = useBookingSession(showModify);
@@ -151,15 +151,8 @@ export function ManageDetailPage() {
     }
   };
 
-  const handleSaveModify = async (e?: React.FormEvent, paxDecreaseConfirmed = false) => {
-    e?.preventDefault();
+  const handleSaveModify = async () => {
     if (!token || !detail) return;
-    // Deposit kept on pax decrease must be confirmed in a modal before saving (booking-spec.md 4.2).
-    if (detail.depositStatus === 'AUTHORIZED' && modPax < detail.pax && !paxDecreaseConfirmed) {
-      setShowPaxConfirm(true);
-      return;
-    }
-    setShowPaxConfirm(false);
     setModSaving(true);
     setActionBanner(null);
     try {
@@ -211,6 +204,7 @@ export function ManageDetailPage() {
       }
     } finally {
       setModSaving(false);
+      setShowChangeConfirm(false);
     }
   };
 
@@ -399,6 +393,13 @@ export function ManageDetailPage() {
       : 0;
   const dateReauth = holdActive && modDate !== detail.reservedDate && needsDateReauth(modDate, detail.depositExpiresAt);
   // Right after a re-authorization the old hold is still being voided (VOID_PENDING) and may show on the card.
+  const when = (date: string, slot: string) => `${formatDateLabel(date, i18n.language)} · ${formatTime12(slot)}`;
+  // Only the fields the guest changed, old -> new, like the change mail (booking-spec.md 4.2).
+  const changeRows = [
+    { key: 'datetime', label: t('manage:changeConfirmDateTime'), before: when(detail.reservedDate, detail.slotTime), after: modSlot ? when(modDate, modSlot) : '' },
+    { key: 'pax', label: t('booking:guestsLabel'), before: String(detail.pax), after: String(modPax) },
+    { key: 'notes', label: t('manage:changeConfirmNotes'), before: detail.notes ?? '', after: modNotes.trim() },
+  ].filter((r) => r.before !== r.after);
   const twoHolds = reauthDone || detail.payments.some((p) => p.status === 'VOID_PENDING');
   const branchMailHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
     t('manage:branchChangeMailSubject', { code: detail.reservationCode }),
@@ -739,7 +740,12 @@ export function ManageDetailPage() {
 
       {showModify && (
         <form
-          onSubmit={handleSaveModify}
+          onSubmit={(e) => {
+            e.preventDefault();
+            // Confirm the changes in a dialog first; with nothing changed the save goes straight through as before.
+            if (changeRows.length > 0) setShowChangeConfirm(true);
+            else void handleSaveModify();
+          }}
           className="space-y-4 rounded-2xl border border-[#8B2635]/30 bg-white p-5 shadow-sm"
         >
           <h2 className="text-base font-bold text-stone-900">{t('manage:modifyButton')}</h2>
@@ -972,35 +978,60 @@ export function ManageDetailPage() {
         </Modal>
       )}
 
-      {showPaxConfirm && (
+      {showChangeConfirm && (
         <Modal
-          labelledBy={paxConfirmTitleId}
-          onClose={() => setShowPaxConfirm(false)}
+          labelledBy={changeConfirmTitleId}
+          onClose={() => !modSaving && setShowChangeConfirm(false)}
           panelClassName="max-w-md"
-          testId="pax-decrease-modal"
+          testId="change-confirm-modal"
         >
           <div className="space-y-4">
-            <h2 id={paxConfirmTitleId} className="text-lg font-bold text-stone-900">
-              {t('manage:paxDecreaseConfirmTitle')}
+            <h2 id={changeConfirmTitleId} className="text-lg font-bold text-stone-900">
+              {t('manage:changeConfirmTitle')}
             </h2>
-            <p className="text-sm leading-relaxed text-amber-950">
-              {t('manage:paxDecreaseBanner', { amount: detail.totalAuthorizedAmountUsd })}
-            </p>
+            <p className="text-sm text-stone-600">{t('manage:changeConfirmBody')}</p>
+            <dl className="space-y-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-sm">
+              {changeRows.map((r) => (
+                <div key={r.key} data-testid={`change-row-${r.key}`}>
+                  <dt className="text-xs font-semibold text-stone-500">{r.label}</dt>
+                  <dd className="mt-0.5 break-words text-stone-900">
+                    <s className="text-stone-400">{r.before || '—'}</s> → <strong>{r.after || '—'}</strong>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {holdActive && modPax < detail.pax && (
+              <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                {t('manage:paxDecreaseBanner', { amount: detail.totalAuthorizedAmountUsd })}
+              </p>
+            )}
+            {paxReauthUsd > 0 && (
+              <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                {t('manage:reauthPaxNotice', { amount: paxReauthUsd })}
+              </p>
+            )}
+            {dateReauth && (
+              <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                {t('manage:reauthDateNotice')}
+              </p>
+            )}
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => void handleSaveModify(undefined, true)}
-                className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A]"
+                disabled={modSaving}
+                onClick={() => void handleSaveModify()}
+                className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
               >
-                {t('manage:paxDecreaseConfirmSave')}
+                {modSaving ? t('common:loading') : t('manage:changeConfirmSubmit')}
               </button>
               <button
                 type="button"
                 data-autofocus
-                onClick={() => setShowPaxConfirm(false)}
+                disabled={modSaving}
+                onClick={() => setShowChangeConfirm(false)}
                 className="min-h-11 rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700"
               >
-                {t('common:back')}
+                {t('common:cancel')}
               </button>
             </div>
           </div>

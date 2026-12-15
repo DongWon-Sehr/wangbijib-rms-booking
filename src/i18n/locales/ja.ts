@@ -262,8 +262,11 @@ export const ja = {
     depositVoidedNotice: '仮押さえは解除されました。利用可能枠が戻るまで、カード会社により3〜7営業日かかる場合があります。',
     depositPartialReleaseNotice: 'キャンセル料として ${{charged}} USD が請求され、仮押さえの残り ${{released}} USD は解除されました。その分の利用可能枠が戻るまで、カード会社により3〜7営業日かかる場合があります。',
     depositRetainedNotice: '人数を減らした後も、当初のデポジット仮押さえ額（${{amount}} USD）は変わらず、通常どおりご来店いただければ全額解除されます（請求なし）。',
-    paxDecreaseConfirmTitle: '人数を減らしますか？',
-    paxDecreaseConfirmSave: '変更を保存',
+    changeConfirmTitle: '予約を変更しますか？',
+    changeConfirmBody: '以下の内容で予約を変更します。',
+    changeConfirmSubmit: '変更する',
+    changeConfirmDateTime: 'ご来店日時',
+    changeConfirmNotes: 'ご要望',
     depositStatusLabels: {
       PENDING: 'お支払い待ち',
       AUTHORIZED: '仮押さえ中',

@@ -262,8 +262,11 @@ export const ko = {
     depositVoidedNotice: '가승인이 해제되었습니다. 카드 한도 복구까지 카드사에 따라 영업일 3~7일이 걸릴 수 있습니다.',
     depositPartialReleaseNotice: '취소 위약금 ${{charged}} USD가 청구되었고, 나머지 가승인 ${{released}} USD는 해제되었습니다. 해제된 금액의 카드 한도 복구까지 카드사에 따라 영업일 3~7일이 걸릴 수 있습니다.',
     depositRetainedNotice: '기존 보증금 가승인 금액(${{amount}} USD)은 인원 축소 후에도 변동 없이 유지되며, 정상 방문 시 전액 해제(청구 없음)됩니다.',
-    paxDecreaseConfirmTitle: '인원을 줄이시겠습니까?',
-    paxDecreaseConfirmSave: '변경 저장',
+    changeConfirmTitle: '예약을 변경하시겠습니까?',
+    changeConfirmBody: '아래 내용으로 예약을 변경합니다.',
+    changeConfirmSubmit: '변경',
+    changeConfirmDateTime: '방문 일시',
+    changeConfirmNotes: '요청사항',
     depositStatusLabels: {
       PENDING: '결제 대기',
       AUTHORIZED: '가승인 유지',

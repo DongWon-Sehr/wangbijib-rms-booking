@@ -39,6 +39,7 @@ test('<=8: book -> confirmation -> find -> /r/:token fresh context -> modify -> 
   await other.locator('#mod-slot').selectOption(next.slot);
   await other.locator('#mod-notes').fill('QA live: high chair please');
   await other.getByRole('button', { name: 'Save' }).click();
+  await other.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
   await expect(other.getByRole('status').first()).toContainText('Your reservation has been updated');
   await expect(other.getByTestId('manage-datetime')).toContainText(next.date);
   await expect(other.getByTestId('manage-datetime')).toContainText(next.slot);

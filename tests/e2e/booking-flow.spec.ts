@@ -683,6 +683,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await page.locator('#mod-pax').fill('4');
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
   await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
   await expect(page.getByTestId('manage-datetime')).toContainText('7:00 PM');
   await expect(page.getByTestId('manage-pax')).toHaveText('4');
@@ -759,6 +760,7 @@ test('direct /r/:token entry in a fresh context gets a Turnstile-backed session 
   await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
   await slotSelect.selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
 
   await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
   await expect(page.getByTestId('manage-datetime')).toContainText(newLabel); // e.g. "Wed, Dec 9", never 12/9
@@ -1002,6 +1004,7 @@ test('manage: VERSION_CONFLICT reloads and refills the modify form', async ({ pa
   await page.getByRole('button', { name: 'Modify Reservation' }).click();
   await page.locator('#mod-pax').fill('3');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
 
   await expect(page.getByRole('alert')).toContainText('updated elsewhere');
   await expect(page.locator('#mod-pax')).toHaveValue('6');
@@ -1010,6 +1013,7 @@ test('manage: VERSION_CONFLICT reloads and refills the modify form', async ({ pa
 
   await page.locator('#mod-pax').fill('4');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
   await expect(page.getByTestId('manage-pax')).toHaveText('4');
 });
 
@@ -1289,15 +1293,25 @@ test('manage: deposit section, penalty branch hint, D-2 date lock and pax-decrea
   await page.locator('#mod-pax').fill('6');
   await expect(page.getByTestId('pax-decrease-banner')).toContainText('$200 USD');
 
-  // Saving a decrease goes through the confirm modal first (booking-spec.md 4.2).
+  // Saving goes through the change confirm dialog: changed fields only, plus the kept-hold notice (booking-spec.md 4.2).
   await page.locator('#mod-slot').selectOption('19:00');
-  await page.getByRole('button', { name: 'Save' }).click();
-  const confirm = page.getByTestId('pax-decrease-modal');
+  const save = page.getByRole('button', { name: 'Save' });
+  await save.click();
+  const confirm = page.getByRole('dialog', { name: 'Change your reservation?' });
+  await expect(confirm.getByTestId('change-row-pax')).toHaveText(/12\s*→\s*6/);
+  await expect(confirm.getByTestId('change-row-datetime')).toContainText('7:00 PM');
+  await expect(confirm.getByTestId('change-row-notes')).toHaveCount(0);
   await expect(confirm).toContainText('$200 USD');
-  await confirm.getByRole('button', { name: 'Back' }).click();
+  await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(confirm).toHaveCount(0);
-  await page.getByRole('button', { name: 'Save' }).click();
-  await confirm.getByRole('button', { name: 'Save changes' }).click();
+  await expect(save).toBeFocused();
+  await expect(page.locator('#mod-pax')).toHaveValue('6');
+  await save.click();
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  await save.click();
+  await confirm.getByRole('button', { name: 'Change' }).click();
   await expect(page.getByRole('status')).toContainText('Your reservation has been updated');
 });
 
@@ -1319,6 +1333,7 @@ async function saveModify(page: Page, pax: string) {
   await page.locator('#mod-pax').fill(pax);
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
 }
 
 test('9+ modify: pax increase -> AdditionalDepositModal -> stub PayPal re-authorization -> two-holds notice', async ({
@@ -1333,6 +1348,7 @@ test('9+ modify: pax increase -> AdditionalDepositModal -> stub PayPal re-author
   await expect(page.getByTestId('pax-reauth-notice')).toContainText('$200 USD');
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
 
   const modal = page.getByTestId('additional-deposit-modal');
   await expect(modal).toBeVisible();
@@ -1389,6 +1405,7 @@ test('9+ modify: date past the hold validity shows the pre-notice and a DATE_EXP
   await expect(page.getByTestId('date-reauth-notice')).toContainText('new card hold');
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
   const modal = page.getByTestId('additional-deposit-modal');
   await expect(modal.getByTestId('reauth-summary')).toContainText('released right away');
   await expect(modal.getByTestId('reauth-new')).toHaveText('$100 USD');
@@ -1442,6 +1459,7 @@ test('modify: MODIFY_RESTRICTED_PENALTY_WINDOW resets the date and shows the con
   await page.locator('#mod-date').fill(kstYmd(5));
   await page.locator('#mod-slot').selectOption('19:00');
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByTestId('change-confirm-modal').getByRole('button', { name: 'Change' }).click();
   const banner = page.getByTestId('action-banner');
   await expect(banner).toContainText("Date can't be changed from 2 days before your visit");
   await expect(banner.getByRole('link')).toHaveAttribute('href', 'mailto:wangbijib@gmail.com');
