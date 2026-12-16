@@ -587,6 +587,16 @@ export function ManageDetailPage() {
             </a>
           </div>
         )}
+        {/* The promotion the guest booked with (kept on the reservation); English in every language, like the mails. */}
+        {detail.promoText && detail.status === 'CONFIRMED' && (
+          <p
+            className="border-t border-stone-100 pt-3 text-base font-semibold text-[#B03A0A]"
+            data-testid="manage-promo"
+            translate="no"
+          >
+            {detail.promoText}
+          </p>
+        )}
       </div>
 
       {detail.depositStatus !== 'NA' && (

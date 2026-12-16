@@ -2281,6 +2281,19 @@ test('manage: LEGACY_PENDING past the online deadline asks the guest to contact 
   await expect(page.getByRole('button', { name: '예약금 결제하기' })).toHaveCount(0);
 });
 
+test('manage: the promotion the guest booked with shows in English under the card, only when set', async ({ page }) => {
+  await mockBookingApi(page, { manageOverrides: { promoText: 'Free Grilling Cheese on BBQ meat orders' } });
+  await page.goto('/r/tok-v1?lang=ko');
+  await expect(page.getByTestId('manage-promo')).toHaveText('Free Grilling Cheese on BBQ meat orders');
+});
+
+test('manage: no promotion line without one', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/r/tok-v1');
+  await expect(page.getByTestId('manage-code')).toBeVisible();
+  await expect(page.getByTestId('manage-promo')).toHaveCount(0);
+});
+
 test('manage: AUTH_FAILED after the modify cutoff shows no retry action', async ({ page }) => {
   await mockBookingApi(page, {
     initial: { pax: 12 },
