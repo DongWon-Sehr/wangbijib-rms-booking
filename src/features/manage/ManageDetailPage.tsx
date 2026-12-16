@@ -48,6 +48,7 @@ const DEPOSIT_BADGE: Record<string, string> = {
   TRANSFERRED: 'bg-stone-200 text-stone-700',
   CARD_SAVED: 'bg-stone-200 text-stone-700',
   AUTH_FAILED: 'bg-red-100 text-red-900',
+  LEGACY_PENDING: 'bg-red-100 text-red-900',
 };
 
 const contactMailLink = <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />;
@@ -131,7 +132,7 @@ export function ManageDetailPage() {
     setPendingReauth(next);
   };
 
-  // AUTH_FAILED: a PATCH with only the version opens a new checkout (reason DEPOSIT_RETRY).
+  // AUTH_FAILED / LEGACY_PENDING: a PATCH with only the version opens a new checkout (reason DEPOSIT_RETRY).
   const handleDepositRetry = async () => {
     if (!token || !detail) return;
     setModSaving(true);
@@ -632,14 +633,21 @@ export function ManageDetailPage() {
               <p className="text-xs leading-relaxed text-stone-700">{t('manage:depositCardSavedNotice')}</p>
             </>
           )}
-          {detail.depositStatus === 'AUTH_FAILED' && detail.status === 'CONFIRMED' && detail.canModify && (
+          {/* Legacy deposit past its online deadline: the guest contacts the restaurant (API sends no deadline). */}
+          {detail.depositStatus === 'LEGACY_PENDING' && detail.status === 'CONFIRMED' && !detail.depositRetryDeadline && (
+            <p role="alert" data-testid="deposit-legacy-contact" className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900">
+              <Trans i18nKey="manage:depositLegacyPendingContact" components={{ mail: contactMailLink }} />
+            </p>
+          )}
+          {(detail.depositStatus === 'AUTH_FAILED' || (detail.depositStatus === 'LEGACY_PENDING' && detail.depositRetryDeadline)) &&
+            detail.status === 'CONFIRMED' && detail.canModify && (
             <div
               role="alert"
-              data-testid="deposit-auth-failed"
+              data-testid={detail.depositStatus === 'LEGACY_PENDING' ? 'deposit-legacy-pending' : 'deposit-auth-failed'}
               className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
             >
               <p>
-                {t('manage:depositAuthFailedAlert', {
+                {t(detail.depositStatus === 'LEGACY_PENDING' ? 'manage:depositLegacyPendingAlert' : 'manage:depositAuthFailedAlert', {
                   // The deadline is 00:00; shown as 11:59 PM of the day before so the date reads as the last day.
                   date: detail.depositRetryDeadline
                     ? formatKstDateTime(new Date(Date.parse(detail.depositRetryDeadline) - 60_000).toISOString(), i18n.language)
@@ -653,7 +661,9 @@ export function ManageDetailPage() {
                 onClick={() => void handleDepositRetry()}
                 className="min-h-11 w-full rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
               >
-                {modSaving ? t('common:loading') : t('manage:depositRetryButton')}
+                {modSaving
+                  ? t('common:loading')
+                  : t(detail.depositStatus === 'LEGACY_PENDING' ? 'manage:depositLegacyPayButton' : 'manage:depositRetryButton')}
               </button>
             </div>
           )}

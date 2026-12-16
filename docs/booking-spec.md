@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.68
-**최근작성일:** 2026.12.16 01:42:55
+**버전:** Draft 0.69
+**최근작성일:** 2026.12.16 08:52:59
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -311,6 +311,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
     - `TRANSFERRED`: 회색 (`Moved to new booking` — 지점 이동으로 보증금 홀드가 새 예약으로 그대로 옮겨짐, 청구·해제 없음)
     - `CARD_SAVED`: 회색 (`Card Saved` — Stripe 카드만 등록되고 아직 잡힌 금액 없음). 가승인 예정 금액(`depositHoldAmountUsd`)과 예정 일시(`depositHoldAt`, 한국 시간), "아직 잡힌 금액 없음 · 방문 3일 전 가승인 · 그 전 취소는 무료" 안내를 표시한다. `cancellationPreview` 가 `null` 이므로 취소 모달은 위약금 안내 없는 단순 확인이다. 인원 증가는 새 결제 없이 바로 반영되므로 변경 폼의 새 가승인 사전 안내(`pax-reauth-notice`)를 띄우지 않는다.
     - `AUTH_FAILED`: 빨강 (`Hold Failed` — 등록한 카드로 가승인하지 못함). 변경 가능(`canModify`)한 확정 예약이면 보증금 영역에 빨간 `role="alert"` 안내("We could not place the deposit hold on your saved card. Please enter your card details again by {날짜} (Korea time). If the hold is not placed by then, your reservation will be cancelled automatically, free of charge." — 날짜는 `depositRetryDeadline`(방문 2일 전 00:00)에서 1분을 뺀 "방문 3일 전 11:59 PM" 으로 표시)와 버튼 하나(`Enter Card Details Again`)를 표시한다. 버튼은 `PATCH /public/manage/:token` 을 `{ version }` 만 담아 보내고, 응답(`requiresAdditionalDeposit: true`, `reauthorizationReason: "DEPOSIT_RETRY"`)으로 4.2절의 재가승인 결제 창을 연다. 변경 마감 후에는 배지만 보인다.
+    - `LEGACY_PENDING` (v0.10.0, API 0.16.0): 빨강 (`Deposit Due` / 보증금 결제 대기 — 이전 홈페이지에서 받은 9인 이상 예약인데 보증금을 내지 않음). `depositRetryDeadline` 이 있고 변경 가능한 확정 예약이면 `AUTH_FAILED` 와 같은 자리·같은 흐름(`deposit-legacy-pending`)으로 안내 "You booked on our previous website, and the deposit for this reservation has not been paid yet. Please pay the deposit with the button below by {날짜} (Korea time). If it is not paid by then, your reservation will be cancelled automatically, free of charge." 와 버튼 `Pay Deposit` 을 표시하고, 결제 창의 회색 안내(`reauth-retry-notice`)는 "이전 홈페이지 예약의 보증금 $X USD 를 가승인" 문구로 바뀐다. 결제 후에는 일반 예약과 같다(`AUTHORIZED` / `CARD_SAVED`). 기한이 지나 `depositRetryDeadline` 이 `null` 이면 버튼 없이 매장 문의 안내(`deposit-legacy-contact`, `wangbijib@gmail.com` 링크)만 보인다. 5개 언어. 결제 링크 메일(`LEGACY_DEPOSIT_PENDING`)의 버튼이 이 화면으로 온다.
   - **보증금 가승인액(`totalAuthorizedAmountUsd`) 및 만료일(`depositExpiresAt`) 표시:**
     - 구체화: `depositStatus !== "NA"`이면 상세 카드 아래에 보증금 영역(상태 배지, 가승인액, `AUTHORIZED`일 때 만료일 KST, `payments[].capturedAmountUsd` 합계가 0보다 크면 청구 금액)을 표시한다. 인원 축소 유지 안내는 `depositStatus === "AUTHORIZED"`이고 현재 인원 기준 보증금(차등 공식)이 `totalAuthorizedAmountUsd`보다 작을 때 표시한다.
     - 예약당 활성 가승인은 항상 1건이며, 보증금 영역 상단에 그 가승인액(`${totalAuthorizedAmountUsd} USD`)을 대표 금액으로, 가승인 만료 예정일(`depositExpiresAt`, KST)을 보조 정보로 표시한다.
