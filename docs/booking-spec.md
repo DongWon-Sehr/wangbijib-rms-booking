@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.70
-**최근작성일:** 2026.12.16 10:21:06
+**버전:** Draft 0.71
+**최근작성일:** 2026.12.16 17:02:18
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -132,7 +132,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **공휴일 표시:** 선택한 날짜의 `availability` 응답이 `isPublicHoliday: true`이면 날짜 선택 카드 제목 줄에 작은 `Public holiday` 라벨을 표시한다. 공휴일 이름(`holidayName`, 공공데이터 특일 정보의 한글 공식 명칭)은 `src/utils/holiday.ts` 의 대응표로 화면 언어에 맞게 바꿔 병기한다(예: `기독탄신일` → `Public holiday · Christmas`, 한국어 화면 `공휴일 · 크리스마스`; `대체공휴일(설날)` → `Substitute holiday · Lunar New Year (Seollal)`; 선거일·임시공휴일 포함, 2020~2027년 피드의 모든 이름 확인). 대응표에 없는 이름은 한국어 화면에서만 원문을 붙이고 다른 언어는 `Public holiday` 만 보인다(2026.12.14). 라벨은 안내용이며 선택 가능 여부는 `slots[]` 결과를 그대로 따른다.
 
 #### 3) 시간 슬롯(`slotTime`) 선택
-백엔드가 `bookingMode`, `branch_operating_hours`(`operatingHours`), `slot_overrides`, 지점 슬롯 목록(`slot_defaults`), `bookingCutoffHours`(방문 6시간 전 마감), 현재 점유 팀 수를 모두 평가한 `slots[]` 결과를 레스토랑 도메인에 맞춘 **`Lunch (~4:50 PM)` / `Dinner (5:00 PM~)`** 2개 탭(항상 표시, 미운영·마감 상태만 병기)으로 나누고 탭 안은 시간별 행으로 렌더링한다. 슬롯은 **10분 단위** (`11:30`, `11:40`, …)이며 현재 슬롯당 기본 1팀이므로(`remainingTeams`는 대부분 `0` 또는 `1`), 시간별 행 안에 모바일 3열·데스크톱 6열 버튼으로 배치한다. 브레이크타임 구간 슬롯은 섹션 내/경계에 다국어 `BREAK_TIME` 배지로 명확히 표시한다. *(한국 공휴일(`public_holidays`)에는 `holiday_uses_sunday_hours`가 켜진 지점만 일요일 운영시간으로 평가되고 그 외 지점은 평소 요일 운영시간을 따르며, 특정 날짜의 휴무·특별 운영은 그 뒤 지점별 `slot_overrides`로 반영된다.)*
+백엔드가 `bookingMode`, `branch_operating_hours`(`operatingHours`), `slot_overrides`, 지점 슬롯 목록(`slot_defaults`), `bookingCutoffHours`(방문 6시간 전 마감), 현재 점유 팀 수를 모두 평가한 `slots[]` 결과를 레스토랑 도메인에 맞춘 **`Lunch (~4:50 PM)` / `Dinner (5:00 PM~)`** 2개 탭(항상 표시, 미운영·마감 상태만 병기)으로 나누고 탭 안은 시간별 행으로 렌더링한다. 슬롯은 **10분 단위** (`11:30`, `11:40`, …)이며 현재 슬롯당 기본 1팀이므로(`remainingTeams`는 대부분 `0` 또는 `1`), 시간별 행 안에 모바일 3열·데스크톱 6열 버튼으로 배치한다. 브레이크타임 구간 슬롯은 섹션 내/경계에 다국어 `BREAK_TIME` 배지로 명확히 표시한다. *(한국 공휴일(`public_holidays`)에는 전 지점이 일요일 운영시간으로 평가되며(API 0.21.0), 특정 날짜의 휴무·특별 운영(공휴일 예외 포함)은 그 뒤 지점별 `slot_overrides`로 반영된다.)*
 
 - `GET /public/branches/:slug/availability`는 지점 휴무일(`isClosed = true`)이거나 운영시간(`openTime..closeTime`) 밖인 슬롯(예: 종로점 주말 `17:00` 이전 슬롯)을 응답 목록에서 자연스럽게 제외(미노출)하며, 브레이크타임 구간(`breakStartTime <= slotTime < breakEndTime`) 슬롯은 `status: "BREAK_TIME"`으로 반환한다.
 - 시간 슬롯은 종료 시각을 표기하지 않고 **방문 시작 시각(`11:30`, `18:30`)만 단독 표기** 하여 이용 시간 오해를 방지한다.

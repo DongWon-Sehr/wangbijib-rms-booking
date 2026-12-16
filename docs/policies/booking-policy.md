@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 고객 서비스 정책 및 프론트엔드 가드레일  
-**버전:** Draft 0.20  
-**최근작성일:** 2026.12.16 01:42:55
+**버전:** Draft 0.21  
+**최근작성일:** 2026.12.16 17:02:18
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 문서:** [고객 예약 프론트엔드 설계서 (booking-spec.md)](../booking-spec.md)
 
@@ -32,7 +32,7 @@
 
 ### 1.4 지점 운영 상태 및 워크인 안내
 - **지점 예약 모드(`bookingMode`) 및 워크인 전용 지점:** `GET /api/v1/public/branches`는 통합 다국어 JSONB 맵(`nameI18n`, `descriptionI18n`, `promoTextI18n`)과 **`bookingMode: "ONLINE" | "WALK_IN_ONLY"`** 를 반환하며, `HIDDEN` 상태 지점은 API 응답에서 제외되어 고객 화면에 노출되지 않는다. `bookingMode = "WALK_IN_ONLY"`인 지점(예: **왕비집 명동본점**, `myeongdong-main`)은 현장 워크인(Walk-in) 고객만 받으며 온라인 예약을 지원하지 않는다. 프론트엔드에서 워크인 전용 안내와 비활성 버튼(`Not Available`)이 포함된 카드를 노출한다.
-- **운영 시간·브레이크타임·휴무 기준:** 지점별 요일 운영시간(`branch_operating_hours`: 요일별 `isClosed`, `openTime`~`closeTime`, 브레이크타임 `breakStartTime`~`breakEndTime`), 지점별 슬롯 목록(`slot_defaults`, 10분 단위) 및 날짜 지정 슬롯 오버라이드(`slot_overrides`)를 기준으로 가용 슬롯을 산출한다. 휴무일 및 운영시간(`openTime..closeTime`) 외 슬롯은 예약 목록에서 자동 미노출되며, 브레이크타임 구간(`breakStartTime <= slotTime < breakEndTime`) 슬롯은 `BREAK_TIME` 상태로 비활성 안내된다. *(한국 공휴일(`public_holidays`, 공공데이터포털 특일정보 자동 동기화 + 본사 수동 관리)에는 공휴일 일요일 운영 설정(`holiday_uses_sunday_hours`)이 켜진 지점만 일요일 운영시간을 적용하고, 그 외 지점은 평소 요일 운영시간을 따른다. 특정 날짜의 휴무·단축·특별 운영은 그 뒤 지점별 `slot_overrides`로 관리한다. 고객 날짜 선택기에는 공휴일에 `Public holiday` 라벨(`holidayName` 병기)이 안내용으로 표시된다.)*
+- **운영 시간·브레이크타임·휴무 기준:** 지점별 요일 운영시간(`branch_operating_hours`: 요일별 `isClosed`, `openTime`~`closeTime`, 브레이크타임 `breakStartTime`~`breakEndTime`), 지점별 슬롯 목록(`slot_defaults`, 10분 단위) 및 날짜 지정 슬롯 오버라이드(`slot_overrides`)를 기준으로 가용 슬롯을 산출한다. 휴무일 및 운영시간(`openTime..closeTime`) 외 슬롯은 예약 목록에서 자동 미노출되며, 브레이크타임 구간(`breakStartTime <= slotTime < breakEndTime`) 슬롯은 `BREAK_TIME` 상태로 비활성 안내된다. *(한국 공휴일(`public_holidays`, 공공데이터포털 특일정보 자동 동기화 + 본사 수동 관리)에는 전 지점이 일요일 운영시간을 적용한다(API 0.21.0). 특정 날짜의 휴무·단축·특별 운영(공휴일 예외 포함)은 그 뒤 지점별 `slot_overrides`로 관리한다. 고객 날짜 선택기에는 공휴일에 `Public holiday` 라벨(`holidayName` 병기)이 안내용으로 표시된다.)*
 - **워크인 방문 안내:** 희망 날짜·시간대의 온라인 예약 슬롯이 모두 마감되었더라도 현장 대기를 통한 워크인(Walk-in) 방문이 가능함을 안내한다.
 
 ---
