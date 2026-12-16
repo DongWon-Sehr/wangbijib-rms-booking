@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.69
-**최근작성일:** 2026.12.16 08:52:59
+**버전:** Draft 0.70
+**최근작성일:** 2026.12.16 10:21:06
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -166,7 +166,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | 필드 | 필수 | 검증 및 UX 규칙 |
 |---|---|---|
 | 이름 (`guestName`) | 필수 | **영문만 허용** — 앞뒤 공백 제거·연속 공백 1칸 정규화 후 2~50자, 영문 대소문자·공백·점(`.`)·하이픈(`-`)·아포스트로피(`'`)만, 첫 글자는 영문(API 1.2절 규칙과 동일, 서버에서도 재검증). `placeholder: "John Smith"`, 입력란 아래 안내문 `Please enter your name in English letters (as on your passport).`(각 언어 화면에 같은 뜻으로 번역). 허용 외 문자 입력 시 즉시 인라인 에러 `Please use English letters only (e.g., Jose instead of José).` 표시, 자동 변환하지 않음. 예약 후 고객이 이름을 변경할 수 없다(제출 전 이름 확인 화면은 구현 예정 — 현재는 이메일 미리보기 줄만 표시) |
-| 이메일 (`guestEmail`) | 필수 | RFC 기본 형식 검증 + 아이디 입력칸과 **검색형 도메인 드롭다운** (공통 `Combobox`: 입력하면 도메인 필터링, 예: `gm` → `gmail.com`. `직접 입력`(Custom domain) 항목은 필터와 상관없이 **항상 목록 맨 아래에 고정 표시**, 목록이 길어 스크롤되어도 보임) + **경량 Damerau-Levenshtein (거리 ≤ 2) 도메인 오타 감지** — **15개 글로벌·아시아 주요 도메인** (`gmail.com`, `icloud.com`, `yahoo.com`, `hotmail.com`, `outlook.com`, `live.com`, `me.com`, `yahoo.co.jp`, `yahoo.com.tw`, `qq.com`, `163.com`, `naver.com`, `daum.net`, `hanmail.net`, `protonmail.com`) 대상 매칭으로 일본·대만·홍콩·싱가포르·서구권 고객 오타(예: `gmial.com`, `yaho.co.jp`, `yahoo.con.tw`, `icloud.con`)를 감지. 오타 의심 시 "Did you mean `user@gmail.com`?" 원클릭 교정 버튼 노출(제출 자체는 차단하지 않음) |
+| 이메일 (`guestEmail`) | 필수 | RFC 기본 형식 검증 + 아이디 입력칸과 **검색형 도메인 드롭다운** (공통 `Combobox`: 입력하면 도메인 필터링, 예: `gm` → `gmail.com`. `직접 입력`(Custom domain) 항목은 필터와 상관없이 **항상 목록 맨 아래에 고정 표시**, 목록이 길어 스크롤되어도 보임) + **경량 Damerau-Levenshtein (거리 ≤ 2) 도메인 오타 감지** — **15개 글로벌·아시아 주요 도메인** (`gmail.com`, `icloud.com`, `yahoo.com`, `hotmail.com`, `outlook.com`, `live.com`, `me.com`, `yahoo.co.jp`, `yahoo.com.tw`, `qq.com`, `163.com`, `naver.com`, `daum.net`, `hanmail.net`, `protonmail.com`) 대상 매칭으로 일본·대만·홍콩·싱가포르·서구권 고객 오타(예: `gmial.com`, `yaho.co.jp`, `yahoo.con.tw`, `icloud.con`)를 감지. 입력 도메인과 후보가 **마지막 라벨만 다르고 둘 다 2글자** 이면 입력 쪽 라벨을 브라우저 내장 국가 목록(`Intl.DisplayNames` region)으로 확인해, 실제 국가 코드면 오타로 보지 않는다(예: `yahoo.com.hk`·`yahoo.com.sg`·`yahoo.co.uk` 는 제안 없음, `yahoo.com.tq` → `yahoo.com.tw` 제안). 오타 의심 시 "Did you mean `user@gmail.com`?" 원클릭 교정 버튼 노출(제출 자체는 차단하지 않음) |
 | 전화번호 (`guestPhone`) | 필수 | **전체 국가 검색 가능 국가코드 선택기** (공통 `Combobox` 검색형, 목록에 없는 국가 번호도 입력값 그대로 사용) (`+82`, `+1`, `+81`, `+86`, **`+886` 대만**, `+65`, `+852`, `+44` 등 전 세계 ISO 국가명·국가번호 검색 지원) + 숫자 입력, 안내문(`Your mobile phone number with country code.`), **E.164 정규화** (`+886912345678` 등) 검증·전송 |
 | 요청사항 (`notes`) | 선택 | 최대 500자, 알레르기·유아의자·좌석 요청 안내 placeholder |
 | **예약 정책 및 개인정보 동의** (`policyAgreed`, `policyVersion`) | 필수 | *"I understand that I must arrive within 10 minutes of my reservation time, and arriving later may result in cancellation."* + 신규 6시간 / 셀프 변경 30분 / 셀프 취소 1분 마감 정책 + 개인정보 최소 수집·국외 이전(Cloudflare/PayPal/Brevo/OCI)·보관 기간(방문일 기준 1년 자동 마스킹, 결제 증빙 5년 분리 보관) 동의. 9인 이상일 때 보증금 가승인, 정상 방문 시 해제 기준(매장 수동 즉시 해제 또는 방문 예정일 후 2일 이내 노쇼 미처리 시 자동 해제·청구 `$0`) 및 해제 후 카드 한도 복구 소요(영업일 3~7일), **KST 기준 4단계 취소·노쇼 위약금(`D-3` 이전 0% / `D-2` 50% / `D-1`·당일·노쇼 100%, 원래 총 가승인액 기준)**, **인원 축소 시 기존 보증금 유지(감액·자동 해제 없음)** 및 **`D-2` 이후 날짜 변경 셀프 제한** 약관 항목 추가 체크. 전문 보기 모달 제공 — 전문 보기 모달은 4개 항목(도착·지각, 신규 예약 마감(시간 수치 없이 안내)·변경 30분·취소 1분 마감, 고객당 1건, 최소 수집·1년 후 비식별화·결제 기록 5년 보관·국외 처리 수탁사 Cloudflare/PayPal/Brevo/Oracle Cloud)을 표시한다(2026.12.14 고지 추가, `policyVersion` `2026-12-v2`, [booking-policy.md](policies/booking-policy.md) 기준). 모달의 닫기 버튼을 누르면 동의 체크박스가 체크된다 |
