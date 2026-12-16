@@ -2276,9 +2276,9 @@ test('manage: LEGACY_PENDING past the online deadline asks the guest to contact 
     deposit: { depositStatus: 'LEGACY_PENDING', depositRetryDeadline: null },
   });
   await page.goto('/r/tok-v1?lang=ko');
-  await expect(page.getByTestId('deposit-legacy-contact')).toContainText('이전 홈페이지에서 하신 예약으로, 보증금 결제가 아직 완료되지 않았습니다.');
+  await expect(page.getByTestId('deposit-legacy-contact')).toContainText('이전 홈페이지에서 하신 예약으로, 예약금 결제가 아직 완료되지 않았습니다.');
   await expect(page.getByTestId('deposit-legacy-pending')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '보증금 결제하기' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '예약금 결제하기' })).toHaveCount(0);
 });
 
 test('manage: AUTH_FAILED after the modify cutoff shows no retry action', async ({ page }) => {
