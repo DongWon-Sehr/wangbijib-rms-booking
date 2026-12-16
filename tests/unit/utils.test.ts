@@ -39,6 +39,13 @@ describe('emailTypo', () => {
     expect(suggestEmailCorrection('jane@gmail.com')).toBeNull();
     expect(suggestEmailCorrection('ceo@custom-company.org')).toBeNull();
   });
+
+  it('does not flag the same domain under another real country code', () => {
+    expect(suggestEmailCorrection('jimmy1m34@yahoo.com.hk')).toBeNull();
+    expect(suggestEmailCorrection('lee@yahoo.com.sg')).toBeNull();
+    expect(suggestEmailCorrection('tom@yahoo.co.uk')).toBeNull();
+    expect(suggestEmailCorrection('mei@yahoo.com.tq')).toBe('mei@yahoo.com.tw');
+  });
 });
 
 describe('phone utils', () => {
