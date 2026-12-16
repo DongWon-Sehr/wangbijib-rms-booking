@@ -1605,7 +1605,27 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /** Hard delete a reservation and its logs, payments and jobs (ADMIN). 409 CONFLICT while a deposit is held, kept or being paid */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         /** Update reservation details with optimistic locking (MANAGER+) */
@@ -2208,6 +2228,7 @@ export interface paths {
                                 counts: {
                                     bouncedEmails: number;
                                     failedTelegram: number;
+                                    unpaidDeposits: number;
                                     pendingApprovalUsers: number;
                                 };
                             };
@@ -2235,7 +2256,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    category?: "bouncedEmails" | "failedTelegram" | "pendingApprovalUsers";
+                    category?: "bouncedEmails" | "failedTelegram" | "unpaidDeposits" | "pendingApprovalUsers";
                     limit?: number;
                 };
                 header?: never;
@@ -2255,7 +2276,7 @@ export interface paths {
                                 items: {
                                     id: string;
                                     /** @enum {string} */
-                                    category: "bouncedEmails" | "failedTelegram" | "pendingApprovalUsers";
+                                    category: "bouncedEmails" | "failedTelegram" | "unpaidDeposits" | "pendingApprovalUsers";
                                     reservationId: string | null;
                                     reservationCode: string | null;
                                     branchId: string | null;
@@ -2318,6 +2339,7 @@ export interface paths {
                                     branchNameKo: string | null;
                                     summary: string;
                                     occurredAt: string;
+                                    isRead: boolean;
                                 }[];
                             };
                         };
@@ -2327,40 +2349,6 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/notifications/activity/seen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark reservation activity feed as seen for current admin */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2999,6 +2987,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reservations/{id}/deposit/legacy-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a LEGACY_PENDING deposit as paid on the old Squarespace link (ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        amountUsd: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                /** Format: uuid */
+                                paymentId: string;
+                                capturedAmountUsd: number;
+                                /** @enum {string} */
+                                depositStatus: "CAPTURED";
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webhooks/paypal": {
         parameters: {
             query?: never;
@@ -3267,7 +3309,6 @@ export interface paths {
                         maxPax?: number;
                         /** @enum {string} */
                         bookingMode?: "ONLINE" | "WALK_IN_ONLY" | "HIDDEN";
-                        holidayUsesSundayHours?: boolean;
                     };
                 };
             };
@@ -3429,7 +3470,6 @@ export interface paths {
                         maxAdvanceDays?: number;
                         /** @enum {string} */
                         bookingMode?: "ONLINE" | "WALK_IN_ONLY" | "HIDDEN";
-                        holidayUsesSundayHours?: boolean;
                         telegramChatId?: string | null;
                     };
                 };
