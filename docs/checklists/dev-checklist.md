@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.59
-**최근작성일:** 2026.12.17 01:09:32
+**버전:** Draft 0.60
+**최근작성일:** 2026.12.17 14:14:12
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -12,7 +12,7 @@
 >
 > **이전 기록 (2026.12.08 기준):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #37(2026.12.07)에 #29~#36(공용 하단 선택 바, 결제 만료 복귀, Step 4 동의 게이팅·홀드 재사용/해제, `StatusPage`·ja/zh 언어, 한국 표준시 안내, 12시간제·월 이름 날짜·`Current time` 칩) 포함. 이어서 2026.12.07 운영 릴리스(#49): #42(Step 4 카드 버튼만 표시 + 카드 발급 국가 플로팅 안내) · #43(안내 뱃지·`남은 시간` 칸 연한 호박색) · #44(Step 3 제출 버튼 Turnstile 토큰 대기 + 제출 중 로딩 표시) · #46(Step 4 자체 결제 버튼 · 안내 문구) · #47(결제 버튼 문구). 2026.12.08 운영 릴리스(#52): #50(화면 다듬기 · 카드 발급 국가 플로팅 안내 삭제) · #51(USD 단위·한국어 결제 문구·타이머 문구). 현재 `dev`와 `main` 내용이 같다. 남은 작업: 운영 컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기).
 >
-> **이전 기록 (2026.12.05~06 기준):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 셀프 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). ~~`main`(운영)은 미배포.~~ (이후 2026.12.07 첫 운영 릴리스 #37) 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 예약금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 예약금 카드, `/r/:token` 예약금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. api CORS `Access-Control-Expose-Headers: Date` 는 반영되어 시계 보정이 실제로 동작한다(2026.12.05 로컬 실제 스택에서 응답 헤더 확인). 9인+ 단체 셀프 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 가승인 예약금 셀프 취소 모달(`cancellationPreview` 위약금 경고·확인 체크·청구/해제 요약, api #40)도 반영했다. 공식 홈페이지 GNB·파비콘·글꼴 미러링(브랜드 셸, 공식 링크 같은 탭, 헤더는 Playwright 실측 값으로 정밀 일치, 푸터는 로고만)도 반영했다. 교차 도메인 분석은 보류(공식 사이트 제작자 협의). **2026.12.06:** #29(공용 하단 선택 바·입력 검증 스타일·예약금 문구)·#30(결제 만료 → Step 2 슬롯 재확인·입력 유지·맨 위 스크롤) `dev` 머지·배포 완료. `feat/booking-floating-bar`(Step 4 동의 게이팅·PayPal z-index·완료 직후 깜빡임 수정·`CopyButton` 토스트·Step 4/재가승인 화면 간결화·Step 1~3 가독성·시간 탭 남은 수 제거·Step 4 → 3 입력값 유지·결제 대기 홀드 재사용/해제(api #65 연동))는 사용자 UI 검토 후 `dev` PR로 반영. 남은 작업: 6단계 운영(`prod`) 배포·컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기 포함). 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **이전 기록 (2026.12.05~06 기준):** 0단계(Cloudflare Pages · `dev-booking.` CNAME), 1단계 고객 예약(8인 이하) + 고객 예약 관리, 4단계 신규 9인+ PayPal 가승인(`Step4DepositPayPal` · 5단계 스텝바 반영) 구현 완료 및 `https://dev-booking.wangbijib-restaurant.com` 배포 완료(`VITE_PAYPAL_CLIENT_ID` Sandbox 반영, dev에서 9인+ 신규 예약 Sandbox 흐름 검증). ~~`main`(운영)은 미배포.~~ (이후 2026.12.07 첫 운영 릴리스 #37) 관리 페이지(`/r/:token`) 직접 진입 시 가짜 Turnstile 토큰으로 `422 TURNSTILE_FAILED` 가 나던 버그는 수정됨(실제 Turnstile → 예약 세션, `401` 시 Turnstile 재실행 후 1회 재시도, E2E로 회귀 방지). 같은 작업에서 마감 후 비활성 버튼·문구, 변경 폼 슬롯 초기화·`VERSION_CONFLICT` 재입력·성공 토스트, 취소/Step 3 멱등키 재시도 규칙, `404`만 무효 링크 화면, 인원 오류 문구 분리, 누락 에러 코드 i18n, 공통 접근성 모달, 하드코딩 문구 i18n, `translate="no"` 를 반영했다. 9인+ 단체 예약금 UI 보강(Step 3 추가 동의·예상 금액, Step 4 위약금 표·동의 체크·`D-2` 경고·`wbj_pending_payment` 복구·`Date` 헤더 시계 보정·뒤로가기 확인·SDK 재시도, Step 5 예약금 카드, `/r/:token` 예약금 영역·위약금 지점 변경 안내·`D-2` 날짜 잠금·인원 축소 안내/확인 모달)도 반영했다. api CORS `Access-Control-Expose-Headers: Date` 는 반영되어 시계 보정이 실제로 동작한다(2026.12.05 로컬 실제 스택에서 응답 헤더 확인). 9인+ 단체 고객 수정(인원 `1..min(maxPax, 79)`, `AdditionalDepositModal` → `authorize-additional` 재가승인, 홀드 2건 안내, 날짜 연기 재승인 사전 안내)도 반영했다(api #34). 가승인 예약금 고객 취소 모달(`cancellationPreview` 위약금 경고·확인 체크·청구/해제 요약, api #40)도 반영했다. 공식 홈페이지 GNB·파비콘·글꼴 미러링(브랜드 셸, 공식 링크 같은 탭, 헤더는 Playwright 실측 값으로 정밀 일치, 푸터는 로고만)도 반영했다. 교차 도메인 분석은 보류(공식 사이트 제작자 협의). **2026.12.06:** #29(공용 하단 선택 바·입력 검증 스타일·예약금 문구)·#30(결제 만료 → Step 2 슬롯 재확인·입력 유지·맨 위 스크롤) `dev` 머지·배포 완료. `feat/booking-floating-bar`(Step 4 동의 게이팅·PayPal z-index·완료 직후 깜빡임 수정·`CopyButton` 토스트·Step 4/재가승인 화면 간결화·Step 1~3 가독성·시간 탭 남은 수 제거·Step 4 → 3 입력값 유지·결제 대기 홀드 재사용/해제(api #65 연동))는 사용자 UI 검토 후 `dev` PR로 반영. 남은 작업: 6단계 운영(`prod`) 배포·컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기 포함). 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -55,16 +55,16 @@
 - [x] Step 3 고객 정보 입력·확인 — 영문 이름 규칙 안내·검증
 - [x] Step 5 예약 확정 화면, "View My Reservation"
 - [x] 관리 링크 조회 `/r/:token` (4.1절) — 지점 변경 안내 문구
-- [x] 셀프 변경 (4.2절, 예약금 재승인 모달은 4단계)
-- [x] 셀프 변경 최종 확인 창: 바꾼 항목만 이전 값(취소선) → 새 값, 예약금 안내 포함, `변경`/`취소`(입력값 유지), 바뀐 항목 없으면 바로 저장 — 인원 축소 확인 모달 대체 (v0.8.0, 단위·E2E 테스트)
-- [x] 셀프 취소 — `Idempotency-Key` (4.3절)
-- [x] 이메일 주소 셀프 수정
+- [x] 고객 변경 (4.2절, 예약금 재승인 모달은 4단계)
+- [x] 고객 변경 최종 확인 창: 바꾼 항목만 이전 값(취소선) → 새 값, 예약금 안내 포함, `변경`/`취소`(입력값 유지), 바뀐 항목 없으면 바로 저장 — 인원 축소 확인 모달 대체 (v0.8.0, 단위·E2E 테스트)
+- [x] 고객 취소 — `Idempotency-Key` (4.3절)
+- [x] 고객 이메일 주소 수정
 - [x] 예약 조회 `/manage/find` (4.4절)
 - [x] 조회·링크 받기 상태 안내(v0.8.1, API 0.12.0 연동): 대상 없음·방문이 지난 예약(방문 시각 + 10분)·노쇼·만료는 `예약 정보가 없습니다`(`RESERVATION_LOOKUP_FAILED`, 이메일로 링크 받기 포함), 결제 대기는 `RESERVATION_PAYMENT_INCOMPLETE` "약 10분 뒤 새 예약" 안내 — 5개 언어, `booking-flow.spec.ts`
 - [x] UX 견고성·접근성·테스트 (6.6절) — 루트 `ErrorBoundary` + Step 4 결제 영역 `ErrorBoundary`, 흐름 검증은 Playwright 목 E2E
 - [x] Step 4 결제 전용 `ErrorBoundary` 분리 (6.6절, 2026.12.15, 앱 버전 0.6.3): 공통 `ErrorBoundary` 의 `fallback` 으로 결제 영역(재가승인 모달 포함)만 결제 오류 안내·다시 불러오기·뒤로(닫기)로 바꾸고 예약 상태는 유지, SDK `onload` 오류도 이 경계로 전달 (`booking-flow.spec.ts`)
 - [x] 관리 링크(`/r/:token`) 직접 진입(메일 링크·새 탭, 세션 미보유) 시 슬롯 조회 Turnstile 세션 오류 수정 — 공통 훅 `useBookingSession`(실제 Turnstile 토큰으로만 세션 생성, Step 2·3 `401` 시 Turnstile 재실행 후 1회 재시도)
-- [x] E2E 테스트: 세션 없이 `/r/:token` 직접 진입 → 슬롯 조회·셀프 변경 성공 확인 (목은 `manage-`·`refresh-` 토큰을 `422` 로 거부)
+- [x] E2E 테스트: 세션 없이 `/r/:token` 직접 진입 → 슬롯 조회·고객 변경 성공 확인 (목은 `manage-`·`refresh-` 토큰을 `422` 로 거부)
 - [x] 마감 경과 시 변경·취소 버튼 비활성 표시 + 정책 문구 (4.3절)
 - [x] 변경 폼: 날짜 변경 시 슬롯 초기화, 브레이크타임·마감 슬롯 비활성 표시·빈 상태, 성공 토스트, `VERSION_CONFLICT` 재조회 후 폼 재입력
 - [x] 멱등키: 취소·Step 3·PayPal 승인 `IDEMPOTENCY_IN_PROGRESS` 같은 키 재시도, `IDEMPOTENCY_MISMATCH` 키 교체(Step 3는 본문이 바뀌면 새 키)
@@ -98,7 +98,7 @@
 - [x] 결제 시간 만료 → `예약 시간 다시 확인하기` 로 Step 2 복귀(결제 대기 삭제·새 `Idempotency-Key`·가용성 재조회, 이전 시간이 `AVAILABLE` 이면 선택 유지·마감이면 해제 + `SLOT_FULL` 배너), 만료 문구에서 "좌석 해제·처음부터" 표현 제거, 재승인 모달은 `reauthExpired` + `Continue` (#30)
 - [x] 고객 문구: 위약금 표 머리글 `When`·`Charged`·`Released (not charged)`(ko `구간`·`청구`·`해제 (청구 안 됨)`), 고객 문구에 `Void` 미사용, Step 4 제목·29일 안내에서 PayPal 제거 (#29)
 - [x] Step 4 위약금 동의 게이팅 — 동의 전 PayPal 버튼 `actions.disable()`·흐림, 클릭 시 `depositConsentRequired` 안내(`role="alert"`)·체크박스 빨간 강조·포커스(`aria-invalid`), 스텁 버튼도 `aria-disabled` + 같은 안내(`inert` 제거)
-- [x] Step 4 화면 간결화: `$Y 가승인` 카드 1개(한 문장 + 3줄 취소 요약), 위약금 구간 짧은 경고, 가승인 상세·29일 안내·위약금 전체 표는 재가승인과 공유하는 닫힌 "취소·노쇼 정책 보기", 짧은 공용 동의 문구
+- [x] Step 4 화면 간결화: `$Y 가승인` 카드 1개(한 문장 + 3줄 취소 요약), 위약금 구간 짧은 경고, 가승인 상세·위약금 전체 표는 재가승인과 공유하는 닫힌 "취소·노쇼 정책 보기", 짧은 공용 동의 문구
 - [x] 재가승인(`AdditionalDepositModal`) 화면 간결화: 제목 `예약금 가승인 변경`, `현재 가승인 $X → 새 가승인 $Y` 카드 + 해제 한 문장 + 회색 메모 2줄, 사유·안전 배너·중복 금액 블록 제거, 위약금 구간 경고 단위 테스트
 - [x] Step 4 → `Back` → Step 3 입력값(이메일 도메인·직접 입력·국가번호·요청사항 포함) 유지, 새로고침 후에도 결제 대기 기록(`guestDraft`)으로 복구 (E2E)
 - [x] 결제 대기 홀드 수명 주기(api #65): 생성 응답 `pendingToken` 저장(`wbj_pending_payment`), `Back` → 재제출 시 새 `Idempotency-Key` + `resumePendingToken` 으로 같은 홀드 재사용(카운트다운 이어짐, `SLOT_FULL` 은 기존 처리), 처음부터 다시 시작 시 `POST /public/reservations/:code/release`, Step 4 `pagehide` 시 `keepalive` 해제(승인 처리 중 제외, 새로고침은 Step 3으로 복구), `409 PAYMENT_ORDER_SUPERSEDED` 안내, 이전 API·해제 오류 무시 (E2E)
@@ -111,7 +111,11 @@
 - [x] 공용 `CopyButton`(`복사` → 복사 후 `다시 복사`), 화면 위 가운데 토스트 "클립보드에 복사되었습니다"/실패 시 빨간 토스트 — Step 5 예약번호에 적용, 문구가 바뀌어도 버튼 폭 고정(두 문구를 숨겨 겹쳐 둠)
 - [x] 확정 화면 `View My Reservation` → 관리 화면 `/r/:token` 바로 열기(예약 생성·가승인 응답의 `manageToken`, 토큰 없으면 `/manage/find`)
 - [x] Step 3 9인+ 추가 동의·예상 예약금·`Continue to Deposit Hold ($XXX USD)` 버튼
-- [x] Step 4 위약금 표·동의 체크박스(버튼 활성 조건)·`D-2`~당일 경고·해제 3~7일/29일 안내·i18n
+- [x] Step 4 위약금 표·동의 체크박스(버튼 활성 조건)·`D-2`~당일 경고·해제 3~7일 안내·i18n
+- [x] Step 4 "가승인 최대 29일 유지" 안내 삭제(PayPal·Stripe 모두, 5개 언어) — 가승인은 노쇼 처리 기간(방문일 다음 날)까지만 유지되면 되므로 최대 유지기간 안내는 불필요 (v0.12.0, 단위·E2E 로 미표시 확인)
+- [x] 고객 화면의 남은 `셀프` 문구를 `온라인` 으로 교체 — ko 변경·취소 마감 경과 안내(`modifyCutoffPassed`·`cancelCutoffPassed`)·예약금 안내(`depositActiveBody` "D-2 이후 날짜 변경은 온라인으로 할 수 없으며"), en `self-modification` → `online modification` (ja·zh 는 이미 온라인) (v0.12.0, E2E 마감 문구 확인)
+- [x] 예약 마감·변경 마감·취소 마감·사전 예약 최대일 전 지점 공통 설정 대응(API 0.26.0) — 마감 문구(`policyDeadlines`·`policySections`·`modifyCutoffPassed`)를 서버 값으로 표시(`cutoffTextVars`, en 단·복수), `409 DEPOSIT_CHANGE_CONTACT_STORE` 폼 원복·문의 안내(인원 증가·예약금 재결제·날짜 연기 공통 문구), 관리 화면 날짜 선택기 최대 `max(오늘 + maxAdvanceDays, 기존 방문일)`(사이 날짜 선택 시 `DATE_OUT_OF_RANGE` 문구 표시) + 슬롯 조회 `X-Manage-Token`, Step 2 인원 상한 기타 문의 안내(`groupContactNotice`) 삭제 — 5개 언어, `booking-flow.spec.ts` (v0.12.0)
+- [x] 예약 화면 하단 문의 안내(`BookingHelpNote`, `booking:helpContactNotice`) — Step 1~5 모든 단계 하단에 오류·예약 문제 시 `wangbijib@gmail.com`(`mailto:` 링크) 문의 한 줄, 위저드 레이아웃 1곳 + Step 5, 5개 언어, `booking-flow.spec.ts` 단계별 표시 확인 (v0.12.0)
 - [x] Step 4 `wbj_pending_payment` 새로고침 복구, 뒤로가기 확인 모달(재제출 시 새 `Idempotency-Key`), SDK 로드 실패 재시도, `onCancel` 배너, 에러 코드 문구
 - [x] Step 4 서버 `Date` 헤더 시계 보정 — api CORS `Access-Control-Expose-Headers: Date` 반영 확인(로컬 실제 스택)
 - [x] Step 5 예약금 카드, `/r/:token` 예약금 영역(상태 배지·가승인액·만료일·청구액·해제/유지 안내)
@@ -130,9 +134,9 @@
 |---|---|---|
 | 지점 목록(온라인 3곳 선택 가능, `myeongdong-main` 워크인 `Not Available` 비활성) | 통과 | |
 | 8인 이하 예약 → 확정 → `/manage/find` 조회 → 새 컨텍스트 `/r/:token` 직접 진입 | 통과 | |
-| 셀프 변경(날짜·슬롯·인원·요청사항), 기존 슬롯 반환 확인 | 통과 | `BOOKING_MODIFIED` 메일 로그 |
-| 이메일 셀프 수정 → 토큰 회전(기존 링크 무효 화면) | 통과 | 새 주소로 `BOOKING_CONFIRMED` |
-| 셀프 취소(예약금 없음) | 통과 | |
+| 고객 변경(날짜·슬롯·인원·요청사항), 기존 슬롯 반환 확인 | 통과 | `BOOKING_MODIFIED` 메일 로그 |
+| 고객 이메일 수정 → 토큰 회전(기존 링크 무효 화면) | 통과 | 새 주소로 `BOOKING_CONFIRMED` |
+| 고객 취소(예약금 없음) | 통과 | |
 | 9인+ 스텁 가승인 → 예약금 영역 → 증원(10→22) 재가승인 모달(스텁) → `$200` | 통과 | |
 | 예약금 취소 `D+5` 0%(Void, 원·추가 홀드 모두 `VOIDED`) / `D+2` 50% / `D+1` 100% | 통과 | DB `reservation_payments`·`outbox_jobs` 확인 |
 | Step 3 제출 중 슬롯 마감 → `SLOT_FULL` → Step 2 슬롯 재조회 | 수정 후 통과 | 버그 #18 (캐시가 마감 슬롯을 계속 선택 가능으로 표시) |
@@ -141,7 +145,7 @@
 | 무효 관리 토큰 → 무효 링크 화면 → 예약 조회 | 통과 | |
 | 조회 오입력 중립 오류, 같은 예약번호 6번째 `429` | 통과 | |
 | ko/en 전환, 이메일 수정·취소 모달 ESC + 포커스 복귀 | 통과 | |
-| 9인+ 날짜 연기 재가승인(`DATE_EXPIRY`) | 미검증 | 가짜 홀드 29일 > 사전예약 21일이라 로컬에서 만들 수 없음(목 E2E로만 검증) |
+| 9인+ 날짜 연기 재가승인(`DATE_EXPIRY`) | 미검증 | 가짜 홀드 29일 > 사전예약 기본 21일이라 로컬에서 만들 수 없음(목 E2E로만 검증) |
 | PayPal Sandbox 실제 카드 입력(신규·재가승인) | 사용자 확인 필요 | 실제 카드 제외 범위 |
 
 ## 6. 전환

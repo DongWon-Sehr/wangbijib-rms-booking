@@ -38,3 +38,15 @@ export function needsDateReauth(newReservedDate: string, depositExpiresAt: strin
   const checkAt = Date.UTC(y!, m! - 1, d! + 2, 4 - 9);
   return checkAt > Date.parse(depositExpiresAt);
 }
+
+/** Cutoff durations for customer texts, from the server's global booking rules (same on every branch, booking-spec.md). */
+export function cutoffTextVars(
+  t: (key: string, options: { count: number }) => string,
+  rules: { bookingCutoffHours: number; modifyCutoffMinutes: number; cancelCutoffMinutes: number },
+) {
+  return {
+    bookingCutoff: t('common:hoursCount', { count: rules.bookingCutoffHours }),
+    modifyCutoff: t('common:minutesCount', { count: rules.modifyCutoffMinutes }),
+    cancelCutoff: t('common:minutesCount', { count: rules.cancelCutoffMinutes }),
+  };
+}

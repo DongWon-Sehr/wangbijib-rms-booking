@@ -14,7 +14,7 @@ import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { isValidE164, toE164 } from '../../utils/phone';
-import { calcDepositUsd, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
+import { calcDepositUsd, cutoffTextVars, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
 import { canTakeCard, type PendingDepositData } from './Step4DepositPayPal';
 import type { ConfirmedSummary } from './Step5Confirmed';
 
@@ -471,7 +471,7 @@ export function Step3GuestForm({
             </div>
             <div className="mt-4 space-y-4">
               {(
-                t('booking:policySections', { returnObjects: true }) as Array<{
+                t('booking:policySections', { returnObjects: true, ...cutoffTextVars(t, branch) }) as Array<{
                   title: string;
                   body: string;
                 }>

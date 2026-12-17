@@ -1,6 +1,7 @@
 import { CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
+import { BookingHelpNote } from '../../components/layout/BookingHelpNote';
 import { CopyButton } from '../../components/ui/CopyButton';
 import { OFFICIAL_SITE_URL } from '../../config/env';
 import { downloadReservationIcs } from '../../utils/ics';
@@ -56,7 +57,7 @@ export function Step5Confirmed() {
 
   if (!summary) {
     return (
-      <main className="mx-auto max-w-xl px-4 py-10">
+      <main className="mx-auto max-w-xl space-y-6 px-4 py-10">
         <div className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6 text-center shadow-xs">
           <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
           <h1 className="text-xl font-bold text-stone-900">{t('booking:confirmedHeading')}</h1>
@@ -80,6 +81,7 @@ export function Step5Confirmed() {
             </a>
           </div>
         </div>
+        <BookingHelpNote />
       </main>
     );
   }
@@ -198,6 +200,8 @@ export function Step5Confirmed() {
           {t('booking:backToOfficial')}
         </a>
       </div>
+
+      <BookingHelpNote />
     </main>
   );
 }

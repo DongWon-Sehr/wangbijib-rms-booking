@@ -16,7 +16,7 @@ import {
 import { useBookingSession } from '../../api/useBookingSession';
 import { Modal } from '../../components/ui/Modal';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
-import { calcDepositUsd, CONTACT_EMAIL, MAX_PUBLIC_PAX, needsDateReauth } from '../../utils/policy';
+import { calcDepositUsd, CONTACT_EMAIL, cutoffTextVars, MAX_PUBLIC_PAX, needsDateReauth } from '../../utils/policy';
 import {
   AdditionalDepositModal,
   clearPendingReauth,
@@ -63,6 +63,7 @@ export function ManageDetailPage() {
   const [showModify, setShowModify] = useState(false);
   const [modDate, setModDate] = useState('');
   const [modSlot, setModSlot] = useState('');
+  const [modDateOutOfRange, setModDateOutOfRange] = useState(false);
   const [modPax, setModPax] = useState(2);
   const [modNotes, setModNotes] = useState('');
   const [modSaving, setModSaving] = useState(false);
@@ -94,6 +95,8 @@ export function ManageDetailPage() {
   const detail = query.data;
   const todayKst = getTodayKst();
   const maxDateKst = detail ? addDaysYmd(todayKst, detail.branch.maxAdvanceDays) : todayKst;
+  // The booking's own date stays selectable even if the window was shortened after it was made (same-date changes).
+  const pickerMaxKst = detail && detail.reservedDate > maxDateKst ? detail.reservedDate : maxDateKst;
 
   const availQuery = useAvailability(
     detail?.branch.slug ?? null,
@@ -101,10 +104,12 @@ export function ManageDetailPage() {
     modPax,
     Boolean(showModify && detail && modDate && session.ready),
     session.ensure,
+    token,
   );
 
   const fillModifyForm = (source: ManageDetail) => {
     setModDate(source.reservedDate);
+    setModDateOutOfRange(false);
     setModSlot(source.slotTime);
     setModPax(source.pax);
     setModNotes(source.notes ?? '');
@@ -195,8 +200,8 @@ export function ManageDetailPage() {
             ),
           });
           return;
-        } else if (err.code === 'LEGACY_CHANGE_CONTACT_STORE') {
-          // Old-website booking: a change needing a new deposit is by email only; put the form back (booking-spec.md 4.2).
+        } else if (err.code === 'LEGACY_CHANGE_CONTACT_STORE' || err.code === 'DEPOSIT_CHANGE_CONTACT_STORE') {
+          // Old-website booking, or a new deposit hold too far ahead of the visit: the change is by email only; put the form back (booking-spec.md 4.2).
           setModDate(detail.reservedDate);
           setModSlot(detail.slotTime);
           setModPax(detail.pax);
@@ -757,7 +762,7 @@ export function ManageDetailPage() {
           ) : (
             !detail.canModify && (
               <p role="status" data-testid="cutoff-notice" className="text-xs font-medium text-stone-700">
-                {t('manage:modifyCutoffPassed')}
+                {t('manage:modifyCutoffPassed', cutoffTextVars(t, detail.branch))}
               </p>
             )
           )}
@@ -820,10 +825,14 @@ export function ManageDetailPage() {
                 id="mod-date"
                 type="date"
                 min={todayKst}
-                max={maxDateKst}
+                max={pickerMaxKst}
                 disabled={dateLocked}
                 value={modDate}
                 onChange={(e) => {
+                  // Beyond the window only the booking's own date is allowed.
+                  const outOfRange = e.target.value > maxDateKst && e.target.value !== detail.reservedDate;
+                  setModDateOutOfRange(outOfRange);
+                  if (outOfRange) return;
                   setModDate(e.target.value);
                   setModSlot('');
                 }}
@@ -833,6 +842,11 @@ export function ManageDetailPage() {
               {modDate && (
                 <p data-testid="mod-date-label" className="mt-1 text-xs font-semibold text-stone-700">
                   {formatDateLabel(modDate, i18n.language)}
+                </p>
+              )}
+              {modDateOutOfRange && (
+                <p data-testid="mod-date-out-of-range" role="alert" className="mt-1 text-xs text-red-700">
+                  {t('errors:DATE_OUT_OF_RANGE')}
                 </p>
               )}
             </div>

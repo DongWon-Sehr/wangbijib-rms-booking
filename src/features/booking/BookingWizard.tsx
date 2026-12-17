@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { releasePendingHold, useBranches, type PublicBranch } from '../../api/queries';
+import { BookingHelpNote } from '../../components/layout/BookingHelpNote';
 import { Stepper } from '../../components/layout/Stepper';
 import { Modal } from '../../components/ui/Modal';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
@@ -359,6 +360,8 @@ export function BookingWizard() {
           </div>
         </Modal>
       )}
+
+      <BookingHelpNote />
     </main>
   );
 }

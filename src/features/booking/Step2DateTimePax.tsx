@@ -1,6 +1,6 @@
 import { Calendar, ChevronDown, ChevronUp, Clock, Minus, Plus, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { useAvailability, type PublicBranch } from '../../api/queries';
 import { useBookingSession } from '../../api/useBookingSession';
@@ -9,7 +9,7 @@ import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { addDaysYmd, formatDateLabel, formatTime12, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
 import { holidayLabel } from '../../utils/holiday';
-import { CONTACT_EMAIL, DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
+import { DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
 
 const STEP_BTN =
   'flex h-12 w-12 items-center justify-center rounded-full border border-stone-300 text-stone-800 transition hover:border-[#8B2635] hover:text-[#8B2635] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B2635] disabled:cursor-not-allowed disabled:border-stone-200 disabled:text-stone-300 disabled:hover:border-stone-200';
@@ -358,17 +358,6 @@ export function Step2DateTimePax({
             </button>
           </div>
         </div>
-
-        {atMax && (
-          <p data-testid="pax-group-contact" className="text-[15px] leading-relaxed text-stone-700">
-            <Trans
-              i18nKey="booking:groupContactNotice"
-              components={{
-                mail: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />,
-              }}
-            />
-          </p>
-        )}
 
         {paxValid && isGroup9Plus && availabilityQuery.data && (
           <div
