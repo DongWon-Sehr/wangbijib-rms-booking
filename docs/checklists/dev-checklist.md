@@ -3,7 +3,7 @@
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
 **버전:** Draft 0.61
-**최근작성일:** 2026.12.17 16:09:06
+**최근작성일:** 2026.12.17 17:11:48
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -116,7 +116,8 @@
 - [x] 고객 화면의 남은 `셀프` 문구를 `온라인` 으로 교체 — ko 변경·취소 마감 경과 안내(`modifyCutoffPassed`·`cancelCutoffPassed`)·예약금 안내(`depositActiveBody` "D-2 이후 날짜 변경은 온라인으로 할 수 없으며"), en `self-modification` → `online modification` (ja·zh 는 이미 온라인) (v0.12.0, E2E 마감 문구 확인)
 - [x] 예약 마감·변경 마감·취소 마감·사전 예약 최대일 전 지점 공통 설정 대응(API 0.26.0) — 마감 문구(`policyDeadlines`·`policySections`·`modifyCutoffPassed`)를 서버 값으로 표시(`cutoffTextVars`, en 단·복수), `409 DEPOSIT_CHANGE_CONTACT_STORE` 폼 원복·문의 안내(인원 증가·예약금 재결제·날짜 연기 공통 문구), 관리 화면 날짜 선택기 최대 `max(오늘 + maxAdvanceDays, 기존 방문일)`(사이 날짜 선택 시 `DATE_OUT_OF_RANGE` 문구 표시) + 슬롯 조회 `X-Manage-Token`, Step 2 인원 상한 기타 문의 안내(`groupContactNotice`) 삭제 — 5개 언어, `booking-flow.spec.ts` (v0.12.0)
 - [x] 예약 화면 하단 문의 안내(`BookingHelpNote`, `booking:helpContactNotice`) — Step 1~5 모든 단계 하단에 오류·예약 문제 시 `wangbijib@gmail.com`(`mailto:` 링크) 문의 한 줄, 위저드 레이아웃 1곳 + Step 5, 5개 언어, `booking-flow.spec.ts` 단계별 표시 확인 (v0.12.0)
-- [x] 약관 전문 보기 4번 항목(`booking:policySections` 개인정보 수집 및 보관)의 국외 처리 수탁사에 Stripe(예약금 카드 등록·가승인) 추가 — 운영은 Stripe 로 카드 저장·가승인을 하는데 PayPal 만 적혀 있었음, 5개 언어, `POLICY_VERSION` `2026-12-v3`(v2 + Stripe, 2026.12.17) (v0.12.1)
+- [x] 약관 전문 보기 4번 항목(`booking:policySections` 개인정보 수집 및 보관)의 국외 처리 수탁사에 Stripe(예약금 카드 등록·가승인) 추가 — 운영은 Stripe 로 카드 저장·가승인을 하는데 PayPal 만 적혀 있었음, 5개 언어, `POLICY_VERSION` `2026-12-v3`(v2 + Stripe, 2026.12.17) (v0.13.0)
+- [x] local·dev 환경 표시(`EnvBanner`) — 모든 화면 위 가운데 고정 호박색 배지 `LOCAL 환경`/`DEV 환경`(콘솔과 같은 모양·문구), `pointer-events-none` 이라 레이아웃·클릭 영향 없음, `VITE_APP_ENV=prod` 는 미표시, 단위 테스트 (v0.13.0)
 - [x] Step 4 `wbj_pending_payment` 새로고침 복구, 뒤로가기 확인 모달(재제출 시 새 `Idempotency-Key`), SDK 로드 실패 재시도, `onCancel` 배너, 에러 코드 문구
 - [x] Step 4 서버 `Date` 헤더 시계 보정 — api CORS `Access-Control-Expose-Headers: Date` 반영 확인(로컬 실제 스택)
 - [x] Step 5 예약금 카드, `/r/:token` 예약금 영역(상태 배지·가승인액·만료일·청구액·해제/유지 안내)

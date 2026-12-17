@@ -57,6 +57,7 @@ export const zhHant = {
     viewOnMaps: '在 Google 地圖上查看',
     viewLocation: '查看地圖',
     allLocationsTitle: '全部門市地圖',
+    allLocationsTab: '地圖',
     hideLocation: '收起地圖',
     closedDay: '公休',
     breakTimeLabel: '休息時間',

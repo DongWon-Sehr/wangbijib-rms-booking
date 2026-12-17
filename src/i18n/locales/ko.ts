@@ -57,6 +57,7 @@ export const ko = {
     viewOnMaps: 'Google 지도 보기',
     viewLocation: '위치 보기',
     allLocationsTitle: '전 지점 지도',
+    allLocationsTab: '지도',
     hideLocation: '지도 접기',
     closedDay: '휴무',
     breakTimeLabel: '브레이크타임',

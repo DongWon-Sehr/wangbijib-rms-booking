@@ -3,7 +3,7 @@
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
 **버전:** Draft 0.76
-**최근작성일:** 2026.12.17 16:09:06
+**최근작성일:** 2026.12.17 17:11:48
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -27,6 +27,7 @@
     - 링크: 로고는 `https://www.wangbijib-restaurant.com/`, `Menu`·`Branches`는 공식 사이트 절대 URL(`/menu`, `/branches`)로 **같은 탭** 이동(`target="_blank"` 금지). `Reservations`는 현재 항목(`aria-current="page"`, 밑줄)으로 예약 홈(`/`, 위저드 초기화)으로 이동한다. Instagram 아이콘은 공식과 같이 새 탭(`noopener noreferrer`)으로 `@wangbijib_official` 을 연다(공식 헤더 아이콘은 현재 Squarespace 기본값 `instagram.com/squarespace` 를 가리키는 설정 누락이라 예약 사이트는 실제 계정으로 연결).
     - 헤더(GNB)에는 공식 사이트에 없는 항목을 두지 않는다. 메뉴명(`Menu`·`Branches`·`Reservations`)은 선택 언어와 관계없이 항상 영어로 표시한다(공식 사이트에 언어 전환이 없음). (공식 메뉴 ↔ 예약 사이트를 오갈 때 헤더가 바뀌지 않도록). 모바일은 헤더에 로고·햄버거(두 줄)만 두고, 햄버거를 누르면 공식과 같은 전체 화면 흰 메뉴를 연다: 상단은 헤더와 같은 위치의 로고와 X 닫기(28px 선 두 개를 ±45° 회전, 햄버거와 같은 자리), 가운데 정렬 `Menu`·`Branches`·`Reservations`(글자 크기 576px 미만 `8.5vw`·576~767px `6.6vw`·768px 이상 `6vw`, 항목 상하 `3vw`, 밑줄 없음), 하단 Instagram 아이콘(25px, 55px 행, 아래 여백 `6vw`). 메뉴는 공통 `Modal` 을 사용해 ESC 닫기·포커스 트랩·닫기 버튼 초기 포커스·햄버거로 포커스 복귀, `aria-expanded`·`aria-label`(`Open Menu`/`Close Menu`)을 적용한다.
     - **예약 조회·언어 선택 바(`LocaleBar`):** `Find My Reservation`(예약 조회, 돋보기 아이콘, `/manage/find`, 해당 페이지에서는 `aria-current="page"`) 링크와 언어 선택(지구본 아이콘 + 자국어 이름 드롭다운, `aria-label` `Language`/`언어`)을 함께 오른쪽 정렬(예약 조회가 언어 선택 바로 왼쪽, 바 왼쪽은 비움)한 작은 바를 헤더 아래·스텝 표시 위에 둔다. 예약 위저드뿐 아니라 완료·관리(`/r/:token`)·예약 조회·404 화면 등 모든 페이지에 같은 위치로 표시한다(13~14px 회색 글씨, 최소 높이 40px 터치 영역, 키보드 포커스 링 `#8B2635`, 360px 폭에서도 가로 넘침 없음).
+    - **환경 표시(`EnvBanner`, v0.13.0):** `VITE_APP_ENV` 가 `local`·`dev` 이면 모든 페이지 화면 맨 위 가운데에 작은 호박색 배지(`LOCAL 환경`/`DEV 환경`, 콘솔과 같은 모양)를 고정으로 띄운다. 클릭이 통과하고(`pointer-events-none`) 레이아웃을 밀지 않는다. `prod` 는 표시하지 않는다.
     - 기존 헤더의 `Official Site` 새 탭 링크는 제거했다(로고·메뉴가 공식 사이트로 같은 탭 복귀). Step 5의 `Back to Official Website` 링크도 같은 탭이다. 예약 사이트 → 공식 사이트 링크는 모두 같은 탭이며, 새 탭은 외부 소셜(Instagram)과 Google 지도만 허용한다.
   - **푸터(`BrandFooter`):** 공식 푸터(영업시간·지점·소셜 3열, 하단 스크롤 띠)는 따라 하지 않고 가운데 공식 로고만 둔다(높이 70px, 상하 여백 48px, 대체 텍스트 `Wangbijib`, 링크 없음). 링크·주소·소셜·띠·저작권 문구는 두지 않는다.
   - **하단 문의 안내(`BookingHelpNote`):** 예약 화면의 모든 단계(Step 1~4 위저드 본문 끝, Step 5 완료 화면 끝 — 요약 없이 직접 들어온 완료 화면 포함)에 흰 바탕 테두리 카드(`rounded-xl` · `#E7E2DA` 테두리 · `p-4`, 본문 `text-base` · `stone-800`, 가운데 정렬, 메일 링크는 굵은 `#8B2635` 밑줄 — 예전 Step 1 기타 문의 카드와 같은 모양)로 "오류가 발생하거나 예약이 잘 되지 않으면 `wangbijib@gmail.com` 으로 문의해 주세요."(`booking:helpContactNotice`, 5개 언어)를 둔다. 주소는 `CONTACT_EMAIL` 의 `mailto:` 링크(`translate="no"`)다. 위저드 레이아웃(`BookingWizard`)에 한 번만 두어 단계마다 중복하지 않으며, 하단 선택 요약 바(sticky)는 단계 본문 안에서 끝나므로 이 줄을 가리지 않는다. 관리 화면(`/r/:token`·`/manage/find`)에는 두지 않는다.
@@ -71,7 +72,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 #### 지점별 표시 순서 및 운영시간 요약
 
-- **표시 순서:** 예약 사이트는 따로 정렬하지 않고 `GET /public/branches` 응답 순서(지점 `displayOrder` 오름차순, 같으면 `slug` 순)를 그대로 쓴다. 다만 온라인 예약 지점을 먼저, 워크인 전용 지점을 마지막에 묶어 보여 준다. 순서는 직원이 콘솔 `설정 → 지점 · 영업시간 관리` 의 지점 목록에서 순서 편집(`ADMIN`, `PUT /admin/branches/order`)으로 정하며, 새 지점은 맨 뒤에 붙는다. 아래 표의 순서는 현재 설정 예시다.
+- **표시 순서:** 예약 사이트는 따로 정렬하지 않고 `GET /public/branches` 응답 순서(지점 `displayOrder` 오름차순, 같으면 `slug` 순)를 그대로 쓴다. 워크인 전용 지점도 따로 묶지 않고 같은 목록의 제자리에 워크인 카드로 보여 준다(2026.12.17, 이전에는 워크인 전용을 맨 아래 별도 묶음으로 보였음). 순서는 직원이 콘솔 `설정 → 지점 · 영업시간 관리` 의 지점 목록에서 순서 편집(`ADMIN`, `PUT /admin/branches/order`)으로 정하며, 새 지점은 맨 뒤에 붙는다. 아래 표의 순서는 현재 설정 예시다.
 
 | 순서 | 지점명 (`nameI18n.en`) | `slug` | 주소 | `maxPax` | `bookingMode` / 배지·프로모션 | 요일별 운영시간 · 브레이크타임 (`operatingHours`, 서버 평가) |
 |---:|---|---|---|---:|---|---|
@@ -91,9 +92,9 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **운영시간 · 브레이크타임 표시:** 각 지점의 `operatingHours[]`(`dayOfWeek`, `isClosed`, `openTime`, `closeTime`, `breakStartTime`, `breakEndTime`)를 기반으로 실제 요일별 영업시간, 휴무일(`isClosed`), 브레이크타임 구간을 현재 로케일(`i18n`) 형식으로 지점 카드 및 정보 영역에 직접 표시한다.
 - **워크인 전용 지점 처리 (`bookingMode`):** `bookingMode === "WALK_IN_ONLY"`인 지점(예: 명동본점 `myeongdong-main`)은 워크인 전용 카드로 렌더링하여 실제 운영 문구(`This branch currently accepts walk-in guests only and does not take online reservations.`)를 표시하고 예약 버튼을 `Not Available` 비활성 상태로 둔다. `HIDDEN` 상태 지점은 `GET /public/branches` 응답에서 제외되므로 목록에 표시되지 않는다.
   - **위치 보기 (2026.12.14):** 워크인 전용 카드도 주소 옆에 온라인 예약 지점과 같은 `View location` 토글과 접이식 구글 지도를 둔다(한 번에 한 지점의 지도만 펼친다).
-  - **지점 번호 (2026.12.14):** 전 지점 지도가 켜져 있으면 지점 이름 앞에 번호 동그라미(`branch-pin-<slug>`)를 붙인다. 번호는 화면에 보이는 순서(온라인 예약 지점 먼저, 워크인 전용 마지막)로 자동으로 매기며, Google 내 지도의 번호 핀과 같은 번호·같은 색(회색 `#757575`)이다. 지도와 코드로 연동되지는 않으므로 지점 표시 순서를 바꾸거나 지점을 추가·숨김하면 내 지도의 항목 순서를 손으로 맞춘다. 지도가 꺼져 있으면 번호도 나오지 않는다. 메인 색(`#8B2635`)은 실행 버튼에만 쓴다.
+  - **지점 번호 (2026.12.14):** 전 지점 지도가 켜져 있으면 지점 이름 앞에 번호 동그라미(`branch-pin-<slug>`)를 붙인다. 번호는 화면에 보이는 순서(콘솔 지점 순서, 워크인 전용 지점 포함)로 자동으로 매기며, Google 내 지도의 번호 핀과 같은 번호·같은 색(회색 `#757575`)이다. 지도와 코드로 연동되지는 않으므로 지점 표시 순서를 바꾸거나 지점을 추가·숨김하면 내 지도의 항목 순서를 손으로 맞춘다. 지도가 꺼져 있으면 번호도 나오지 않는다. 메인 색(`#8B2635`)은 실행 버튼에만 쓴다.
   - **카드 정리 (2026.12.14):** Step 1 목록 폭은 상단 진행 표시와 같은 864px(`max-w-4xl`)이다. 워크인 전용 카드도 흰 배경이며, `Select Branch` 와 `Not Available` 버튼은 같은 크기(넓은 화면 176×48px, 휴대폰은 카드 가로 전체)이고 화살표 아이콘은 없다.
-  - **전 지점 지도 (2026.12.14):** 지점 목록 아래에 모든 지점을 핀으로 표시한 Google 내 지도(My Maps) 임베드를 둔다(제목 `All Locations`, 5개 언어). 화면 너비 1600px 이상에서는 목록 오른쪽 여백에 놓이고 스크롤을 따라온다. 핀 이름은 지도에 영문으로 입력해 두었고 바탕 지도는 `hl=en` 이다. 지도 주소는 `Step1Branch.tsx` 의 상수 한 곳이며, 지점이 늘거나 바뀌면 Google 내 지도에서 핀만 고치면 된다(재배포 불필요). 콘솔 `설정 → 지점 · 영업시간 관리` 의 `전 지점 지도` 스위치(`GET /public/site-settings` 의 `allLocationsMap`)가 켜져 있을 때만 보이며 기본값은 꺼짐이다. 넓은 화면과 목록 아래 모두 높이 480px, 중심·배율(`ll`, `z=15`)을 주소에 고정해 모든 핀이 보이게 한다. 유료 Maps JavaScript API는 쓰지 않는다. 임베드 상단 막대의 전체 화면·공유 버튼은 Google이 넣는 것으로 끌 수 없다.
+  - **전 지점 지도 (2026.12.14):** 지점 목록 아래에 모든 지점을 핀으로 표시한 Google 내 지도(My Maps) 임베드를 둔다(제목 `All Locations`, 5개 언어). 화면 너비 2368px(목록 864px + 양쪽에 간격 24px·카드 704px·간격 24px) 이상에서는 목록 오른쪽 여백에 아래 지도 카드의 768px 이상 크기(폭 704px·높이 768px·최대 화면 85%)로 놓이고 스크롤을 따라온다(일반 PC 폭에서는 보이지 않음). 2368px 미만에서는 목록 아래에 두지 않고, 화면 오른쪽 가운데에 고정된 세로 탭(`지도`, 5개 언어, `all-locations-tab`)을 누르면 탭과 지도 카드(`all-locations-card`, 넓은 화면 카드와 같은 제목·테두리 지도, 휴대폰 폭 최대 448px·높이 480px·최대 화면 80%, 768px 이상 폭 최대 704px·높이 768px·최대 화면 85%)가 한 덩어리로 오른쪽 화면 밖에서 서류철처럼 밀려 나온다(페이드 없이 가로 이동만, 약 300ms, 동작 줄이기 설정이면 즉시). 열리면 탭이 카드 왼쪽 손잡이(접기 버튼)가 되고 카드는 화면 오른쪽 끝에 붙으며, 다시 누르면 탭만 남기고 밀려 들어간다. 자리가 없으면 목록 위에 겹쳐 뜨며 배경은 어둡게 하지 않는다(비모달 대화상자, 탭 재클릭·바깥 클릭·Esc 로 닫힘, 별도 닫기 버튼 없음, 열면 포커스가 카드로 가고 Esc 로 닫으면 탭으로 돌아옴, 닫힌 카드는 `inert`). 지도는 처음 열 때 불러오고 이후 다시 불러오지 않는다. 탭은 메인 색 대신 진한 회색(`stone-700`)을 쓴다. 탭이 카드 버튼을 가리지 않도록 이때 목록 오른쪽에 탭 폭(32px)만큼 여백을 둔다. 핀 이름은 지도에 영문으로 입력해 두었고 바탕 지도는 `hl=en` 이다. 지도 주소는 `Step1Branch.tsx` 의 상수 한 곳이며, 지점이 늘거나 바뀌면 Google 내 지도에서 핀만 고치면 된다(재배포 불필요). 콘솔 `설정 → 지점 · 영업시간 관리` 의 `전 지점 지도` 스위치(`GET /public/site-settings` 의 `allLocationsMap`)가 켜져 있을 때만 보이며 기본값은 꺼짐이다. 중심·배율(`ll`, `z=15`)을 주소에 고정해 모든 핀이 보이게 한다. 유료 Maps JavaScript API는 쓰지 않는다. 임베드 상단 막대의 전체 화면·공유 버튼은 Google이 넣는 것으로 끌 수 없다.
   - **결제 키 누락은 오류로 처리 (2026.12.14):** 결제사의 공개 키(`VITE_PAYPAL_CLIENT_ID`, `VITE_STRIPE_PUBLISHABLE_KEY`)가 빌드에 없으면 다른 결제 흐름이나 대체 버튼으로 넘어가지 않는다. Step 3 제출을 막고(예약을 잡지 않음) Step 4·추가 예약금 창에서는 `payment-config-error` 오류 안내를 보여 준다. 예외는 `VITE_APP_ENV=local` 테스트 빌드의 PayPal 대체 버튼 하나뿐이다.
 - **예약 안내 문구 (2026.12.14):** Step 1 상단에 예약 가능 기간(`policyFooterNotice`)과 마감 시간(`policyDeadlines`)을 접지 않고 한 문단으로 항상 보여 준다(접이식 `Booking deadlines` 제거). 예약 마감(`bookingCutoffHours`)·고객 변경 마감(`modifyCutoffMinutes`)·고객 취소 마감(`cancelCutoffMinutes`)·사전 예약 최대일(`maxAdvanceDays`)은 **전 지점 공통 설정** 이다(콘솔 관리자 설정, API 0.26.0). API 는 공개 지점 목록·관리 상세 `branch` 에 같은 공통 값을 그대로 채워 주므로, 화면은 지점을 고르기 전에도 목록의 첫 지점 값을 쓴다(v0.12.0). 예약 가능 기간의 일수는 첫 온라인 예약 지점의 `maxAdvanceDays` 이고, 온라인 예약 지점이 하나도 없으면(모두 현장 방문 전용) 예약 가능 기간 문장은 빼고 마감 시간만 보여 준다. **마감 시간 문구는 서버 값을 따른다 (v0.12.0):** Step 1 `policyDeadlines`, Step 3 정책 모달(`policySections` 2번), 관리 화면 변경 마감 경과 안내(`modifyCutoffPassed`)의 시간·분은 고정 숫자가 아니라 지점(또는 관리 상세 `branch`)의 세 값으로 채운다(en 은 `1 minute`/`30 minutes` 단·복수, 값은 그대로 표시).
 - **매장 공통 안내 블록:**
@@ -478,7 +479,7 @@ wangbijib-rms-booking/
 │   ├── components/
 │   │   ├── ErrorBoundary.tsx           # 루트 전역 ErrorBoundary + 복구 UI, fallback prop(Step 4 결제 영역용)
 │   │   ├── StatusPage.tsx              # 공통 404 / 오류 / 새 버전 화면
-│   │   ├── layout/                     # BrandHeader(공식 GNB 미러 + 모바일 메뉴), BrandFooter(로고만), BookingHelpNote(예약 단계 하단 문의 안내), LocaleBar(예약 조회·언어 선택 바), Stepper
+│   │   ├── layout/                     # BrandHeader(공식 GNB 미러 + 모바일 메뉴), BrandFooter(로고만), BookingHelpNote(예약 단계 하단 문의 안내), LocaleBar(예약 조회·언어 선택 바), EnvBanner(local·dev 환경 표시), Stepper
 │   │   └── ui/                         # BackButton, Combobox, CopyButton, EmailInput, LiveKstClock, Modal, PhoneInput, SelectionBar, TurnstileBox
 │   ├── features/
 │   │   ├── booking/                    # BookingWizard, Step1Branch, Step2DateTimePax, Step3GuestForm, Step4DepositPayPal(PayPal SDK 지연 로딩 포함), Step5Confirmed

@@ -3,7 +3,7 @@
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 고객 서비스 정책 및 프론트엔드 가드레일  
 **버전:** Draft 0.24  
-**최근작성일:** 2026.12.17 16:03:44
+**최근작성일:** 2026.12.17 17:11:53
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 문서:** [고객 예약 프론트엔드 설계서 (booking-spec.md)](../booking-spec.md)
 

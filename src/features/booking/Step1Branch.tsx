@@ -1,6 +1,6 @@
-import { ChevronDown, ChevronUp, Clock, MapPin, Sparkles, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, Map as MapIcon, MapPin, Sparkles, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchSiteSettings, type PublicBranch } from '../../api/queries';
 import { formatTime12, getTodayKst } from '../../utils/kst';
@@ -65,6 +65,12 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
   const days = t('common:days', { returnObjects: true }) as string[];
   const todayDow = getTodayDowKst();
   // Switched on and off in the console (settings > branches); hidden until the answer arrives.
+  const [mapCardOpen, setMapCardOpen] = useState(false);
+  // The iframe mounts on first open and then stays, so closing can animate out.
+  const [mapCardMounted, setMapCardMounted] = useState(false);
+  const mapUnitRef = useRef<HTMLDivElement>(null);
+  const mapTabRef = useRef<HTMLButtonElement>(null);
+  const mapCardRef = useRef<HTMLDivElement>(null);
   const showAllLocationsMap = useQuery({ queryKey: ['site-settings'], queryFn: fetchSiteSettings, staleTime: 60_000 }).data?.allLocationsMap;
   const [expandedMapId, setExpandedMapId] = useState<string | null>(null);
   const [expandedHoursId, setExpandedHoursId] = useState<string | null>(null);
@@ -73,20 +79,16 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
     () => branches.filter((b) => b.bookingMode === 'ONLINE'),
     [branches],
   );
-  const walkInBranches = useMemo(
-    () => branches.filter((b) => b.bookingMode === 'WALK_IN_ONLY'),
-    [branches],
-  );
   // Booking rules are one global setting copied onto every branch, so any branch carries them; no bookable branch, no window line.
   const advanceDays = onlineBranches[0]?.maxAdvanceDays;
   const advanceNotice = advanceDays ? t('booking:policyFooterNotice', { days: advanceDays }) : null;
   const rules = branches[0];
 
   // Same numbers as the pins on the all-branches map: the map's pins are numbered by hand in this list order
-  // (online branches first, then walk-in), so the badge is shown only while that map is.
+  // (the API's admin order, walk-in branches in place), so the badge is shown only while that map is.
   const pinNumber = (branch: Step1BranchProps['branches'][number]) => {
     if (!showAllLocationsMap) return null;
-    const n = [...onlineBranches, ...walkInBranches].findIndex((b) => b.id === branch.id) + 1;
+    const n = branches.findIndex((b) => b.id === branch.id) + 1;
     return (
       <span
         data-testid={`branch-pin-${branch.slug}`}
@@ -130,6 +132,43 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
     </div>
   );
 
+  const allLocationsFrame = (testId: string, sizeClassName: string) => (
+    <iframe
+      data-testid={testId}
+      title="Wangbijib Locations map"
+      src={ALL_LOCATIONS_MAP_URL}
+      className={`w-full border-0 ${sizeClassName}`}
+      loading="lazy"
+      referrerPolicy="no-referrer-when-downgrade"
+    />
+  );
+
+  const openMapCard = () => {
+    setMapCardMounted(true);
+    setMapCardOpen(true);
+  };
+  const closeMapCard = () => {
+    setMapCardOpen(false);
+    mapTabRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!mapCardOpen) return;
+    mapCardRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeMapCard();
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as Node;
+      // Touches inside the iframe never reach this document, so map panning/pinching is unaffected.
+      if (!mapUnitRef.current?.contains(target)) setMapCardOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [mapCardOpen]);
+
   return (
     <section className="relative mx-auto max-w-4xl space-y-5">
       <div className="space-y-1">
@@ -150,9 +189,46 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
         </div>
       )}
 
-      {/* Online bookable branches — clean scannable list */}
-      <div className="space-y-3">
-        {onlineBranches.map((branch) => {
+      {/* One list in the API's (admin) order; walk-in-only branches keep their own card in place.
+          Below 2368px the right padding keeps card buttons clear of the fixed map tab. */}
+      <div className={`space-y-3 ${showAllLocationsMap ? 'max-[2368px]:pr-8' : ''}`}>
+        {branches.map((branch) => {
+          if (branch.bookingMode === 'WALK_IN_ONLY') {
+            const name = branch.nameI18n.en;
+            const mapEmbedUrl = resolveMapEmbedUrl(branch.googleMapEmbedUrl, branch.address, lang);
+            return (
+              <article
+                key={branch.id}
+                data-testid={`branch-card-${branch.slug}`}
+                className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {pinNumber(branch)}
+                      <h2 className="text-lg font-bold text-stone-800" translate="no">
+                        {name}
+                      </h2>
+                      <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-sm font-semibold text-stone-700">
+                        {t('booking:walkInOnly')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-stone-700">
+                      <span>{branch.address}</span>
+                      {mapEmbedUrl && mapToggle(branch)}
+                    </div>
+                    <p className="text-[15px] text-stone-700">{t('booking:walkInNotice')}</p>
+                  </div>
+                  <div className="shrink-0 sm:pl-2">
+                    <button type="button" disabled className={`${BRANCH_BUTTON} cursor-not-allowed bg-stone-200 text-stone-600`}>
+                      {t('booking:notAvailable')}
+                    </button>
+                  </div>
+                </div>
+                {expandedMapId === branch.id && mapEmbedUrl && mapPanel(branch, mapEmbedUrl)}
+              </article>
+            );
+          }
           const name = branch.nameI18n.en;
           const desc = pickI18n(branch.descriptionI18n, lang);
           const promo = pickI18n(branch.promoTextI18n, lang);
@@ -295,66 +371,57 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
         })}
       </div>
 
-      {/* Walk-in only branches separated clearly below */}
-      {walkInBranches.length > 0 && (
-        <div className="space-y-2.5 pt-2">
-          <h3 className="text-base font-semibold text-stone-700">
-            {t('booking:walkInOnly')}
-          </h3>
-          {walkInBranches.map((branch) => {
-            const name = branch.nameI18n.en;
-            const mapEmbedUrl = resolveMapEmbedUrl(branch.googleMapEmbedUrl, branch.address, lang);
-
-          return (
-              <article
-                key={branch.id}
-                data-testid={`branch-card-${branch.slug}`}
-                className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"
-              >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {pinNumber(branch)}
-                    <h2 className="text-lg font-bold text-stone-800" translate="no">
-                      {name}
-                    </h2>
-                    <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-sm font-semibold text-stone-700">
-                      {t('booking:walkInOnly')}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-stone-700">
-                    <span>{branch.address}</span>
-                    {mapEmbedUrl && mapToggle(branch)}
-                  </div>
-                  <p className="text-[15px] text-stone-700">{t('booking:walkInNotice')}</p>
-                </div>
-                <div className="shrink-0 sm:pl-2">
-                  <button type="button" disabled className={`${BRANCH_BUTTON} cursor-not-allowed bg-stone-200 text-stone-600`}>
-                    {t('booking:notAvailable')}
-                  </button>
-                </div>
-                </div>
-                {expandedMapId === branch.id && mapEmbedUrl && mapPanel(branch, mapEmbedUrl)}
-              </article>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Below the list on narrow screens; from 1600px it sits in the right margin and follows the scroll. */}
+      {/* Inline only when the right margin fits the floating card's md+ size: list 54rem + 2 x (1.5rem gap + 44rem + 1.5rem) = 148rem (2368px).
+          Below that it opens from a fixed tab on the right edge. */}
       {showAllLocationsMap && (
-        <div className="min-[1600px]:absolute min-[1600px]:inset-y-0 min-[1600px]:left-full min-[1600px]:!mt-0 min-[1600px]:ml-6 min-[1600px]:w-[calc((100vw-54rem)/2-3rem)]">
-          <div className="space-y-2 min-[1600px]:sticky min-[1600px]:top-6">
+        <div className="hidden min-[2368px]:absolute min-[2368px]:inset-y-0 min-[2368px]:left-full min-[2368px]:!mt-0 min-[2368px]:ml-6 min-[2368px]:block min-[2368px]:w-[44rem]">
+          <div className="space-y-2 min-[2368px]:sticky min-[2368px]:top-6">
             <h3 className="text-base font-semibold text-stone-700">{t('booking:allLocationsTitle')}</h3>
             <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
-              <iframe
-                data-testid="all-locations-map"
-                title="Wangbijib Locations map"
-                src={ALL_LOCATIONS_MAP_URL}
-                className="h-[30rem] w-full border-0"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+              {allLocationsFrame('all-locations-map', 'h-[calc(min(48rem,85dvh)-2rem-2px)]' /* title + gap + frame border, so the block matches the card */)}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Tab + card slide as one unit, like a folder pulled from behind the right edge: closed, only the tab shows;
+          open, the tab becomes the collapse handle on the card's left. The off-screen card is inert. */}
+      {showAllLocationsMap && (
+        <div
+          ref={mapUnitRef}
+          className={`fixed right-0 top-1/2 z-30 flex -translate-y-1/2 items-center transition-transform duration-300 ease-out motion-reduce:transition-none min-[2368px]:hidden ${
+            mapCardOpen ? 'translate-x-0' : 'translate-x-[calc(100%-2rem)]'
+          }`}
+        >
+          <button
+            ref={mapTabRef}
+            type="button"
+            data-testid="all-locations-tab"
+            aria-expanded={mapCardOpen}
+            aria-controls="all-locations-card"
+            onClick={() => (mapCardOpen ? closeMapCard() : openMapCard())}
+            className="flex w-8 shrink-0 flex-col items-center gap-1.5 rounded-l-lg bg-stone-700 py-3 text-white shadow-lg transition-colors hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-700"
+          >
+            <MapIcon className="h-4 w-4" aria-hidden="true" />
+            <span className="text-sm font-semibold [writing-mode:vertical-rl]">{t('booking:allLocationsTab')}</span>
+          </button>
+          <div
+            ref={mapCardRef}
+            id="all-locations-card"
+            role="dialog"
+            aria-labelledby="all-locations-card-title"
+            data-testid="all-locations-card"
+            tabIndex={-1}
+            inert={!mapCardOpen}
+            aria-hidden={!mapCardOpen || undefined}
+            className={`flex h-[min(30rem,80dvh)] w-[min(28rem,calc(100vw-2rem-12px))] flex-col md:h-[min(48rem,85dvh)] md:w-[min(44rem,calc(100vw-2rem-24px))] gap-2 rounded-l-xl border border-r-0 border-stone-200 bg-white p-3 outline-none transition-shadow duration-300 motion-reduce:transition-none ${
+              mapCardOpen ? 'shadow-2xl' : '' /* no shadow bleeding in from off-screen */
+            }`}
+          >
+            <h2 id="all-locations-card-title" className="text-base font-semibold text-stone-700">
+              {t('booking:allLocationsTitle')}
+            </h2>
+            <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
+              {mapCardMounted && allLocationsFrame('all-locations-card-map', 'h-full')}
             </div>
           </div>
         </div>

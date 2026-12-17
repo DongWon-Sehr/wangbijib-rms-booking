@@ -57,6 +57,7 @@ export const ja = {
     viewOnMaps: 'Google マップで見る',
     viewLocation: '地図を表示',
     allLocationsTitle: '全店舗マップ',
+    allLocationsTab: '地図',
     hideLocation: '地図を閉じる',
     closedDay: '定休日',
     breakTimeLabel: 'ブレイクタイム',

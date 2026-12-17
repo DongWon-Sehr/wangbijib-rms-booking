@@ -60,6 +60,7 @@ export const en = {
     viewOnMaps: 'View on Google Maps',
     viewLocation: 'View Map',
     allLocationsTitle: 'All Locations',
+    allLocationsTab: 'Map',
     hideLocation: 'Hide Map',
     closedDay: 'Closed',
     breakTimeLabel: 'Break Time',
