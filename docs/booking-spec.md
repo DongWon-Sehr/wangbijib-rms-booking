@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.73
-**최근작성일:** 2026.12.17 07:24:46
+**버전:** Draft 0.74
+**최근작성일:** 2026.12.17 10:38:41
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -69,6 +69,8 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 `GET /public/branches` 응답(통합 다국어 JSONB 맵 `nameI18n`·`descriptionI18n`·`promoTextI18n`, 예약 모드 **`bookingMode: "ONLINE" | "WALK_IN_ONLY"`**, 요일별 `operatingHours[]`: `dayOfWeek`, `isClosed`, `openTime`, `closeTime`, `breakStartTime`, `breakEndTime`)을 기반으로 지점 카드를 렌더링한다. `HIDDEN` 상태 지점은 API 응답에서 제외되어 화면에 노출되지 않는다.
 
 #### 지점별 표시 순서 및 운영시간 요약
+
+- **표시 순서:** 예약 사이트는 따로 정렬하지 않고 `GET /public/branches` 응답 순서(지점 `displayOrder` 오름차순, 같으면 `slug` 순)를 그대로 쓴다. 다만 온라인 예약 지점을 먼저, 워크인 전용 지점을 마지막에 묶어 보여 준다. 순서는 직원이 콘솔 `설정 → 지점 · 영업시간 관리` 의 지점 목록에서 순서 편집(`ADMIN`, `PUT /admin/branches/order`)으로 정하며, 새 지점은 맨 뒤에 붙는다. 아래 표의 순서는 현재 설정 예시다.
 
 | 순서 | 지점명 (`nameI18n.en`) | `slug` | 주소 | `maxPax` | `bookingMode` / 배지·프로모션 | 요일별 운영시간 · 브레이크타임 (`operatingHours`, 서버 평가) |
 |---:|---|---|---|---:|---|---|
