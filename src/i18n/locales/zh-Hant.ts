@@ -57,6 +57,7 @@ export const zhHant = {
     viewOnMaps: '在 Google 地圖上查看',
     viewLocation: '查看地圖',
     allLocationsTitle: '全部門市地圖',
+    allLocationsTab: '地圖',
     hideLocation: '收起地圖',
     closedDay: '公休',
     breakTimeLabel: '休息時間',
@@ -132,7 +133,7 @@ export const zhHant = {
       },
       {
         title: '4. 隱私與資料保存',
-        body: '我們僅蒐集您的姓名、電子郵件與電話號碼，用於管理訂位及寄送確認通知。個人資料將於用餐日期1年後自動去識別化。對於支付信用卡訂金的訂位，付款紀錄（交易編號、金額與狀態，不儲存卡號）將依交易紀錄保存規定保留5年。為提供本服務，您的個人資料將於境外由 Cloudflare（網站代管與機器人防護）、PayPal（訂金信用卡預授權）、Brevo（電子郵件寄送）及 Oracle Cloud（伺服器與資料庫）處理。',
+        body: '我們僅蒐集您的姓名、電子郵件與電話號碼，用於管理訂位及寄送確認通知。個人資料將於用餐日期1年後自動去識別化。對於支付信用卡訂金的訂位，付款紀錄（交易編號、金額與狀態，不儲存卡號）將依交易紀錄保存規定保留5年。為提供本服務，您的個人資料將於境外由 Cloudflare（網站代管與機器人防護）、PayPal（訂金信用卡預授權）、Stripe（訂金信用卡綁定與預授權）、Brevo（電子郵件寄送）及 Oracle Cloud（伺服器與資料庫）處理。',
       },
     ],
     confirmReservation: '確認訂位',

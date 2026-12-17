@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { primaryBtn, secondaryBtn, StatusPage } from './components/StatusPage';
 import { BrandFooter } from './components/layout/BrandFooter';
 import { BrandHeader } from './components/layout/BrandHeader';
+import { EnvBanner } from './components/layout/EnvBanner';
 import { LocaleBar } from './components/layout/LocaleBar';
 import { BookingWizard } from './features/booking/BookingWizard';
 import { Step5Confirmed } from './features/booking/Step5Confirmed';
@@ -45,6 +46,7 @@ export function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <div className="min-h-screen bg-white">
+            <EnvBanner />
             <BrandHeader />
             <LocaleBar />
             <Routes>
