@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { en } from '../../src/i18n/locales/en';
 import { ja } from '../../src/i18n/locales/ja';
 import { ko } from '../../src/i18n/locales/ko';
@@ -621,7 +621,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await walkInCard.getByTestId('toggle-map-myeongdong-main').click();
   await expect(walkInCard.getByTestId('branch-map-myeongdong-main')).toBeVisible();
   await expect(page.getByTestId('all-locations-map')).toHaveAttribute('src', /google\.com\/maps\/d\/embed\?mid=.+hl=en/);
-  // Cards carry the map's pin numbers in list order: online branches first, the walk-in one last.
+  // Cards carry the map's pin numbers in the API's list order (the fixture lists the walk-in branch last).
   await expect(page.getByTestId('branch-pin-myeongdong-central')).toHaveText('1');
   const pins = page.locator('[data-testid^="branch-pin-"]');
   await expect(page.getByTestId('branch-pin-myeongdong-main')).toHaveText(String(await pins.count()));
@@ -2232,7 +2232,110 @@ test('the all-branches map is hidden when it is switched off in the console', as
   await page.goto('/');
   await expect(page.getByTestId('branch-card-myeongdong-central')).toBeVisible();
   await expect(page.getByTestId('all-locations-map')).toHaveCount(0);
+  await expect(page.getByTestId('all-locations-tab')).toHaveCount(0);
   await expect(page.locator('[data-testid^="branch-pin-"]')).toHaveCount(0);
+});
+
+test('below 2368px the all-branches map slides out from behind the right edge with its tab; from 2368px it shows inline at the card size', async ({ page, hasTouch }) => {
+  const press = (l: Locator) => (hasTouch ? l.tap() : l.click());
+  const noHorizontalScroll = () =>
+    page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth);
+  await mockBookingApi(page);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto('/?lang=en');
+  const tab = page.getByTestId('all-locations-tab');
+  const card = page.getByTestId('all-locations-card');
+  await expect(tab).toBeInViewport({ ratio: 1 });
+  await expect(tab).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('all-locations-map')).toBeHidden();
+  // Closed: the card waits off-screen behind the right edge, out of focus order and the accessibility tree.
+  await expect(card).not.toBeInViewport();
+  await expect(card).toHaveAttribute('inert', '');
+  await expect(card.getByTestId('all-locations-card-map')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await noHorizontalScroll()).toBe(true);
+  // The tab must not sit over any card action button (the list keeps a tab-wide right padding).
+  const tabBox = (await tab.boundingBox())!;
+  for (const button of await page.locator('[data-testid^="branch-card-"] button').all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(tabBox.x);
+  }
+
+  await press(tab);
+  await expect(tab).toHaveAttribute('aria-expanded', 'true');
+  await expect(card).toBeInViewport({ ratio: 1 });
+  await expect(card).not.toHaveAttribute('inert');
+  await expect(card).toHaveAttribute('role', 'dialog');
+  await expect(card).toBeFocused();
+  await expect(card.getByTestId('all-locations-card-map')).toHaveAttribute('src', /google\.com\/maps\/d\/embed\?mid=.+hl=en/);
+  // Open: the tab is the handle on the card's left; the card is flush with the right edge. No fade.
+  await expect.poll(async () => (await card.boundingBox())!.x + (await card.boundingBox())!.width).toBeCloseTo(390, 0);
+  const openTab = (await tab.boundingBox())!;
+  const openCard = (await card.boundingBox())!;
+  expect(openTab.x + openTab.width).toBeCloseTo(openCard.x, 0);
+  expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  expect(await noHorizontalScroll()).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(card).not.toBeInViewport();
+  await expect(card).toHaveAttribute('inert', '');
+  await expect(tab).toHaveAttribute('aria-expanded', 'false');
+  await expect(tab).toBeFocused();
+
+  // Re-open keeps the same iframe (no reload); tapping the tab again or outside closes it.
+  const frame = await card.getByTestId('all-locations-card-map').elementHandle();
+  await press(tab);
+  await expect(card).toBeInViewport({ ratio: 1 });
+  expect(await frame!.evaluate((el) => el.isConnected)).toBe(true);
+  await press(tab);
+  await expect(card).not.toBeInViewport();
+  await press(tab);
+  await expect(card).toBeInViewport({ ratio: 1 });
+  await (hasTouch ? page.touchscreen.tap(6, 700) : page.mouse.click(6, 700));
+  await expect(card).not.toBeInViewport();
+
+  // Landscape phone: the card height is capped to the viewport (85% from md up).
+  await page.setViewportSize({ width: 844, height: 390 });
+  await press(tab);
+  await expect(card).toBeInViewport({ ratio: 1 });
+  expect((await card.boundingBox())!.height).toBeLessThanOrEqual(390 * 0.85 + 1);
+  await page.keyboard.press('Escape');
+
+  // A typical PC still uses the tab; the open card is the md+ size (44rem x min(48rem, 85dvh)).
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(tab).toBeVisible();
+  await expect(page.getByTestId('all-locations-map')).toBeHidden();
+  await press(tab);
+  await expect(card).toBeInViewport({ ratio: 1 });
+  const pcCard = (await card.boundingBox())!;
+  expect(pcCard.width).toBeCloseTo(704, 0);
+  expect(pcCard.height).toBeCloseTo(768, 0); // min(48rem, 85dvh)
+  await page.keyboard.press('Escape');
+
+  // Only where the right margin fits that card does the map sit inline, at the same size and fully on screen.
+  await page.setViewportSize({ width: 2368, height: 1200 });
+  await expect(tab).toBeHidden();
+  const inline = page.getByTestId('all-locations-map');
+  await expect(inline).toBeVisible();
+  const block = (await inline.locator('xpath=../..').boundingBox())!;
+  expect(block.width).toBeCloseTo(704, 0);
+  expect(block.height).toBeCloseTo(768, 0);
+  expect(block.x + block.width).toBeLessThanOrEqual(2368);
+  expect(await noHorizontalScroll()).toBe(true);
+});
+
+test('Step 1 shows one list in the API (admin) order, walk-in branches in place', async ({ page }) => {
+  // Walk-in branch first, as when the admin moves the main store to the top.
+  await mockBookingApi(page, { branches: [...BRANCHES].reverse() });
+  await page.goto('/?lang=en');
+  const cards = page.locator('[data-testid^="branch-card-"]');
+  await expect(cards).toHaveCount(2);
+  expect(await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')))).toEqual([
+    'branch-card-myeongdong-main',
+    'branch-card-myeongdong-central',
+  ]);
+  await expect(page.getByTestId('branch-pin-myeongdong-main')).toHaveText('1');
+  await expect(page.getByTestId('branch-pin-myeongdong-central')).toHaveText('2');
+  await expect(cards.first().getByRole('button', { name: 'Not Available' })).toBeDisabled();
 });
 
 test('one provider: no choice is shown and none is sent', async ({ page }) => {

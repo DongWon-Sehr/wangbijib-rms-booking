@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.60
-**최근작성일:** 2026.12.17 14:14:12
+**버전:** Draft 0.61
+**최근작성일:** 2026.12.17 17:11:48
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
 >
-> **현재 상태 (2026.12.16):** `dev`·`main`(운영) 모두 배포 중 — 운영 최신은 0.10.1(운영 반영 2026.12.16 — 0.10.1 이메일 오타 감지 국가 코드 예외, 0.10.0 이전 홈페이지 예약의 예약금 결제 대기 결제, 0.9.0 오픈 전 점검 수정·레거시 예약 변경 매장 문의 안내, 0.8.1 예약 조회·링크 받기 안내 수정 — 0.8.0 예약 변경 최종 확인 창은 2026.12.15). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)도 이 릴리스로 운영 반영. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 남은 작업: 공식 사이트 예약 진입점(`Reservations` 링크·`/reservations`)을 Elfsight 페이지에서 `booking.` 으로 전환(6절).
+> **현재 상태 (2026.12.17):** 공식 오픈 2026.12.16. `dev`·`main`(운영) 모두 배포 중 — 운영 최신은 0.12.0(운영 반영 2026.12.17 #111, API 0.26.0·콘솔 0.26.0 과 함께 — 0.12.0 서버 공통 마감 문구·하단 문의 안내·예약 가능 기간 `maxAdvanceDays`, 0.11.1 API 타입 재생성, 0.11.0 예약 관리 프로모션 표시, 0.10.2 "예약금" 용어 통일. 이전: 운영 반영 2026.12.16 — 0.10.1 이메일 오타 감지 국가 코드 예외, 0.10.0 이전 홈페이지 예약의 예약금 결제 대기 결제, 0.9.0 오픈 전 점검 수정·레거시 예약 변경 매장 문의 안내, 0.8.1 예약 조회·링크 받기 안내 수정 — 0.8.0 예약 변경 최종 확인 창은 2026.12.15). Stripe 카드 단계(Step 4·재가승인 Stripe 카드 입력, 방문 3일보다 먼 예약은 `confirmSetup` 카드 등록 후 나중에 가승인)는 2026.12.14 운영에서 켜졌고 운영 실카드로 카드 입력·카드 등록·즉시 가승인을 확인했다(3-D Secure 카드는 미검증). 문서 PR #83(카드 정보 처리 정책에 Stripe 반영)도 이 릴리스로 운영 반영. CI API 타입 드리프트 검증·Step 4 결제 전용 `ErrorBoundary` 는 2026.12.15 반영(앱 버전 0.6.3). 공식 홈페이지 예약 링크 전환 완료: 헤더·모바일 메뉴 `Reservations` 와 본문 `BOOK NOW`/`Book Now` 버튼 4개 모두 `booking.` 으로 바뀜(본문 버튼 2026.12.17 사용자 교체, 공개 HTML 확인). 남은 작업: Google 비즈니스 프로필 예약 링크 교체, Elfsight 해지(아직 유지 중)(6절).
 >
 > **이전 기록 (2026.12.08 기준):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #37(2026.12.07)에 #29~#36(공용 하단 선택 바, 결제 만료 복귀, Step 4 동의 게이팅·홀드 재사용/해제, `StatusPage`·ja/zh 언어, 한국 표준시 안내, 12시간제·월 이름 날짜·`Current time` 칩) 포함. 이어서 2026.12.07 운영 릴리스(#49): #42(Step 4 카드 버튼만 표시 + 카드 발급 국가 플로팅 안내) · #43(안내 뱃지·`남은 시간` 칸 연한 호박색) · #44(Step 3 제출 버튼 Turnstile 토큰 대기 + 제출 중 로딩 표시) · #46(Step 4 자체 결제 버튼 · 안내 문구) · #47(결제 버튼 문구). 2026.12.08 운영 릴리스(#52): #50(화면 다듬기 · 카드 발급 국가 플로팅 안내 삭제) · #51(USD 단위·한국어 결제 문구·타이머 문구). 현재 `dev`와 `main` 내용이 같다. 남은 작업: 운영 컷오버(Squarespace `Reservations` 링크 → `booking.` · 새 탭 끄기).
 >
@@ -116,6 +116,8 @@
 - [x] 고객 화면의 남은 `셀프` 문구를 `온라인` 으로 교체 — ko 변경·취소 마감 경과 안내(`modifyCutoffPassed`·`cancelCutoffPassed`)·예약금 안내(`depositActiveBody` "D-2 이후 날짜 변경은 온라인으로 할 수 없으며"), en `self-modification` → `online modification` (ja·zh 는 이미 온라인) (v0.12.0, E2E 마감 문구 확인)
 - [x] 예약 마감·변경 마감·취소 마감·사전 예약 최대일 전 지점 공통 설정 대응(API 0.26.0) — 마감 문구(`policyDeadlines`·`policySections`·`modifyCutoffPassed`)를 서버 값으로 표시(`cutoffTextVars`, en 단·복수), `409 DEPOSIT_CHANGE_CONTACT_STORE` 폼 원복·문의 안내(인원 증가·예약금 재결제·날짜 연기 공통 문구), 관리 화면 날짜 선택기 최대 `max(오늘 + maxAdvanceDays, 기존 방문일)`(사이 날짜 선택 시 `DATE_OUT_OF_RANGE` 문구 표시) + 슬롯 조회 `X-Manage-Token`, Step 2 인원 상한 기타 문의 안내(`groupContactNotice`) 삭제 — 5개 언어, `booking-flow.spec.ts` (v0.12.0)
 - [x] 예약 화면 하단 문의 안내(`BookingHelpNote`, `booking:helpContactNotice`) — Step 1~5 모든 단계 하단에 오류·예약 문제 시 `wangbijib@gmail.com`(`mailto:` 링크) 문의 한 줄, 위저드 레이아웃 1곳 + Step 5, 5개 언어, `booking-flow.spec.ts` 단계별 표시 확인 (v0.12.0)
+- [x] 약관 전문 보기 4번 항목(`booking:policySections` 개인정보 수집 및 보관)의 국외 처리 수탁사에 Stripe(예약금 카드 등록·가승인) 추가 — 운영은 Stripe 로 카드 저장·가승인을 하는데 PayPal 만 적혀 있었음, 5개 언어, `POLICY_VERSION` `2026-12-v3`(v2 + Stripe, 2026.12.17) (v0.13.0)
+- [x] local·dev 환경 표시(`EnvBanner`) — 모든 화면 위 가운데 고정 호박색 배지 `LOCAL 환경`/`DEV 환경`(콘솔과 같은 모양·문구), `pointer-events-none` 이라 레이아웃·클릭 영향 없음, `VITE_APP_ENV=prod` 는 미표시, 단위 테스트 (v0.13.0)
 - [x] Step 4 `wbj_pending_payment` 새로고침 복구, 뒤로가기 확인 모달(재제출 시 새 `Idempotency-Key`), SDK 로드 실패 재시도, `onCancel` 배너, 에러 코드 문구
 - [x] Step 4 서버 `Date` 헤더 시계 보정 — api CORS `Access-Control-Expose-Headers: Date` 반영 확인(로컬 실제 스택)
 - [x] Step 5 예약금 카드, `/r/:token` 예약금 영역(상태 배지·가승인액·만료일·청구액·해제/유지 안내)
@@ -124,7 +126,7 @@
 - [x] 재승인 모달(`AdditionalDepositModal`) — 증원·날짜 연기, `currentAuthorizedTotalUsd`·`newDepositAmountUsd` 표시, Step 4 결제 UI·시계 보정 재사용, `wbj_pending_reauth` 새로고침 복구, 오류 코드별 처리 (4.2절)
 - [x] 재승인 후 "홀드 2건" 안내(`VOID_PENDING` 동안 유지), 위약금 구간 안내, 날짜 연기 재승인(`DATE_EXPIRY`) 사전 안내, `MODIFY_RESTRICTED_PENALTY_WINDOW` 문의 링크
 - [x] 수정 폼 인원 `(1–8)` 제한 해제 → `1..min(branch.maxPax, 79)` (api #34)
-- [x] 출시 전 점검 수정(v0.9.0, `dev` 반영 전 — 로컬): 이전 홈페이지 예약 변경 `409 LEGACY_CHANGE_CONTACT_STORE` 안내·폼 원복(API 0.14.0 배포 필요), Stripe 가승인 후 확정 호출 실패 시 `다시 확인`(같은 Intent ID) + 확정 메일 확인 안내 + `pagehide` 해제 안 함, Step 3 제출 성공 후에도 Turnstile 토큰 초기화, Turnstile 위젯 오류·만료 시 `TURNSTILE_FAILED` 안내·다시 시도, 예약 조회·링크 받기 토큰 대기·매 요청 새 토큰, 링크 받기 완료 문구 `manage:resendSent`(5개 언어), 운영 빌드 키 검사(Stripe `pk_live_`, Turnstile 테스트 키 불가)·운영 CSP 에서 dev 호스트 제거·`*.js.stripe.com` 추가, Stripe 카드 입력 중국어 로케일(`zh`·`zh-TW`), `.ics` `VTIMEZONE`·자정 넘는 종료 날짜·다운로드 URL 지연 해제, 조회·관리 화면 입력칸 모바일 16px — `booking-flow.spec.ts`, `useBookingSession.test.tsx`, `utils.test.ts`, `buildEnv.test.ts`
+- [x] 출시 전 점검 수정(v0.9.0, dev·운영 반영 2026.12.16): 이전 홈페이지 예약 변경 `409 LEGACY_CHANGE_CONTACT_STORE` 안내·폼 원복(API 0.14.0 배포 필요), Stripe 가승인 후 확정 호출 실패 시 `다시 확인`(같은 Intent ID) + 확정 메일 확인 안내 + `pagehide` 해제 안 함, Step 3 제출 성공 후에도 Turnstile 토큰 초기화, Turnstile 위젯 오류·만료 시 `TURNSTILE_FAILED` 안내·다시 시도, 예약 조회·링크 받기 토큰 대기·매 요청 새 토큰, 링크 받기 완료 문구 `manage:resendSent`(5개 언어), 운영 빌드 키 검사(Stripe `pk_live_`, Turnstile 테스트 키 불가)·운영 CSP 에서 dev 호스트 제거·`*.js.stripe.com` 추가, Stripe 카드 입력 중국어 로케일(`zh`·`zh-TW`), `.ics` `VTIMEZONE`·자정 넘는 종료 날짜·다운로드 URL 지연 해제, 조회·관리 화면 입력칸 모바일 16px — `booking-flow.spec.ts`, `useBookingSession.test.tsx`, `utils.test.ts`, `buildEnv.test.ts`
 
 ## QA — 실제 스택 Live E2E (2026.12.05)
 
@@ -150,8 +152,8 @@
 
 ## 6. 전환
 
-- [x] prod Pages 배포, `booking.` CNAME *(첫 운영 릴리스 #37 2026.12.07, 최신 #82 — `booking.` CNAME·응답 200 확인 2026.12.15)*
-- [ ] 공식 사이트 예약 진입점을 기존 Elfsight 페이지에서 새 예약 사이트로 전환 — 2026.12.15 공개 HTML 기준 데스크톱 내비게이션·모바일 메뉴 헤더 버튼 `Reservations` 는 모두 `/reservations`(기존 Elfsight 페이지). 두 링크를 `https://booking.wangbijib-restaurant.com`·같은 탭(**새 탭에서 열기 끄기**)으로 바꾸고, 기존 `/reservations` 페이지는 삭제하지 않고 slug 변경(`/reservations-old`)·비활성화 후 `/reservations` → `booking.` 301 URL 매핑, Elfsight 위젯은 전환 안정화 후 제거 (booking-spec 1.2절·7절 대체 매핑표, 절차는 api setup-checklist 3절 "Squarespace 전환")
+- [x] prod Pages 배포, `booking.` CNAME *(첫 운영 릴리스 #37 2026.12.07, 최신 #111(0.12.0, 2026.12.17) — `booking.` CNAME·응답 200 확인 2026.12.15)*
+- [ ] 공식 사이트 예약 진입점을 기존 Elfsight 페이지에서 새 예약 사이트로 전환 — 2026.12.17 공개 HTML 기준 데스크톱 내비게이션·모바일 메뉴의 `Reservations` 는 `https://booking.wangbijib-restaurant.com` 으로 전환됨(사용자 변경). 홈페이지 본문의 `BOOK NOW`/`Book Now` 버튼 4개도 2026.12.17 `booking.` 으로 교체됨(사용자 변경, 공개 HTML 확인 — 홈페이지 예약 링크 7개 모두 `booking.`, `/reservations` 링크 없음). `/reservations` 자체는 아직 `404` 라 옛 외부 링크용 `/reservations` → `booking.` 301 URL 매핑은 선택. **남음:** Google 비즈니스 프로필 예약 링크 교체, Elfsight 위젯 해지(전환 안정화 후, 아직 유지) (booking-spec 1.2절·7절 대체 매핑표, 절차는 api setup-checklist 3절 "Squarespace 전환")
 - [x] 시간대·관리 화면 안내 피드백(2026.12.06): 시각 뒤 `KST` 전부 제거 + 모든 화면 상단 "한국 표준시(서울) 기준 · 현재 HH:mm" 안내(Step 2 개별 시계 제거), 단체 D-2 날짜 변경 불가 안내 간결화(제목 + 한 줄, 주황 상자), 지점 변경 안내를 일반·단체 공통 파란 상자로 강조(위약금 구간은 이메일 문의 줄 추가) — 5개 언어
 - [x] 시각 표기 12시간제 통일(`dev` 배포): 상단 시계에 날짜 추가("현재 시각 12월 7일 (월) 2:37 AM"), 영업시간·브레이크·슬롯·시간대 제목·하단 요약 바·확정·예약 관리·마감 안내·점심/저녁 탭을 언어 무관 `h:mm AM/PM`(`formatTime12`)로 — API·저장은 24시간 그대로. 날짜는 월 이름 표기(`formatDateLabel`, en `Wed, Dec 9` / ko `12월 9일 (수)`, 날짜 칩 요일·일 아래 월 이름만(`Dec`), 예약 관리 날짜 입력칸 아래 표시). 지점 변경 안내 문구 "예약 지점은 변경할 수 없습니다. 이 예약을 취소한 뒤 새로 예약해 주세요."(5개 언어)
 - [x] 공통 상태 화면 `StatusPage`(콘솔과 동일 디자인): 404·렌더링 오류·지점/관리 상세 첫 로딩 실패·새 버전(청크 로드 실패 1회 자동 새로고침), 다국어 `updateTitle`/`updateBody`, e2e 404 (2026.12.06, booking #34 dev·prod 배포)
