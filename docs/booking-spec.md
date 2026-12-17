@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.72
-**최근작성일:** 2026.12.17 01:09:32
+**버전:** Draft 0.73
+**최근작성일:** 2026.12.17 07:24:46
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -289,6 +289,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 ### 4.1 전용 관리 링크 조회 (`/r/:token`)
 - 진입 시 `GET /public/manage/:token` 호출.
+- **프로모션 (v0.11.0):** 응답 `promoText`(예약할 때 적용된 지점 프로모션, 영문)가 있고 `CONFIRMED` 이면 예약 상세 카드 맨 아래에 주황 굵은 글씨 한 줄로 표시한다. 화면 언어와 관계없이 영문 그대로 쓴다(메일과 같음, `translate="no"`). 지점 문구가 나중에 바뀌어도 예약에 저장된 값을 보여 준다.
 - `404 INVALID_MANAGE_TOKEN`: "유효하지 않거나 만료된 링크입니다. 이메일 주소가 수정된 경우 새 주소로 받은 최신 이메일의 링크를 이용하거나, 예약 조회에서 예약번호와 이메일 또는 전화번호로 조회해 주세요." 화면 + `/manage/find` 이동 버튼. 이 화면은 `404` 응답에만 표시하고, 네트워크 오류·`5xx`·`429 RATE_LIMITED`는 링크를 무효로 단정하지 않고 "예약 정보를 불러올 수 없습니다" 안내와 `다시 시도` 버튼을 표시한다.
 - **표시 항목:**
   - **예약 상태 배지:**
