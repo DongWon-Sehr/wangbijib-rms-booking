@@ -53,6 +53,7 @@ export async function fetchAvailability(
   date: string,
   pax: number,
   refreshSession?: () => Promise<string>,
+  manageToken?: string,
 ): Promise<AvailabilityData> {
   let token = getStoredBookingSession();
   if (!token && refreshSession) {
@@ -64,7 +65,8 @@ export async function fetchAvailability(
       params: {
         path: { slug },
         query: { date, pax },
-        header: sessionToken ? { 'x-booking-session': sessionToken } : {},
+        // The manage token lets the server open the booking's own date beyond a shortened window.
+        header: { ...(sessionToken ? { 'x-booking-session': sessionToken } : {}), ...(manageToken ? { 'x-manage-token': manageToken } : {}) },
       },
     });
 
@@ -225,10 +227,11 @@ export function useAvailability(
   pax: number,
   enabled: boolean,
   refreshSession?: () => Promise<string>,
+  manageToken?: string,
 ) {
   return useQuery({
-    queryKey: ['public-availability', slug, date, pax],
-    queryFn: () => fetchAvailability(slug!, date, pax, refreshSession),
+    queryKey: ['public-availability', slug, date, pax, manageToken ?? null],
+    queryFn: () => fetchAvailability(slug!, date, pax, refreshSession, manageToken),
     enabled: Boolean(slug && date && pax >= 1 && enabled),
     placeholderData: keepPreviousData,
     staleTime: 15_000,

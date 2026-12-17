@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { en } from '../../src/i18n/locales/en';
 import { ja } from '../../src/i18n/locales/ja';
+import { ko } from '../../src/i18n/locales/ko';
 import { zhHans } from '../../src/i18n/locales/zh-Hans';
 import { zhHant } from '../../src/i18n/locales/zh-Hant';
 
@@ -61,6 +62,8 @@ const BRANCHES = [
 ];
 
 interface MockOptions {
+  /** GET /public/branches answer (default: BRANCHES). */
+  branches?: typeof BRANCHES;
   /** GET /public/site-settings allLocationsMap (default: on). */
   allLocationsMap?: boolean;
   /** GET /public/payment-providers (default: PayPal only). */
@@ -108,6 +111,8 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     turnstileTokens: [] as string[],
     createTurnstileTokens: [] as string[],
     availabilitySessions: [] as string[],
+    /** X-Manage-Token of each availability call ('' when absent). */
+    availabilityManageTokens: [] as string[],
     reservationKeys: [] as string[],
     cancelKeys: [] as string[],
     authorizeOrders: [] as string[],
@@ -165,7 +170,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
   };
 
   await page.route('**/api/v1/public/branches', async (route) => {
-    await route.fulfill({ json: { data: BRANCHES } });
+    await route.fulfill({ json: { data: opts.branches ?? BRANCHES } });
   });
 
   // Real API verifies the Turnstile token: the old fake `manage-…` / `refresh-…` tokens must fail.
@@ -191,6 +196,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
   await page.route('**/api/v1/public/branches/*/availability*', async (route) => {
     const session = route.request().headers()['x-booking-session'] ?? '';
     rec.availabilitySessions.push(session);
+    rec.availabilityManageTokens.push(route.request().headers()['x-manage-token'] ?? '');
     if (revokeFirstSession && issuedSessions.has(session)) {
       revokeFirstSession = false;
       issuedSessions.delete(session);
@@ -594,6 +600,13 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
 
 const LOCAL_TURNSTILE = /^local-turnstile-token-\d+$/;
 
+// Bottom contact line shown on every booking step, with a real mailto link.
+async function expectHelpNote(page: Page) {
+  const note = page.getByTestId('booking-help-note');
+  await expect(note).toBeVisible();
+  await expect(note.getByRole('link', { name: 'wangbijib@gmail.com' })).toHaveAttribute('href', 'mailto:wangbijib@gmail.com');
+}
+
 test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modify -> email rotate -> cancel)', async ({
   page,
 }) => {
@@ -601,6 +614,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await page.goto('/?lang=en');
 
   await expect(page.getByText('New bookings close 6 hours before your visit.')).toBeVisible(); // always shown, not folded
+  await expectHelpNote(page);
   // Step 1: WALK_IN_ONLY card is disabled, ONLINE card works
   const walkInCard = page.getByTestId('branch-card-myeongdong-main');
   await expect(walkInCard.getByRole('button', { name: 'Not Available' })).toBeDisabled();
@@ -618,6 +632,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
 
   // Step 2: Lunch/Dinner segmented tabs, single merged break-time region in Lunch tab, hourly slot selection
   await expect(page.getByRole('tab', { name: /Lunch/ })).toBeVisible();
+  await expectHelpNote(page);
   await expect(page.getByRole('tab', { name: /Dinner/ })).toBeVisible();
   await page.getByRole('tab', { name: /Lunch/ }).click();
   await expect(page.getByTestId('break-time-region')).toContainText('2:00 PM–5:00 PM');
@@ -628,6 +643,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   // Step 3: English-only validation & email typo one-click fix
   await page.getByLabel(/Full Name/i).fill('홍길동');
   await expect(page.getByText(/English letters only/i)).toBeVisible();
+  await expectHelpNote(page);
   await page.getByLabel(/Full Name/i).fill('Jane Doe');
 
   await page.getByLabel(/Email Address/i).fill('jane@gmial.com');
@@ -642,6 +658,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   // Step 5: Confirmed page
   await expect(page).toHaveURL(/\/confirmed\/WBJ-E2E123$/);
   await expect(page.getByTestId('confirmed-code')).toHaveText('WBJ-E2E123');
+  await expectHelpNote(page);
 
   // Copy: label goes Copy -> Copy again (no revert); the result is a toast; a clipboard failure shows an error toast.
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -957,10 +974,7 @@ test('Step 2: pax field is clamped to the branch max and accepts digits only (no
   await expect(paxInput).toHaveValue('38');
   await expect(plus).toBeDisabled();
   await expect(page.getByTestId('pax-error')).toHaveCount(0);
-  await expect(page.getByTestId('pax-group-contact').getByRole('link', { name: 'wangbijib@gmail.com' })).toHaveAttribute(
-    'href',
-    'mailto:wangbijib@gmail.com',
-  );
+  await expect(page.getByTestId('pax-group-contact')).toHaveCount(0);
 
   await paxInput.fill('');
   await paxInput.pressSequentially('012');
@@ -997,7 +1011,7 @@ test('manage: after the cancel cutoff both buttons are disabled with a contact l
   await page.goto('/r/tok-v1?lang=ko');
   await expect(page.getByRole('button', { name: '예약 변경' })).toBeDisabled();
   await expect(page.getByRole('button', { name: '예약 취소' })).toBeDisabled();
-  await expect(page.getByTestId('cutoff-notice')).toContainText('셀프 변경·취소 마감 시간이 지났습니다');
+  await expect(page.getByTestId('cutoff-notice')).toContainText('온라인 변경·취소 마감 시간이 지났습니다');
   await expect(page.getByTestId('cutoff-notice').getByRole('link')).toHaveAttribute(
     'href',
     'mailto:wangbijib@gmail.com',
@@ -1094,6 +1108,47 @@ test('modals close on Escape and return focus to the opener', async ({ page }) =
 const kstYmd = (daysAhead: number) =>
   new Date(Date.now() + 9 * 3_600_000 + daysAhead * 86_400_000).toISOString().slice(0, 10);
 
+// Booking rules are one global setting, so the api copies the same values onto every branch.
+const withRules = (rules: Record<string, number>) => BRANCHES.map((b) => ({ ...b, ...rules }));
+
+for (const [code, L] of [
+  ['en', en],
+  ['ko', ko],
+  ['ja', ja],
+  ['zh-Hans', zhHans],
+  ['zh-Hant', zhHant],
+] as const) {
+  test(`booking window ${code}: Step 1 shows the branch maxAdvanceDays (30) and Step 2 lists dates up to it`, async ({ page }) => {
+    await mockBookingApi(page, { branches: withRules({ maxAdvanceDays: 30 }) });
+    await page.goto(`/?lang=${code}`);
+    await expect(page.getByText(L.booking.policyFooterNotice.replace('{{days}}', '30'))).toBeVisible();
+    await page.getByTestId('branch-card-myeongdong-central').getByRole('button', { name: L.booking.selectBranch }).click();
+    await expect(page.getByTestId(`date-opt-${kstYmd(30)}`)).toBeAttached();
+    await expect(page.getByTestId(`date-opt-${kstYmd(31)}`)).toHaveCount(0);
+  });
+}
+
+test('booking rules: Step 1 deadline line follows the server values', async ({ page }) => {
+  await mockBookingApi(page, {
+    branches: withRules({ bookingCutoffHours: 1, modifyCutoffMinutes: 1, cancelCutoffMinutes: 15 }),
+  });
+  await page.goto('/?lang=en');
+  await expect(
+    page.getByText(
+      'New bookings close 1 hour before your visit. You can change a booking online until 1 minute before, and cancel until 15 minutes before.',
+    ),
+  ).toBeVisible();
+  await page.goto('/?lang=ko');
+  await expect(page.getByText('신규 예약은 방문 1시간 전, 온라인 변경은 1분 전, 취소는 15분 전까지 가능합니다.')).toBeVisible();
+});
+
+test('booking window: with only walk-in branches Step 1 shows no booking-window line', async ({ page }) => {
+  await mockBookingApi(page, { branches: BRANCHES.map((b) => ({ ...b, bookingMode: 'WALK_IN_ONLY' })) });
+  await page.goto('/?lang=en');
+  await expect(page.getByText('New bookings close 6 hours before your visit.', { exact: false })).toBeVisible();
+  await expect(page.getByText(/Book up to \d+ days ahead/)).toHaveCount(0);
+});
+
 async function reachGroupStep3(page: Page, pax: string) {
   await page.goto('/?store=myeongdong-central&lang=en');
   await page.locator('#pax-input').fill(pax);
@@ -1127,11 +1182,13 @@ test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold ->
   // Step 4: expiry is server time + 10 min with the server 10 min ahead; with the Date-header
   // correction the timer shows ~10:00 (device clock alone would show ~20:00).
   await expect(page.getByTestId('deposit-timer')).toHaveText(/^(10:00|09:\d\d)$/);
+  await expectHelpNote(page);
   // Short summary up front; the full table waits in the closed policy disclosure.
   await expect(page.getByTestId('cancel-summary')).toContainText('Cancel 3+ days beforeFree');
   await expect(page.getByTestId('penalty-table')).toBeHidden();
   await page.getByText('Cancellation & no-show policy', { exact: true }).click();
   await expect(page.getByTestId('penalty-table')).toContainText('2 days before');
+  await expect(page.getByText(/29 days/)).toHaveCount(0); // the maximum hold period is not shown
   await expect(page.getByTestId('penalty-window-warning')).toHaveCount(0);
   const pay = page.getByTestId('sandbox-paypal-authorize-btn');
   await expect(pay).toHaveAttribute('aria-disabled', 'true');
@@ -1538,6 +1595,41 @@ test('modify: LEGACY_CHANGE_CONTACT_STORE (old-website booking) shows the contac
   );
   await expect(page.locator('#mod-pax')).toHaveValue('12');
   await expect(page.getByTestId('reauth-summary')).toHaveCount(0);
+});
+
+test('modify: DEPOSIT_CHANGE_CONTACT_STORE (new hold too far ahead) shows the contact message and resets the form', async ({
+  page,
+}) => {
+  await mockBookingApi(page, { ...groupHold(6, 100), patchErrors: ['DEPOSIT_CHANGE_CONTACT_STORE'] });
+  await page.goto('/r/tok-v1?lang=en');
+  await saveModify(page, '14');
+  await expect(page.getByTestId('action-banner')).toHaveText(
+    "This change or deposit payment can't be completed online this far ahead of your visit. Please contact wangbijib@gmail.com.",
+  );
+  await expect(page.locator('#mod-pax')).toHaveValue('12');
+  await expect(page.getByTestId('reauth-summary')).toHaveCount(0);
+});
+
+test('modify: a booking beyond a shortened window keeps its own date selectable and sends the manage token for slots', async ({
+  page,
+}) => {
+  // Window is 21 days (BRANCHES[0]); the booking was made 25 days ahead before it shrank.
+  const rec = await mockBookingApi(page, { initial: { reservedDate: kstYmd(25) } });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  const dateInput = page.locator('#mod-date');
+  await expect(dateInput).toHaveAttribute('max', kstYmd(25));
+  await expect(page.locator('#mod-slot')).toBeEnabled();
+  expect(rec.availabilityManageTokens.at(-1)).toBe('tok-v1');
+  // A date between the window end and the booking's date is not taken.
+  await dateInput.fill(kstYmd(23));
+  await expect(dateInput).toHaveValue(kstYmd(25));
+  await expect(page.getByTestId('mod-date-out-of-range')).toHaveText(
+    'This date is outside the booking window. Please choose one of the dates shown.',
+  );
+  await dateInput.fill(kstYmd(20));
+  await expect(dateInput).toHaveValue(kstYmd(20));
+  await expect(page.getByTestId('mod-date-out-of-range')).toHaveCount(0);
 });
 
 test('modify: a 1–8 booking increased to 9+ is told about the first deposit hold', async ({ page }) => {
@@ -2091,6 +2183,7 @@ test('Stripe is the enabled provider: no choice is shown, a card error is shown,
   // Stripe's card form, never PayPal's SDK or the stub button.
   await expect(page.getByLabel('Card number')).toBeVisible();
   await expect(page.getByTestId('sandbox-paypal-authorize-btn')).toHaveCount(0);
+  await expect(page.getByText(/29 days/)).toHaveCount(0); // no maximum hold period for Stripe either
   expect(stripeCalls).toEqual(['pk_test_e2e|pi_WBJ-GRP1_secret_x']);
   const pay = page.getByTestId('card-submit-btn');
   await expect(pay).toHaveAttribute('aria-disabled', 'true'); // until the penalty consent is checked

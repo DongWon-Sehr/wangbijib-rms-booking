@@ -1,10 +1,10 @@
 import { ChevronDown, ChevronUp, Clock, MapPin, Sparkles, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { fetchSiteSettings, type PublicBranch } from '../../api/queries';
 import { formatTime12, getTodayKst } from '../../utils/kst';
-import { CONTACT_EMAIL } from '../../utils/policy';
+import { cutoffTextVars } from '../../utils/policy';
 
 interface Step1BranchProps {
   branches: PublicBranch[];
@@ -77,6 +77,10 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
     () => branches.filter((b) => b.bookingMode === 'WALK_IN_ONLY'),
     [branches],
   );
+  // Booking rules are one global setting copied onto every branch, so any branch carries them; no bookable branch, no window line.
+  const advanceDays = onlineBranches[0]?.maxAdvanceDays;
+  const advanceNotice = advanceDays ? t('booking:policyFooterNotice', { days: advanceDays }) : null;
+  const rules = branches[0];
 
   // Same numbers as the pins on the all-branches map: the map's pins are numbered by hand in this list order
   // (online branches first, then walk-in), so the badge is shown only while that map is.
@@ -133,7 +137,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
           {t('booking:step1Title')}
         </h1>
         <p className="text-base leading-relaxed text-stone-800">
-          {t('booking:policyFooterNotice')} {t('booking:policyDeadlines')}
+          {advanceNotice && `${advanceNotice} `}{rules && t('booking:policyDeadlines', cutoffTextVars(t, rules))}
         </p>
       </div>
 
@@ -355,15 +359,6 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
           </div>
         </div>
       )}
-
-      <div className="rounded-xl border border-[#E7E2DA] bg-white p-4 text-base leading-relaxed text-stone-800">
-        <Trans
-          i18nKey="booking:groupContactNotice"
-          components={{
-            mail: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-[#8B2635] underline" translate="no" />,
-          }}
-        />
-      </div>
     </section>
   );
 }
