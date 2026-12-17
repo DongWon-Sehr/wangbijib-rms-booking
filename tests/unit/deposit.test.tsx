@@ -130,6 +130,21 @@ describe('Step4DepositPayPal', () => {
     }
   });
 
+  it('shows no 29-day hold notice, PayPal or Stripe', () => {
+    // The hold only has to last until the visit + 1 day, so the maximum hold period is not shown.
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
+    const { unmount } = render(
+      <Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />,
+    );
+    expect(screen.queryByText(/29 days/)).not.toBeInTheDocument();
+    unmount();
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', '');
+    render(
+      <Step4DepositPayPal pending={pending({ stripeClientSecret: 'pi_1_secret_x' })} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />,
+    );
+    expect(screen.queryByText(/29 days/)).not.toBeInTheDocument();
+  });
+
   it('warns when the visit date is already inside the D-2 penalty window', () => {
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
     const p = pending();

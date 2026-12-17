@@ -389,8 +389,6 @@ function DepositPayment({
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
           <span>{t('booking:holdReleaseNotice')}</span>
         </p>
-        {/* The 21-day wording only fits new bookings. */}
-        {!modalTitleId && <p className="pl-6">{t('booking:hold29DayNotice')}</p>}
       </div>
 
       <div className="overflow-x-auto">
