@@ -135,7 +135,7 @@ export const en = {
       },
       {
         title: '4. Privacy & Data Retention',
-        body: 'We collect only your name, email, and phone number to manage your reservation and send confirmation notices. Personal data is automatically anonymized 1 year after your visit date. For parties that pay a card deposit, payment records (transaction IDs, amounts and status, never card numbers) are kept for 5 years as required for transaction records. To run this service, your data is processed outside your country by Cloudflare (website hosting and bot protection), PayPal (deposit card holds), Brevo (email delivery) and Oracle Cloud (servers and database).',
+        body: 'We collect only your name, email, and phone number to manage your reservation and send confirmation notices. Personal data is automatically anonymized 1 year after your visit date. For parties that pay a card deposit, payment records (transaction IDs, amounts and status, never card numbers) are kept for 5 years as required for transaction records. To run this service, your data is processed outside your country by Cloudflare (website hosting and bot protection), PayPal (deposit card holds), Stripe (saving your card and placing deposit holds), Brevo (email delivery) and Oracle Cloud (servers and database).',
       },
     ],
     confirmReservation: 'Confirm Reservation',
