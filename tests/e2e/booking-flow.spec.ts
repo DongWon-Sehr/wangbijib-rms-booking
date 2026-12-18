@@ -98,9 +98,9 @@ interface MockOptions {
   reauthErrors?: string[];
   /** Cancel answers depositProcessing: RETRYING (PayPal call failed, outbox retries). */
   cancelRetrying?: boolean;
-  /** Delay (ms) before POST /reservations/:code/paypal/authorize answers. */
+  /** Delay (ms) before POST /reservations/:code/payment/authorize answers. */
   authorizeDelayMs?: number;
-  /** Error codes returned (in order, 409) by POST /reservations/:code/paypal/authorize before it succeeds. */
+  /** Error codes returned (in order, 409) by POST /reservations/:code/payment/authorize before it succeeds. */
   authorizeErrors?: string[];
 }
 
@@ -521,7 +521,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     });
   });
 
-  await page.route('**/api/v1/public/manage/*/paypal/authorize-additional', async (route) => {
+  await page.route('**/api/v1/public/manage/*/payment/authorize-additional', async (route) => {
     rec.reauthOrders.push((route.request().postDataJSON() as { orderId: string }).orderId);
     rec.reauthKeys.push(route.request().headers()['idempotency-key'] ?? '');
     const nextError = reauthErrors.shift();
@@ -574,7 +574,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     await route.fulfill({ status: 204, body: '' });
   });
 
-  await page.route('**/api/v1/public/reservations/*/paypal/authorize', async (route) => {
+  await page.route('**/api/v1/public/reservations/*/payment/authorize', async (route) => {
     rec.authorizeOrders.push((route.request().postDataJSON() as { orderId: string }).orderId);
     if (opts.authorizeDelayMs) await new Promise((r) => setTimeout(r, opts.authorizeDelayMs));
     const authError = authorizeErrors.shift();
@@ -2221,7 +2221,7 @@ test('a crash in the payment area shows the payment fallback, keeps the page and
   await expect(page.getByTestId('status-page')).toHaveCount(0);
   await expect(page.getByTestId('locale-bar')).toBeVisible();
 
-  await fallback.getByRole('button', { name: en.booking.paypalSdkRetry }).click();
+  await fallback.getByRole('button', { name: en.booking.paymentFormRetry }).click();
   await expect(page.getByLabel('Card number')).toBeVisible();
   await expect(fallback).toHaveCount(0);
   // Same pending booking (client secret) after the retry.

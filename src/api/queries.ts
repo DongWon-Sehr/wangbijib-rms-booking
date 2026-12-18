@@ -140,7 +140,7 @@ export async function patchManageReservation(
 
 export async function authorizeAdditionalDeposit(token: string, orderId: string, idempotencyKey: string) {
   return unwrap(
-    await apiClient.POST('/api/v1/public/manage/{token}/paypal/authorize-additional', {
+    await apiClient.POST('/api/v1/public/manage/{token}/payment/authorize-additional', {
       params: { path: { token } },
       headers: { 'Idempotency-Key': idempotencyKey },
       body: { orderId },
@@ -185,13 +185,13 @@ export async function resendManageLinks(body: { guestEmail: string; turnstileTok
   );
 }
 
-export async function authorizePayPalDeposit(
+export async function authorizeDeposit(
   reservationCode: string,
   orderId: string,
   idempotencyKey: string,
 ) {
   return unwrap(
-    await apiClient.POST('/api/v1/public/reservations/{code}/paypal/authorize', {
+    await apiClient.POST('/api/v1/public/reservations/{code}/payment/authorize', {
       params: { path: { code: reservationCode } },
       headers: { 'Idempotency-Key': idempotencyKey },
       body: { orderId },

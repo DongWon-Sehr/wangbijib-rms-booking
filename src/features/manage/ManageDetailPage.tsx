@@ -523,7 +523,7 @@ export function ManageDetailPage() {
             </span>
           </div>
           {cancelResult.depositProcessing === 'RETRYING' ? (
-            // Cancellation is final; the PayPal void/capture is retried by the server outbox.
+            // Cancellation is final; the void/capture is retried by the server outbox.
             <p data-testid="cancel-retrying" className="rounded-lg bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-950">
               {t('manage:cancelRetryingNotice')}
             </p>

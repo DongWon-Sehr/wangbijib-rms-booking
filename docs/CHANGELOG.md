@@ -2,12 +2,13 @@
 
 **프로젝트명:** `wangbijib-rms-booking`  
 **문서 유형:** 릴리즈 노트  
-**버전:** Draft 0.20  
-**최근작성일:** 2026.12.18 14:04:21
+**버전:** Draft 0.22  
+**최근작성일:** 2026.12.18 16:03:01
 **관련 문서:** [README](../README.md) · [booking-spec.md](./booking-spec.md) · [booking-policy.md](./policies/booking-policy.md)
 
 앱 버전은 `package.json` 의 `version` 한 곳에서만 관리한다(예약 화면에는 표시하지 않는다). 콘솔·API 는 각자 버전을 따로 가진다. PR 1건당 1번 올린다: 기능 추가는 가운데 자리(`0.2.0` → `0.3.0`), 수정은 끝자리(`0.2.0` → `0.2.1`), 문서만 바뀐 PR은 올리지 않는다. 날짜는 `dev` 에 머지된 날(한국 시각)이고, 운영(`main`)에 아직 나가지 않은 버전은 끝에 "dev 반영, 운영 배포 전" 을 붙인다.
 
+- v1.0.3 (2026.12.18): 예약금 가승인 확정 호출을 결제사 중립 경로로 변경 — `POST /public/reservations/:code/paypal/authorize` → `.../payment/authorize`, `POST /public/manage/:token/paypal/authorize-additional` → `.../payment/authorize-additional`(PayPal·Stripe 공용, **API 1.4.0 필요** — 예전 경로는 API 다음 릴리스까지 별칭). API 타입 재생성, PayPal·Stripe 공용 내부 이름 정리(`authorizePayPalDeposit` → `authorizeDeposit`, `Step4DepositPayPal` → `Step4Deposit`, 결제 폼 문구 키 `paypalSdkLoadFailed`·`paypalSdkRetry` → `paymentFormLoadFailed`·`paymentFormRetry`). 화면 변화 없음
 - v1.0.2 (2026.12.18): 예약금 결제 대기 상태 이름 `LEGACY_PENDING` → `DEPOSIT_PENDING`(API 와 함께, 직원이 만든 9인 이상 예약도 이 상태로 예약 관리 화면에서 결제); 결제 대기 안내·매장 문의 안내·결제 창 안내의 "이전 홈페이지 예약" 문구를 빼고 "예약해 주셔서 감사합니다" 로 시작하는 한 가지 문구로 통일(5개 언어); 방문 2시간 전부터 예약금이 늘어나는 인원 변경(8인 이하 → 9인+, 19 → 20 등) 불가(인원 상한 + 안내, 서버 `422 DEPOSIT_REQUEST_TOO_LATE` 같은 안내, Step 1 마감 안내에 예외 추가); 신규 지점 영어 배지 `Newly Opened` → `Recently Opened`, 배지의 반짝이 아이콘을 ✨ 이모지로 교체(웜 샌드 `#EFE5D7` 바탕, 테두리 없음 + 에스프레소 글자, ✨ 금색 외곽선); 지점 목록·예약 관리 화면의 프로모션 문구 앞에 `🎁 Promo` 배지(5개 언어, 복숭아색) 추가; 예약 진행 단계 표시기의 현재 단계 색을 테마색 `#8B2635` 에서 샌드 바탕(`#ECDFCC`, 테두리 없음) + 브라운 숫자(`#6E4B2A`)로, 완료 단계는 초록 숫자에서 연한 웜 그레이(`#A8A29E`) 흰 체크로 변경, 꽉 찬 마룬은 버튼에만(버튼 강조 유지); 영업시간·브레이크타임 시간 범위를 `11:30 AM – 9:00 PM` 처럼 대시 앞뒤 띄어 표기; Step 1 지점 카드 제목에서 끝의 " Branch" 생략(표시 전용); Step 2 선택한 날짜 칩·시간 버튼을 꽉 찬 테마색에서 현재 단계와 같은 샌드 바탕 + 브라운 글자로 변경
 - v1.0.1 (2026.12.18): 중국어 간체에 남아 있던 押金 1곳(인원 증가·예약금 재결제·날짜 연기 문의 안내 `DEPOSIT_CHANGE_CONTACT_STORE`)을 订金 으로 통일; CI 는 PR 에서만 실행(문서 전용 PR 은 테스트 생략, `docs/booking-spec.md` 는 예외), `dev` 머지 후 테스트 재실행 없이 바로 배포
 - v1.0.0 (2026.12.17): 정식 버전 1.0.0 (기능 변경 없음, 운영 안정화 기준선)

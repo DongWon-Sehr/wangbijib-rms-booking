@@ -15,7 +15,7 @@ import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { isValidE164, toE164 } from '../../utils/phone';
 import { calcDepositUsd, cutoffTextVars, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
-import { canTakeCard, type PendingDepositData } from './Step4DepositPayPal';
+import { canTakeCard, type PendingDepositData } from './Step4Deposit';
 import type { ConfirmedSummary } from './Step5Confirmed';
 
 const ENGLISH_NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
