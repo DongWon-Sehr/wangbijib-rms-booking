@@ -7,7 +7,7 @@ import { useBookingSession } from '../../api/useBookingSession';
 import { BackButton } from '../../components/ui/BackButton';
 import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
-import { addDaysYmd, formatDateLabel, formatTime12, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
+import { addDaysYmd, formatDateLabel, formatTime12, formatTimeRange, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
 import { holidayLabel } from '../../utils/holiday';
 import { DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
 
@@ -220,9 +220,9 @@ export function Step2DateTimePax({
                     <span className="text-rose-700">{t('booking:closedDay')}</span>
                   ) : (
                     <>
-                      {formatTime12(opHours.openTime)}–{formatTime12(opHours.closeTime)}
+                      {formatTimeRange(opHours.openTime, opHours.closeTime)}
                       {opHours.breakStartTime && opHours.breakEndTime
-                        ? ` (${t('booking:breakTimeLabel')} ${formatTime12(opHours.breakStartTime)}–${formatTime12(opHours.breakEndTime)})`
+                        ? ` (${t('booking:breakTimeLabel')} ${formatTimeRange(opHours.breakStartTime, opHours.breakEndTime)})`
                         : ''}
                     </>
                   )}
@@ -260,9 +260,9 @@ export function Step2DateTimePax({
                           t('booking:closedDay')
                         ) : (
                           <>
-                            {formatTime12(h.openTime)}–{formatTime12(h.closeTime)}
+                            {formatTimeRange(h.openTime, h.closeTime)}
                             {h.breakStartTime && h.breakEndTime
-                              ? ` · ${t('booking:breakTimeLabel')} ${formatTime12(h.breakStartTime)}–${formatTime12(h.breakEndTime)}`
+                              ? ` · ${t('booking:breakTimeLabel')} ${formatTimeRange(h.breakStartTime, h.breakEndTime)}`
                               : ''}
                           </>
                         )}
@@ -404,15 +404,16 @@ export function Step2DateTimePax({
                 data-testid={`date-opt-${d.ymd}`}
                 onClick={() => onChangeDate(d.ymd)}
                 className={`flex min-w-[72px] shrink-0 flex-col items-center rounded-xl border px-2 py-2.5 transition ${
+                  // Selected date: the shared sand selection tint, not the solid action maroon.
                   active
-                    ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
+                    ? 'border-transparent bg-[var(--select-bg)] font-bold text-[var(--select-fg)]'
                     : 'border-stone-200 bg-white text-stone-800 hover:border-[#8B2635]/60'
                 }`}
               >
                 <span
                   className={`text-sm font-semibold ${
                     active
-                      ? 'text-white'
+                      ? 'text-[var(--select-fg)]'
                       : isSun
                         ? 'text-rose-600'
                         : isSat
@@ -424,7 +425,7 @@ export function Step2DateTimePax({
                 </span>
                 <span className="mt-0.5 text-xl font-bold tabular-nums">{d.dayNum}</span>
                 <span
-                  className={`text-sm ${active ? 'text-white' : 'text-stone-600'}`}
+                  className={`text-sm ${active ? 'text-[var(--select-fg)]' : 'text-stone-600'}`}
                 >
                   {d.isToday ? t('common:today') : d.monthLabel}
                 </span>
@@ -447,7 +448,7 @@ export function Step2DateTimePax({
               data-testid="break-time-banner"
               className="rounded-full bg-stone-100 px-3 py-1 text-sm font-medium text-stone-700"
             >
-              {t('booking:breakTimeLabel')} · {formatTime12(opHours.breakStartTime)}–{formatTime12(opHours.breakEndTime)}
+              {t('booking:breakTimeLabel')} · {formatTimeRange(opHours.breakStartTime, opHours.breakEndTime)}
             </span>
           )}
         </div>
@@ -539,7 +540,7 @@ export function Step2DateTimePax({
                         {t('booking:breakTimeLabel')}
                       </span>
                       <span className="font-mono text-[15px] text-stone-600">
-                        {formatTime12(row.start)}–{formatTime12(row.end)}
+                        {formatTimeRange(row.start, row.end)}
                       </span>
                     </div>
                   ) : (
@@ -567,7 +568,7 @@ export function Step2DateTimePax({
                               onClick={() => onSelectSlot(slot.slotTime)}
                               className={`flex min-h-12 flex-col items-center justify-center whitespace-nowrap rounded-lg border px-1 py-1 text-base font-semibold tabular-nums leading-tight transition sm:text-[15px] ${
                                 selected
-                                  ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
+                                  ? 'border-transparent bg-[var(--select-bg)] font-bold text-[var(--select-fg)]'
                                   : isAvailable
                                     ? 'border-stone-300 bg-white text-stone-900 hover:border-[#8B2635]/70 hover:bg-[#FAF8F5]'
                                     : isBreak

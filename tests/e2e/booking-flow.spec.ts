@@ -635,7 +635,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await expectHelpNote(page);
   await expect(page.getByRole('tab', { name: /Dinner/ })).toBeVisible();
   await page.getByRole('tab', { name: /Lunch/ }).click();
-  await expect(page.getByTestId('break-time-region')).toContainText('2:00 PM–5:00 PM');
+  await expect(page.getByTestId('break-time-region')).toContainText('2:00 PM\u00a0– 5:00 PM');
   await page.getByRole('tab', { name: /Dinner/ }).click();
   await page.getByTestId('slot-18:00').click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -1135,7 +1135,7 @@ test('booking rules: Step 1 deadline line follows the server values', async ({ p
   await page.goto('/?lang=en');
   await expect(
     page.getByText(
-      'New bookings close 1 hour before your visit. You can change a booking online until 1 minute before, and cancel until 15 minutes before.',
+      'New bookings close 1 hour before your visit. You can change a booking online until 1 minute before, and cancel until 15 minutes before. Party-size changes that raise the deposit are only possible until 2 hours before.',
     ),
   ).toBeVisible();
   await page.goto('/?lang=ko');
@@ -2114,7 +2114,8 @@ for (const [code, L, branchHeading] of [
     await expect(page.locator('html')).toHaveAttribute('lang', canonical);
     await expect(page).toHaveTitle(L.common.pageTitle);
     // Branch names are never translated.
-    await expect(page.getByTestId('branch-card-myeongdong-central')).toContainText('Wangbijib Myeongdong Central Branch');
+    // Card titles drop the trailing " Branch"; the Step 2 heading keeps the full name.
+    await expect(page.getByTestId('branch-card-myeongdong-central').getByRole('heading')).toHaveText('Wangbijib Myeongdong Central');
     await check(1);
 
     await page.getByTestId('branch-card-myeongdong-central').getByRole('button', { name: L.booking.selectBranch }).click();
@@ -2336,6 +2337,12 @@ test('Step 1 shows one list in the API (admin) order, walk-in branches in place'
   await expect(page.getByTestId('branch-pin-myeongdong-main')).toHaveText('1');
   await expect(page.getByTestId('branch-pin-myeongdong-central')).toHaveText('2');
   await expect(cards.first().getByRole('button', { name: 'Not Available' })).toBeDisabled();
+  // New-branch badge: the ✨ emoji as text, not an icon.
+  await expect(page.getByTestId('branch-card-myeongdong-central')).toContainText('✨Recently Opened');
+  await expect(page.getByTestId('branch-card-myeongdong-main')).not.toContainText('Recently Opened');
+  // Promo badge only where the branch has promo text.
+  await expect(page.getByTestId('promo-badge-myeongdong-central')).toHaveText('🎁Promo');
+  await expect(page.getByTestId('promo-badge-myeongdong-main')).toHaveCount(0);
 });
 
 test('one provider: no choice is shown and none is sent', async ({ page }) => {
@@ -2447,40 +2454,79 @@ test('manage: AUTH_FAILED shows the alert; the button sends only the version and
   expect(rec.reauthOrders).toEqual(['pi_RE1']);
 });
 
-test('manage: LEGACY_PENDING shows the legacy alert and opens the payment step (DEPOSIT_RETRY)', async ({ page }) => {
+test('manage: DEPOSIT_PENDING shows the deposit-pending alert and opens the payment step (DEPOSIT_RETRY)', async ({ page }) => {
   const rec = await mockBookingApi(page, {
     providers: ['stripe'],
     initial: { pax: 12, reservedDate: kstYmd(20) },
-    deposit: { depositStatus: 'LEGACY_PENDING', depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
+    deposit: { depositStatus: 'DEPOSIT_PENDING', depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
     patchReauth: 'DEPOSIT_RETRY',
   });
   await page.goto('/r/tok-v1?lang=en');
   await expect(page.getByTestId('deposit-status')).toHaveText('Deposit Due');
-  const alert = page.getByTestId('deposit-legacy-pending');
-  await expect(alert).toContainText('You booked on our previous website, and the deposit for this reservation has not been paid yet.');
+  const alert = page.getByTestId('deposit-pending');
+  await expect(alert).toContainText('Thank you for your reservation. The deposit for this reservation has not been paid yet.');
   await expect(alert).toContainText('by Dec 19, 2026 11:59 PM (Korea time)');
   await expect(page.getByTestId('deposit-auth-failed')).toHaveCount(0);
   await alert.getByRole('button', { name: 'Pay Deposit' }).click();
   const modal = page.getByTestId('additional-deposit-modal');
-  await expect(modal.getByTestId('reauth-retry-notice')).toContainText('reservation you made on our previous website');
+  await expect(modal.getByTestId('reauth-retry-notice')).toHaveText('This places a hold of $100 USD on your card for the deposit of your reservation. This is a hold, not a charge.');
   expect(rec.patchBodies).toEqual([{ version: 1 }]);
 });
 
-test('manage: LEGACY_PENDING past the online deadline asks the guest to contact the restaurant', async ({ page }) => {
+test('manage: DEPOSIT_PENDING past the online deadline asks the guest to contact the restaurant', async ({ page }) => {
   await mockBookingApi(page, {
     initial: { pax: 12 },
-    deposit: { depositStatus: 'LEGACY_PENDING', depositRetryDeadline: null },
+    deposit: { depositStatus: 'DEPOSIT_PENDING', depositRetryDeadline: null },
   });
   await page.goto('/r/tok-v1?lang=ko');
-  await expect(page.getByTestId('deposit-legacy-contact')).toContainText('이전 홈페이지에서 하신 예약으로, 예약금 결제가 아직 완료되지 않았습니다.');
-  await expect(page.getByTestId('deposit-legacy-pending')).toHaveCount(0);
+  await expect(page.getByTestId('deposit-pending-contact')).toContainText('예약해 주셔서 감사합니다. 이 예약의 예약금 결제가 아직 완료되지 않았습니다.');
+  await expect(page.getByTestId('deposit-pending')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '예약금 결제하기' })).toHaveCount(0);
+});
+
+const TOO_LATE_EN = 'Party-size changes that raise the deposit are only possible until 2 hours before your visit. Please contact the restaurant.';
+
+// The visit is 18:00 KST; the device clock is 16:30 KST, so it is 1.5 hours away.
+async function openModifyWithin2h(page: Page, pax: number) {
+  await page.clock.setFixedTime(new Date('2026-12-26T16:30:00+09:00'));
+  await mockBookingApi(page, { initial: { pax, reservedDate: '2026-12-26', slotTime: '18:00' } });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  return page.locator('#mod-pax');
+}
+
+test('manage: within 2 hours of the visit 8 -> 9 is blocked (DEPOSIT_REQUEST_TOO_LATE)', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 8);
+  await expect(pax).toHaveAttribute('max', '8');
+  await pax.fill('9');
+  await expect(pax).toHaveValue('8');
+  await expect(page.getByTestId('pax-deposit-too-late')).toHaveText(TOO_LATE_EN);
+  await pax.fill('5');
+  await expect(pax).toHaveValue('5');
+});
+
+test('manage: within 2 hours of the visit 19 -> 20 (higher deposit tier) is blocked', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 19);
+  await expect(pax).toHaveAttribute('max', '19');
+  await pax.fill('20');
+  await expect(pax).toHaveValue('19');
+  await expect(page.getByTestId('pax-deposit-too-late')).toHaveText(TOO_LATE_EN);
+});
+
+test('manage: within 2 hours of the visit 9 -> 11 (same deposit) is allowed', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 9);
+  await expect(pax).toHaveAttribute('max', '19');
+  await pax.fill('11');
+  await expect(pax).toHaveValue('11');
+  await expect(page.getByTestId('pax-deposit-too-late')).toBeVisible(); // 20+ is still capped, so the reason shows
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
 test('manage: the promotion the guest booked with shows in English under the card, only when set', async ({ page }) => {
   await mockBookingApi(page, { manageOverrides: { promoText: 'Free Grilling Cheese on BBQ meat orders' } });
   await page.goto('/r/tok-v1?lang=ko');
   await expect(page.getByTestId('manage-promo')).toHaveText('Free Grilling Cheese on BBQ meat orders');
+  await expect(page.getByTestId('manage-promo-badge')).toHaveText('🎁프로모션');
 });
 
 test('manage: no promotion line without one', async ({ page }) => {
@@ -2488,6 +2534,7 @@ test('manage: no promotion line without one', async ({ page }) => {
   await page.goto('/r/tok-v1');
   await expect(page.getByTestId('manage-code')).toBeVisible();
   await expect(page.getByTestId('manage-promo')).toHaveCount(0);
+  await expect(page.getByTestId('manage-promo-badge')).toHaveCount(0);
 });
 
 test('manage: AUTH_FAILED after the modify cutoff shows no retry action', async ({ page }) => {
