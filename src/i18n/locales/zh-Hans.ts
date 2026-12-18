@@ -49,6 +49,7 @@ export const zhHans = {
     step4Title: '支付订金',
     step5Title: '预订成功',
     newlyOpened: '新店开业',
+    promoBadge: '优惠',
     walkInOnly: '仅限到店',
     notAvailable: '不可预订',
     walkInNotice: '该门店目前仅接待直接到店的顾客，不接受在线预订。',

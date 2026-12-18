@@ -2336,6 +2336,12 @@ test('Step 1 shows one list in the API (admin) order, walk-in branches in place'
   await expect(page.getByTestId('branch-pin-myeongdong-main')).toHaveText('1');
   await expect(page.getByTestId('branch-pin-myeongdong-central')).toHaveText('2');
   await expect(cards.first().getByRole('button', { name: 'Not Available' })).toBeDisabled();
+  // New-branch badge: the ✨ emoji as text, not an icon.
+  await expect(page.getByTestId('branch-card-myeongdong-central')).toContainText('✨Recently Opened');
+  await expect(page.getByTestId('branch-card-myeongdong-main')).not.toContainText('Recently Opened');
+  // Promo badge only where the branch has promo text.
+  await expect(page.getByTestId('promo-badge-myeongdong-central')).toHaveText('🎁Promo');
+  await expect(page.getByTestId('promo-badge-myeongdong-main')).toHaveCount(0);
 });
 
 test('one provider: no choice is shown and none is sent', async ({ page }) => {
@@ -2519,6 +2525,7 @@ test('manage: the promotion the guest booked with shows in English under the car
   await mockBookingApi(page, { manageOverrides: { promoText: 'Free Grilling Cheese on BBQ meat orders' } });
   await page.goto('/r/tok-v1?lang=ko');
   await expect(page.getByTestId('manage-promo')).toHaveText('Free Grilling Cheese on BBQ meat orders');
+  await expect(page.getByTestId('manage-promo-badge')).toHaveText('🎁프로모션');
 });
 
 test('manage: no promotion line without one', async ({ page }) => {
@@ -2526,6 +2533,7 @@ test('manage: no promotion line without one', async ({ page }) => {
   await page.goto('/r/tok-v1');
   await expect(page.getByTestId('manage-code')).toBeVisible();
   await expect(page.getByTestId('manage-promo')).toHaveCount(0);
+  await expect(page.getByTestId('manage-promo-badge')).toHaveCount(0);
 });
 
 test('manage: AUTH_FAILED after the modify cutoff shows no retry action', async ({ page }) => {

@@ -49,6 +49,7 @@ export const zhHant = {
     step4Title: '支付訂金',
     step5Title: '訂位完成',
     newlyOpened: '新開幕',
+    promoBadge: '優惠',
     walkInOnly: '僅限現場',
     notAvailable: '無法訂位',
     walkInNotice: '此分店目前僅接待現場來店的顧客，不開放線上訂位。',

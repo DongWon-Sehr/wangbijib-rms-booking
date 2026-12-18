@@ -49,6 +49,7 @@ export const ja = {
     step4Title: 'デポジットのお支払い',
     step5Title: '予約完了',
     newlyOpened: 'ニューオープン',
+    promoBadge: 'プロモ',
     walkInOnly: '直接来店のみ',
     notAvailable: '予約不可',
     walkInNotice: 'この店舗は現在、直接ご来店のお客様のみご案内しており、オンライン予約は受け付けていません。',

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Clock, Map as MapIcon, MapPin, Sparkles, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, Map as MapIcon, MapPin, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -252,15 +252,24 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                       {name}
                     </h2>
                     {branch.isNew && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-semibold text-amber-900">
-                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold leading-5 border-transparent bg-[var(--badge-new-bg)] text-[var(--badge-new-text)]">
+                        <span aria-hidden="true" className="text-[1.15em] leading-none [filter:drop-shadow(0_0_0.5px_var(--badge-new-emoji-outline))_drop-shadow(0_0_0.5px_var(--badge-new-emoji-outline))]">✨</span>
                         {t('booking:newlyOpened')}
                       </span>
                     )}
                   </div>
 
                   {/* Promo highlight */}
-                  {promo && <p className="text-base font-semibold text-[#B03A0A]">{promo}</p>}
+                  {promo && (
+                    // Badge then text; the text's 3px padding matches the 30px badge so one line centres and wrapped lines start beside it.
+                    <p className="flex items-start gap-2 text-base font-semibold text-[#B03A0A]">
+                      <span data-testid={`promo-badge-${branch.slug}`} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-[var(--badge-promo-bg)] px-2.5 py-1 text-sm font-semibold leading-5 text-[var(--badge-promo-text)]">
+                        <span aria-hidden="true" className="leading-none">🎁</span>
+                        {t('booking:promoBadge')}
+                      </span>
+                      <span className="min-w-0 py-[3px] leading-6">{promo}</span>
+                    </p>
+                  )}
 
                   {/* Key metadata row: max guests + today's operating hours toggle */}
                   <div className="space-y-1.5 text-[15px] text-stone-800 sm:text-base">

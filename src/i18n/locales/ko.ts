@@ -49,6 +49,7 @@ export const ko = {
     step4Title: '예약금 결제',
     step5Title: '예약 완료',
     newlyOpened: '신규 오픈',
+    promoBadge: '프로모션',
     walkInOnly: '워크인 전용',
     notAvailable: '예약 불가',
     walkInNotice: '현재 워크인 방문만 가능하며 온라인 예약을 받지 않는 지점입니다.',

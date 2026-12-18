@@ -600,13 +600,17 @@ export function ManageDetailPage() {
         )}
         {/* The promotion the guest booked with (kept on the reservation); English in every language, like the mails. */}
         {detail.promoText && detail.status === 'CONFIRMED' && (
-          <p
-            className="border-t border-stone-100 pt-3 text-base font-semibold text-[#B03A0A]"
-            data-testid="manage-promo"
-            translate="no"
-          >
-            {detail.promoText}
-          </p>
+          <div className="border-t border-stone-100 pt-3">
+            <p className="flex items-start gap-2 text-base font-semibold text-[#B03A0A]">
+              <span data-testid="manage-promo-badge" className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-[var(--badge-promo-bg)] px-2.5 py-1 text-sm font-semibold leading-5 text-[var(--badge-promo-text)]">
+                <span aria-hidden="true" className="leading-none">🎁</span>
+                {t('booking:promoBadge')}
+              </span>
+              <span data-testid="manage-promo" translate="no" className="min-w-0 py-[3px] leading-6">
+                {detail.promoText}
+              </span>
+            </p>
+          </div>
         )}
       </div>
 

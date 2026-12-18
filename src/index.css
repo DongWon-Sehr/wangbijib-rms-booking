@@ -3,6 +3,18 @@
 :root {
   --brand-primary: #8B2635;
   --brand-primary-hover: #711E2A;
+  /* Selected / current state (current step, selected date and time): sand tint + brown text (5.9:1 on the tint, 7.8:1 on white), never the solid action maroon. */
+  --select-fg: #6E4B2A;
+  --select-bg: #ECDFCC;
+  /* Completed steps: light warm grey with a white check (decorative; the label carries the meaning). */
+  --brand-step-done: #A8A29E;
+  /* Branch badges (never the action maroon). New: warm sand + espresso text (10.2:1) so the yellow sparkle stands out. Promo: peach badge before the promo text (badge text 5.9:1). */
+  --badge-new-bg: #EFE5D7;
+  --badge-new-text: #3D302A;
+  /* Thin deep-gold outline so the yellow sparkle reads on the light badge. */
+  --badge-new-emoji-outline: #B98424;
+  --badge-promo-bg: #FBE3D0;
+  --badge-promo-text: #9A3412;
   --brand-accent: #C2410C;
   --brand-surface: #FFFFFF;
   --brand-bg: #FFFFFF;
