@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface StepperProps {
@@ -41,17 +42,25 @@ export function Stepper({ currentStep, requiresDeposit = false }: StepperProps) 
             <span
               className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition ${
                 active
-                  ? 'bg-[#8B2635] text-white ring-4 ring-[#8B2635]/15'
+                  ? 'bg-[var(--select-bg)] text-[var(--select-fg)]'
                   : done
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-[var(--brand-step-done)] text-white'
                     : 'bg-stone-200 text-stone-600'
               }`}
             >
-              {step.num}
+              {done ? (
+                <>
+                  {/* The check is decorative; the number stays for screen readers. */}
+                  <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                  <span className="sr-only">{step.num}</span>
+                </>
+              ) : (
+                step.num
+              )}
             </span>
             <span
               className={`mt-1.5 text-xs leading-tight sm:text-sm ${
-                active ? 'font-bold text-[#8B2635]' : done ? 'font-semibold text-stone-900' : 'font-medium text-stone-600'
+                active ? 'font-bold text-[var(--select-fg)]' : done ? 'font-medium text-stone-500' : 'font-medium text-stone-600'
               }`}
             >
               {step.label}

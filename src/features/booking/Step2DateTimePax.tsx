@@ -404,15 +404,16 @@ export function Step2DateTimePax({
                 data-testid={`date-opt-${d.ymd}`}
                 onClick={() => onChangeDate(d.ymd)}
                 className={`flex min-w-[72px] shrink-0 flex-col items-center rounded-xl border px-2 py-2.5 transition ${
+                  // Selected date: the shared sand selection tint, not the solid action maroon.
                   active
-                    ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
+                    ? 'border-transparent bg-[var(--select-bg)] font-bold text-[var(--select-fg)]'
                     : 'border-stone-200 bg-white text-stone-800 hover:border-[#8B2635]/60'
                 }`}
               >
                 <span
                   className={`text-sm font-semibold ${
                     active
-                      ? 'text-white'
+                      ? 'text-[var(--select-fg)]'
                       : isSun
                         ? 'text-rose-600'
                         : isSat
@@ -424,7 +425,7 @@ export function Step2DateTimePax({
                 </span>
                 <span className="mt-0.5 text-xl font-bold tabular-nums">{d.dayNum}</span>
                 <span
-                  className={`text-sm ${active ? 'text-white' : 'text-stone-600'}`}
+                  className={`text-sm ${active ? 'text-[var(--select-fg)]' : 'text-stone-600'}`}
                 >
                   {d.isToday ? t('common:today') : d.monthLabel}
                 </span>
@@ -567,7 +568,7 @@ export function Step2DateTimePax({
                               onClick={() => onSelectSlot(slot.slotTime)}
                               className={`flex min-h-12 flex-col items-center justify-center whitespace-nowrap rounded-lg border px-1 py-1 text-base font-semibold tabular-nums leading-tight transition sm:text-[15px] ${
                                 selected
-                                  ? 'border-[#8B2635] bg-[#8B2635] text-white shadow-xs'
+                                  ? 'border-transparent bg-[var(--select-bg)] font-bold text-[var(--select-fg)]'
                                   : isAvailable
                                     ? 'border-stone-300 bg-white text-stone-900 hover:border-[#8B2635]/70 hover:bg-[#FAF8F5]'
                                     : isBreak
