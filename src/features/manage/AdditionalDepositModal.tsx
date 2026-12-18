@@ -118,7 +118,7 @@ export function AdditionalDepositModal({
         {retry ? (
           // Nothing is held after a refused hold: no "current -> new" comparison.
           <p data-testid="reauth-retry-notice" className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm leading-relaxed text-stone-800">
-            {t(detail.depositStatus === 'LEGACY_PENDING' ? 'manage:reauthLegacyNotice' : 'manage:reauthRetryNotice', { amount: reauth.newDepositAmountUsd })}
+            {t(detail.depositStatus === 'DEPOSIT_PENDING' ? 'manage:reauthDepositNotice' : 'manage:reauthRetryNotice', { amount: reauth.newDepositAmountUsd })}
           </p>
         ) : (
           <div data-testid="reauth-summary" className="space-y-3 rounded-xl border-2 border-[#8B2635]/30 bg-[#FAF8F5] p-4">

@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronUp, Clock, Map as MapIcon, MapPin, Sparkles, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, Map as MapIcon, MapPin, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchSiteSettings, type PublicBranch } from '../../api/queries';
-import { formatTime12, getTodayKst } from '../../utils/kst';
+import { formatTimeRange, getTodayKst } from '../../utils/kst';
 import { cutoffTextVars } from '../../utils/policy';
 
 interface Step1BranchProps {
@@ -19,6 +19,11 @@ const ALL_LOCATIONS_MAP_URL =
 // Select Branch and Not Available share one size: full width on phones, the same fixed width from sm up.
 const BRANCH_BUTTON =
   'inline-flex min-h-12 w-full items-center justify-center rounded-xl px-6 py-3 text-base font-semibold sm:w-44';
+
+/** Card title without a trailing " Branch" (the button already says "Select Branch"); display only, full name if nothing is left. */
+function cardTitle(name: string): string {
+  return name.replace(/\s+Branch$/i, '') || name;
+}
 
 function pickI18n(
   map: { en?: string; ko?: string; ja?: string; zh?: string } | null | undefined,
@@ -194,7 +199,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
       <div className={`space-y-3 ${showAllLocationsMap ? 'max-[2368px]:pr-8' : ''}`}>
         {branches.map((branch) => {
           if (branch.bookingMode === 'WALK_IN_ONLY') {
-            const name = branch.nameI18n.en;
+            const name = cardTitle(branch.nameI18n.en);
             const mapEmbedUrl = resolveMapEmbedUrl(branch.googleMapEmbedUrl, branch.address, lang);
             return (
               <article
@@ -229,7 +234,7 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
               </article>
             );
           }
-          const name = branch.nameI18n.en;
+          const name = cardTitle(branch.nameI18n.en);
           const desc = pickI18n(branch.descriptionI18n, lang);
           const promo = pickI18n(branch.promoTextI18n, lang);
           const todayHours = branch.operatingHours.find((h) => h.dayOfWeek === todayDow);
@@ -252,15 +257,24 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                       {name}
                     </h2>
                     {branch.isNew && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-semibold text-amber-900">
-                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold leading-5 border-transparent bg-[var(--badge-new-bg)] text-[var(--badge-new-text)]">
+                        <span aria-hidden="true" className="text-[1.15em] leading-none [filter:drop-shadow(0_0_0.5px_var(--badge-new-emoji-outline))_drop-shadow(0_0_0.5px_var(--badge-new-emoji-outline))]">✨</span>
                         {t('booking:newlyOpened')}
                       </span>
                     )}
                   </div>
 
                   {/* Promo highlight */}
-                  {promo && <p className="text-base font-semibold text-[#B03A0A]">{promo}</p>}
+                  {promo && (
+                    // Badge then text; the text's 3px padding matches the 30px badge so one line centres and wrapped lines start beside it.
+                    <p className="flex items-start gap-2 text-base font-semibold text-[#B03A0A]">
+                      <span data-testid={`promo-badge-${branch.slug}`} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-[var(--badge-promo-bg)] px-2.5 py-1 text-sm font-semibold leading-5 text-[var(--badge-promo-text)]">
+                        <span aria-hidden="true" className="leading-none">🎁</span>
+                        {t('booking:promoBadge')}
+                      </span>
+                      <span className="min-w-0 py-[3px] leading-6">{promo}</span>
+                    </p>
+                  )}
 
                   {/* Key metadata row: max guests + today's operating hours toggle */}
                   <div className="space-y-1.5 text-[15px] text-stone-800 sm:text-base">
@@ -286,9 +300,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                               <span className="text-rose-700">{t('booking:closedDay')}</span>
                             ) : (
                               <>
-                                {formatTime12(todayHours.openTime)}–{formatTime12(todayHours.closeTime)}
+                                {formatTimeRange(todayHours.openTime, todayHours.closeTime)}
                                 {todayHours.breakStartTime && todayHours.breakEndTime
-                                  ? ` (${t('booking:breakTimeLabel')} ${formatTime12(todayHours.breakStartTime)}–${formatTime12(todayHours.breakEndTime)})`
+                                  ? ` (${t('booking:breakTimeLabel')} ${formatTimeRange(todayHours.breakStartTime, todayHours.breakEndTime)})`
                                   : ''}
                               </>
                             )}
@@ -324,9 +338,9 @@ export function Step1Branch({ branches, deeplinkNotice, onSelect }: Step1BranchP
                                   t('booking:closedDay')
                                 ) : (
                                   <>
-                                    {formatTime12(h.openTime)}–{formatTime12(h.closeTime)}
+                                    {formatTimeRange(h.openTime, h.closeTime)}
                                     {h.breakStartTime && h.breakEndTime
-                                      ? ` · ${t('booking:breakTimeLabel')} ${formatTime12(h.breakStartTime)}–${formatTime12(h.breakEndTime)}`
+                                      ? ` · ${t('booking:breakTimeLabel')} ${formatTimeRange(h.breakStartTime, h.breakEndTime)}`
                                       : ''}
                                   </>
                                 )}

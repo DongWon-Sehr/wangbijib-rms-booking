@@ -48,7 +48,7 @@ const DEPOSIT_BADGE: Record<string, string> = {
   TRANSFERRED: 'bg-stone-200 text-stone-700',
   CARD_SAVED: 'bg-stone-200 text-stone-700',
   AUTH_FAILED: 'bg-red-100 text-red-900',
-  LEGACY_PENDING: 'bg-red-100 text-red-900',
+  DEPOSIT_PENDING: 'bg-red-100 text-red-900',
 };
 
 const contactMailLink = <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline" translate="no" />;
@@ -137,7 +137,7 @@ export function ManageDetailPage() {
     setPendingReauth(next);
   };
 
-  // AUTH_FAILED / LEGACY_PENDING: a PATCH with only the version opens a new checkout (reason DEPOSIT_RETRY).
+  // AUTH_FAILED / DEPOSIT_PENDING: a PATCH with only the version opens a new checkout (reason DEPOSIT_RETRY).
   const handleDepositRetry = async () => {
     if (!token || !detail) return;
     setModSaving(true);
@@ -200,7 +200,7 @@ export function ManageDetailPage() {
             ),
           });
           return;
-        } else if (err.code === 'LEGACY_CHANGE_CONTACT_STORE' || err.code === 'DEPOSIT_CHANGE_CONTACT_STORE') {
+        } else if (err.code === 'LEGACY_CHANGE_CONTACT_STORE' || err.code === 'DEPOSIT_CHANGE_CONTACT_STORE' || err.code === 'DEPOSIT_REQUEST_TOO_LATE') {
           // Old-website booking, or a new deposit hold too far ahead of the visit: the change is by email only; put the form back (booking-spec.md 4.2).
           setModDate(detail.reservedDate);
           setModSlot(detail.slotTime);
@@ -396,7 +396,13 @@ export function ManageDetailPage() {
   const penaltyNow = (preview?.penaltyAmountUsd ?? 0) > 0;
   const capturedUsd = detail.payments.reduce((sum, p) => sum + (p.capturedAmountUsd ?? 0), 0);
   const holdRetained = holdActive && calcDepositUsd(detail.pax) < detail.totalAuthorizedAmountUsd;
-  const paxMax = Math.min(detail.branch.maxPax, MAX_PUBLIC_PAX);
+  // From 2h before the (new) visit no pax change may raise the deposit: no time left to pay it (server: DEPOSIT_REQUEST_TOO_LATE).
+  const fullPaxMax = Math.min(detail.branch.maxPax, MAX_PUBLIC_PAX);
+  let paxMax = fullPaxMax;
+  if (Date.parse(`${modDate}T${(modSlot || detail.slotTime).slice(0, 5)}:00+09:00`) - Date.now() < 2 * 3_600_000) {
+    while (paxMax > detail.pax && calcDepositUsd(paxMax) > calcDepositUsd(detail.pax)) paxMax--;
+  }
+  const depositTooLate = paxMax < fullPaxMax;
   // Pre-save notices for a new card hold (booking-spec.md 4.2): pax tier increase and date past the hold expiry.
   const paxReauthUsd =
     // CARD_SAVED: nothing is held yet, a pax increase is applied without a new checkout.
@@ -594,13 +600,17 @@ export function ManageDetailPage() {
         )}
         {/* The promotion the guest booked with (kept on the reservation); English in every language, like the mails. */}
         {detail.promoText && detail.status === 'CONFIRMED' && (
-          <p
-            className="border-t border-stone-100 pt-3 text-base font-semibold text-[#B03A0A]"
-            data-testid="manage-promo"
-            translate="no"
-          >
-            {detail.promoText}
-          </p>
+          <div className="border-t border-stone-100 pt-3">
+            <p className="flex items-start gap-2 text-base font-semibold text-[#B03A0A]">
+              <span data-testid="manage-promo-badge" className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-[var(--badge-promo-bg)] px-2.5 py-1 text-sm font-semibold leading-5 text-[var(--badge-promo-text)]">
+                <span aria-hidden="true" className="leading-none">🎁</span>
+                {t('booking:promoBadge')}
+              </span>
+              <span data-testid="manage-promo" translate="no" className="min-w-0 py-[3px] leading-6">
+                {detail.promoText}
+              </span>
+            </p>
+          </div>
         )}
       </div>
 
@@ -648,21 +658,21 @@ export function ManageDetailPage() {
               <p className="text-xs leading-relaxed text-stone-700">{t('manage:depositCardSavedNotice')}</p>
             </>
           )}
-          {/* Legacy deposit past its online deadline: the guest contacts the restaurant (API sends no deadline). */}
-          {detail.depositStatus === 'LEGACY_PENDING' && detail.status === 'CONFIRMED' && !detail.depositRetryDeadline && (
-            <p role="alert" data-testid="deposit-legacy-contact" className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900">
-              <Trans i18nKey="manage:depositLegacyPendingContact" components={{ mail: contactMailLink }} />
+          {/* Deposit pending past its online deadline: the guest contacts the restaurant (API sends no deadline). */}
+          {detail.depositStatus === 'DEPOSIT_PENDING' && detail.status === 'CONFIRMED' && !detail.depositRetryDeadline && (
+            <p role="alert" data-testid="deposit-pending-contact" className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900">
+              <Trans i18nKey="manage:depositPendingContact" components={{ mail: contactMailLink }} />
             </p>
           )}
-          {(detail.depositStatus === 'AUTH_FAILED' || (detail.depositStatus === 'LEGACY_PENDING' && detail.depositRetryDeadline)) &&
+          {(detail.depositStatus === 'AUTH_FAILED' || (detail.depositStatus === 'DEPOSIT_PENDING' && detail.depositRetryDeadline)) &&
             detail.status === 'CONFIRMED' && detail.canModify && (
             <div
               role="alert"
-              data-testid={detail.depositStatus === 'LEGACY_PENDING' ? 'deposit-legacy-pending' : 'deposit-auth-failed'}
+              data-testid={detail.depositStatus === 'DEPOSIT_PENDING' ? 'deposit-pending' : 'deposit-auth-failed'}
               className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
             >
               <p>
-                {t(detail.depositStatus === 'LEGACY_PENDING' ? 'manage:depositLegacyPendingAlert' : 'manage:depositAuthFailedAlert', {
+                {t(detail.depositStatus === 'DEPOSIT_PENDING' ? 'manage:depositPendingAlert' : 'manage:depositAuthFailedAlert', {
                   // The deadline is 00:00; shown as 11:59 PM of the day before so the date reads as the last day.
                   date: detail.depositRetryDeadline
                     ? formatKstDateTime(new Date(Date.parse(detail.depositRetryDeadline) - 60_000).toISOString(), i18n.language)
@@ -678,7 +688,7 @@ export function ManageDetailPage() {
               >
                 {modSaving
                   ? t('common:loading')
-                  : t(detail.depositStatus === 'LEGACY_PENDING' ? 'manage:depositLegacyPayButton' : 'manage:depositRetryButton')}
+                  : t(detail.depositStatus === 'DEPOSIT_PENDING' ? 'manage:depositPayButton' : 'manage:depositRetryButton')}
               </button>
             </div>
           )}
@@ -860,9 +870,14 @@ export function ManageDetailPage() {
                 min={1}
                 max={paxMax}
                 value={modPax}
-                onChange={(e) => setModPax(Number(e.target.value))}
+                onChange={(e) => setModPax(Math.min(Number(e.target.value), paxMax))}
                 className="mt-1 h-11 w-full rounded-xl border border-stone-200 px-3 text-base sm:text-sm"
               />
+              {depositTooLate && (
+                <p data-testid="pax-deposit-too-late" role="note" className="mt-1 text-xs text-red-700">
+                  {t('errors:DEPOSIT_REQUEST_TOO_LATE')}
+                </p>
+              )}
             </div>
           </div>
 
@@ -940,7 +955,7 @@ export function ManageDetailPage() {
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={modSaving || !modSlot}
+              disabled={modSaving || !modSlot || modPax > paxMax}
               className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
             >
               {modSaving ? t('common:loading') : t('common:save')}
