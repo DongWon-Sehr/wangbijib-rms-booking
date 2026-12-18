@@ -2752,7 +2752,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Deprecated alias of POST /public/reservations/:code/payment/authorize (removed in release B)
+         * Deprecated alias of POST /public/reservations/:code/payment/authorize (removed in release 2)
          * @deprecated
          */
         post: {
@@ -2867,7 +2867,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Deprecated alias of POST /public/manage/:token/payment/authorize-additional (removed in release B)
+         * Deprecated alias of POST /public/manage/:token/payment/authorize-additional (removed in release 2)
          * @deprecated
          */
         post: {
@@ -4419,6 +4419,78 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mail-signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the shared mail signature HTML */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                bodyHtml: string;
+                                updatedAt: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        /** Save the shared mail signature HTML (ADMIN; it is sent in automatic mails too) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        bodyHtml: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                bodyHtml: string;
+                                updatedAt: string | null;
+                            };
+                        };
+                    };
                 };
             };
         };
