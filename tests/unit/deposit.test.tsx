@@ -9,9 +9,9 @@ import {
   loadPendingPayment,
   remainingMs,
   savePendingPayment,
-  Step4DepositPayPal,
+  Step4Deposit,
   type PendingDepositData,
-} from '../../src/features/booking/Step4DepositPayPal';
+} from '../../src/features/booking/Step4Deposit';
 import { addDaysYmd, getTodayKst } from '../../src/utils/kst';
 import { calcDepositUsd } from '../../src/utils/policy';
 
@@ -79,7 +79,7 @@ describe('clock offset and pending payment storage', () => {
   });
 });
 
-describe('Step4DepositPayPal', () => {
+describe('Step4Deposit', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     document.getElementById('paypal-js-sdk')?.remove();
@@ -87,7 +87,7 @@ describe('Step4DepositPayPal', () => {
 
   it('keeps the stub pay button disabled until the penalty consent is checked', () => {
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
-    render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+    render(<Step4Deposit pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
     const pay = screen.getByTestId('sandbox-paypal-authorize-btn');
     expect(pay).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('penalty-table')).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('Step4DepositPayPal', () => {
 
   it('shows a configuration error, never a substitute pay button, when the Stripe key is missing', () => {
     vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', '');
-    render(<Step4DepositPayPal pending={pending({ stripeClientSecret: 'pi_1_secret_x' })} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+    render(<Step4Deposit pending={pending({ stripeClientSecret: 'pi_1_secret_x' })} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
     expect(screen.getByTestId('payment-config-error')).toBeInTheDocument();
     expect(screen.queryByTestId('sandbox-paypal-authorize-btn')).not.toBeInTheDocument();
   });
@@ -112,7 +112,7 @@ describe('Step4DepositPayPal', () => {
     try {
       render(
         <div role="dialog" aria-labelledby="reauth-title">
-          <Step4DepositPayPal
+          <Step4Deposit
             pending={pending({ stripeClientSecret: 'pi_1_secret_x' })}
             modalTitleId="reauth-title"
             modalTitle="Update Card"
@@ -134,13 +134,13 @@ describe('Step4DepositPayPal', () => {
     // The hold only has to last until the visit + 1 day, so the maximum hold period is not shown.
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
     const { unmount } = render(
-      <Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />,
+      <Step4Deposit pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />,
     );
     expect(screen.queryByText(/29 days/)).not.toBeInTheDocument();
     unmount();
     vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', '');
     render(
-      <Step4DepositPayPal pending={pending({ stripeClientSecret: 'pi_1_secret_x' })} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />,
+      <Step4Deposit pending={pending({ stripeClientSecret: 'pi_1_secret_x' })} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />,
     );
     expect(screen.queryByText(/29 days/)).not.toBeInTheDocument();
   });
@@ -149,13 +149,13 @@ describe('Step4DepositPayPal', () => {
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', '');
     const p = pending();
     p.summary.reservedDate = addDaysYmd(getTodayKst(), 1);
-    render(<Step4DepositPayPal pending={p} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+    render(<Step4Deposit pending={p} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
     expect(screen.getByTestId('penalty-window-warning')).toBeInTheDocument();
   });
 
   it('shows a retry when the PayPal SDK fails to load and loads it again', () => {
     vi.stubEnv('VITE_PAYPAL_CLIENT_ID', 'sandbox-client');
-    render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+    render(<Step4Deposit pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
     const first = document.getElementById('paypal-js-sdk') as HTMLScriptElement;
     expect(first.src).toContain('client-id=sandbox-client');
     fireEvent.error(first);
@@ -184,7 +184,7 @@ describe('Step4DepositPayPal', () => {
     const Buttons = vi.fn(() => ({ render: () => Promise.resolve(), submitCardForm }));
     vi.stubGlobal('paypal', { Buttons });
     try {
-      render(<Step4DepositPayPal pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
+      render(<Step4Deposit pending={pending()} onAuthorized={vi.fn()} onExpired={vi.fn()} onBack={vi.fn()} />);
       expect(Buttons).toHaveBeenCalledWith(expect.objectContaining({ fundingSource: 'card' }));
       expect(screen.queryByTestId('card-submit-btn')).not.toBeInTheDocument();
       resize(386); // PayPal's loading spinner
@@ -209,7 +209,7 @@ describe('Step4DepositPayPal', () => {
     try {
       const onExpired = vi.fn();
       render(
-        <Step4DepositPayPal
+        <Step4Deposit
           pending={pending({ paymentExpiresAt: new Date(Date.now() + 61_000).toISOString() })}
           onAuthorized={vi.fn()}
           onExpired={onExpired}

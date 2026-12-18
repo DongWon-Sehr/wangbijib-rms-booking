@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 고객 서비스 정책 및 프론트엔드 가드레일  
-**버전:** Draft 0.26  
-**최근작성일:** 2026.12.18 13:45:59
+**버전:** Draft 0.27  
+**최근작성일:** 2026.12.18 15:16:54
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 문서:** [고객 예약 프론트엔드 설계서 (booking-spec.md)](../booking-spec.md)
 
@@ -42,7 +42,7 @@
 
 ### 2.1 마감 기준 (KST)
 
-아래 세 마감과 사전 예약 최대일은 **전 지점 공통 설정** 이다(콘솔 관리자 설정, API 0.26.0, 표의 값은 기본값). 고객 화면의 마감 안내 문구는 고정 숫자가 아니라 서버 값을 그대로 표시한다(v0.12.0).
+아래 세 마감과 예약 가능 기간은 **전 지점 공통 설정** 이다(콘솔 관리자 설정, API 0.26.0, 표의 값은 기본값). 고객 화면의 마감 안내 문구는 고정 숫자가 아니라 서버 값을 그대로 표시한다(v0.12.0).
 
 | 구분 | 마감 기준 | 시스템 파라미터 | 비고 |
 |---|---|---|---|
@@ -164,7 +164,7 @@
 
 | 변경 유형 | 예시 | 처리 규칙 및 UI 안내 |
 |---|---|---|
-| **인원 증가로 예약금 구간 상승** <br>(8인 이하→9인+ 및 9인+→상위 구간) | 6인(`$0`) → 12인(`$100`),<br>15인(`$100`) → 25인(`$200`) | 취소 후 재예약할 필요 없이 `/r/:token` 변경 화면에서 **새 전체 예약금(`newDepositAmountUsd`, 차액이 아님)으로 결제사(PayPal·Stripe 중 콘솔에서 켠 한 곳) 가승인을 새로 받아** 고객이 직접 증원한다(증원 재가승인·교체).<br>• `PATCH /public/manage/:token` 응답(`requiresAdditionalDeposit: true`, `newDepositAmountUsd`, PayPal 은 `paypal.orderId`, Stripe 는 `stripe.paymentIntentId`·`clientSecret`·`holdAt`, `paymentExpiresAt` 10분 TTL) 후 인라인 재가승인 모달(`AdditionalDepositModal`)을 표시하며, `POST /public/manage/:token/paypal/authorize-additional`(경로에 `paypal` 이 남아 있으나 Stripe 도 같은 경로, `orderId` = PaymentIntent ID) 완료 시 새 가승인이 활성화되고 새 인원·예약금(`totalAuthorizedAmountUsd`)이 확정되며, **기존 가승인은 해제** 된다.<br>• **이전 홀드 해제 안내:** 기존 홀드 해제가 카드 명세에 반영되기까지 카드사에 따라 영업일 3~7일이 걸릴 수 있어 잠시 두 건의 홀드가 보일 수 있음을 안내한다(이전 홀드는 청구되지 않음). 새 가승인 시점부터 29일 유효기간이 다시 시작된다.<br>• **기존 예약 안전 유지:** 재가승인 도중 취소·이탈하거나 10분 TTL이 만료되더라도 **기존 확정 예약(원래 인원 및 원래 가승인)은 전혀 변경되지 않고 안전하게 유지** 됨을 UI에 명확히 안내한다. |
+| **인원 증가로 예약금 구간 상승** <br>(8인 이하→9인+ 및 9인+→상위 구간) | 6인(`$0`) → 12인(`$100`),<br>15인(`$100`) → 25인(`$200`) | 취소 후 재예약할 필요 없이 `/r/:token` 변경 화면에서 **새 전체 예약금(`newDepositAmountUsd`, 차액이 아님)으로 결제사(PayPal·Stripe 중 콘솔에서 켠 한 곳) 가승인을 새로 받아** 고객이 직접 증원한다(증원 재가승인·교체).<br>• `PATCH /public/manage/:token` 응답(`requiresAdditionalDeposit: true`, `newDepositAmountUsd`, PayPal 은 `paypal.orderId`, Stripe 는 `stripe.paymentIntentId`·`clientSecret`·`holdAt`, `paymentExpiresAt` 10분 TTL) 후 인라인 재가승인 모달(`AdditionalDepositModal`)을 표시하며, `POST /public/manage/:token/payment/authorize-additional`(PayPal·Stripe 공용 경로, `orderId` = PaymentIntent ID. 1.0.3 부터 결제사 중립 경로 `payment` 사용, 예전 `paypal` 경로는 API 다음 릴리스까지 별칭으로 유지) 완료 시 새 가승인이 활성화되고 새 인원·예약금(`totalAuthorizedAmountUsd`)이 확정되며, **기존 가승인은 해제** 된다.<br>• **이전 홀드 해제 안내:** 기존 홀드 해제가 카드 명세에 반영되기까지 카드사에 따라 영업일 3~7일이 걸릴 수 있어 잠시 두 건의 홀드가 보일 수 있음을 안내한다(이전 홀드는 청구되지 않음). 새 가승인 시점부터 29일 유효기간이 다시 시작된다.<br>• **기존 예약 안전 유지:** 재가승인 도중 취소·이탈하거나 10분 TTL이 만료되더라도 **기존 확정 예약(원래 인원 및 원래 가승인)은 전혀 변경되지 않고 안전하게 유지** 됨을 UI에 명확히 안내한다. |
 | **9인 이상 구간 내 인원 축소** | 25인(`$200`) → 12인 | **예약금 감액 없음, 자동 `Void` 없음.** 기존 총 예약금 가승인 금액(`totalAuthorizedAmountUsd`, `$200 USD`)은 변동 없이 그대로 유지된다.<br>• 인원 축소 화면/모달에 *"인원을 줄여도 기존 예약금 가승인 금액(`$XXX USD`)은 변동 없이 유지되며, 정상 방문 시 전액 해제(청구 없음)됩니다."* 안내 배너를 표시한다.<br>• 정상 방문(매장 수동 즉시 해제 또는 방문 예정일 후 2일 이내 자동 해제) 또는 `D-3 23:59 KST` 이전 취소 시 전액 해제(`Void`, 수수료 `$0`), **늦은 취소(`D-2` 50% / `D-1`·당일 100%) 및 노쇼(100%) 시 원래 총 가승인액(`totalAuthorizedAmountUsd`) 기준으로 계산** 됨을 안내한다. |
 | **9인 이상 → 8인 이하 축소** | 12인(`$100`) → 6인 | **예약금 감액 없음, 자동 `Void` 없음.** 인원이 8인 이하로 줄어들더라도 기존 예약금 가승인 금액(`totalAuthorizedAmountUsd`, `$100 USD`)은 변동 없이 유지된다.<br>• 인원 축소 화면/모달에 동일한 예약금 유지 배너와 정상 방문 시 전액 해제(`$0` 청구) 및 늦은 취소(`D-2` 50% / `D-1`·당일 100%)·노쇼(100%) 시 원래 총 가승인액 기준 위약금 적용 안내를 표시한다. |
 

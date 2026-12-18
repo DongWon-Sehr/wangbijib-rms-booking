@@ -17,9 +17,9 @@ import {
   LeaveDepositModal,
   loadPendingPayment,
   savePendingPayment,
-  Step4DepositPayPal,
+  Step4Deposit,
   type PendingDepositData,
-} from './Step4DepositPayPal';
+} from './Step4Deposit';
 import { saveConfirmedSummary } from './Step5Confirmed';
 
 // The Step 3 entries ride along in the pending-payment record so a refresh on Step 4 can refill Step 3 on Back.
@@ -46,7 +46,7 @@ export function BookingWizard() {
       ? { code: restored.reservationCode, token: restored.pendingToken }
       : null,
   );
-  // PayPal approval is being finalized: pagehide must not release (the API confirms it via webhook).
+  // Card approval is being finalized: pagehide must not release (the API confirms it via webhook).
   const authorizingRef = useRef(false);
   const restoreRef = useRef<StoredPending | null>(restored);
   const [showLeaveDeposit, setShowLeaveDeposit] = useState(false);
@@ -262,7 +262,7 @@ export function BookingWizard() {
       ) : null}
 
       {pendingDeposit && !branchesQuery.isLoading && (
-        <Step4DepositPayPal
+        <Step4Deposit
           pending={pendingDeposit}
           onBack={() => setShowLeaveDeposit(true)}
           onAuthorizeStart={() => {

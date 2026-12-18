@@ -123,7 +123,7 @@ export function StripeCardForm({ publishableKey, clientSecret, amount, consented
   if (failed) {
     return (
       <div role="alert" data-testid="stripe-sdk-error" className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
-        <p>{t('booking:paypalSdkLoadFailed')}</p>
+        <p>{t('booking:paymentFormLoadFailed')}</p>
         <button
           type="button"
           onClick={() => {
@@ -132,7 +132,7 @@ export function StripeCardForm({ publishableKey, clientSecret, amount, consented
           }}
           className="min-h-10 rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white"
         >
-          {t('booking:paypalSdkRetry')}
+          {t('booking:paymentFormRetry')}
         </button>
       </div>
     );
