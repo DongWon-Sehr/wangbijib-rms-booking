@@ -185,7 +185,7 @@ export async function resendManageLinks(body: { guestEmail: string; turnstileTok
   );
 }
 
-export async function authorizePayPalDeposit(
+export async function authorizeDeposit(
   reservationCode: string,
   orderId: string,
   idempotencyKey: string,

@@ -2221,7 +2221,7 @@ test('a crash in the payment area shows the payment fallback, keeps the page and
   await expect(page.getByTestId('status-page')).toHaveCount(0);
   await expect(page.getByTestId('locale-bar')).toBeVisible();
 
-  await fallback.getByRole('button', { name: en.booking.paypalSdkRetry }).click();
+  await fallback.getByRole('button', { name: en.booking.paymentFormRetry }).click();
   await expect(page.getByLabel('Card number')).toBeVisible();
   await expect(fallback).toHaveCount(0);
   // Same pending booking (client secret) after the retry.

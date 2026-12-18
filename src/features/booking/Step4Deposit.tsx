@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
-import { authorizePayPalDeposit } from '../../api/queries';
+import { authorizeDeposit } from '../../api/queries';
 import { APP_ENV } from '../../config/env';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { BackButton } from '../../components/ui/BackButton';
@@ -84,12 +84,12 @@ export function loadPendingPayment(now = Date.now()): PendingDepositData | null 
   }
 }
 
-interface Step4DepositPayPalProps {
+interface Step4DepositProps {
   pending: PendingDepositData;
   onAuthorized: (summary: ConfirmedSummary) => void;
   /** Called from the "start again" action shown after the payment time runs out. */
   onExpired: () => void;
-  /** PayPal approval reached us: the hold must no longer be released on pagehide. */
+  /** Card approval reached us: the hold must no longer be released on pagehide. */
   onAuthorizeStart?: () => void;
   onBack: () => void;
   /** Overrides the authorize call (manage re-authorization uses `authorize-additional`). */
@@ -143,7 +143,7 @@ export function canTakeCard(provider: 'paypal' | 'stripe'): boolean {
 }
 
 /** The payment area has its own boundary: a crash in it (or its lazy-loaded SDK) keeps the page and the pending booking (booking-spec.md 6.6). */
-export function Step4DepositPayPal(props: Step4DepositPayPalProps) {
+export function Step4Deposit(props: Step4DepositProps) {
   const { t } = useTranslation(['booking', 'errors', 'common', 'manage']);
   return (
     <ErrorBoundary
@@ -166,7 +166,7 @@ export function Step4DepositPayPal(props: Step4DepositPayPalProps) {
               onClick={retry}
               className="min-h-11 rounded-xl bg-[#8B2635] px-4 py-2 font-semibold text-white hover:bg-[#711E2A]"
             >
-              {t('booking:paypalSdkRetry')}
+              {t('booking:paymentFormRetry')}
             </button>
             {props.modalTitleId ? (
               <button type="button" onClick={props.onBack} className="min-h-11 px-2 text-xs font-medium text-stone-600 hover:text-stone-900">
@@ -196,7 +196,7 @@ function DepositPayment({
   modalTitle,
   modalExpiredBody,
   children,
-}: Step4DepositPayPalProps) {
+}: Step4DepositProps) {
   const { t, i18n } = useTranslation(['booking', 'errors', 'common']);
   const viaStripe = !!pending.stripeClientSecret;
   const stripeKey = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined)?.trim();
@@ -281,7 +281,7 @@ function DepositPayment({
     try {
       // Only the booking authorize returns a manage token; the manage re-auth override has none (it is already on /r/:token).
       const res = await retryWhileInProgress(() =>
-        authorize ? authorize(orderId, idemKey).then(() => null) : authorizePayPalDeposit(pending.reservationCode, orderId, idemKey),
+        authorize ? authorize(orderId, idemKey).then(() => null) : authorizeDeposit(pending.reservationCode, orderId, idemKey),
       );
       // Stay in the loading state until the caller has moved on (no flash of the pay controls).
       onAuthorized({ ...pending.summary, manageToken: res?.manageToken });
@@ -620,7 +620,7 @@ function DepositPayment({
           ) : paypalClientId ? (
             sdkFailed ? (
               <div role="alert" data-testid="paypal-sdk-error" className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
-                <p>{t('booking:paypalSdkLoadFailed')}</p>
+                <p>{t('booking:paymentFormLoadFailed')}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -629,7 +629,7 @@ function DepositPayment({
                   }}
                   className="min-h-10 rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white"
                 >
-                  {t('booking:paypalSdkRetry')}
+                  {t('booking:paymentFormRetry')}
                 </button>
               </div>
             ) : (

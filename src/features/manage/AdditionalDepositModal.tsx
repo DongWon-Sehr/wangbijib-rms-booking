@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { authorizeAdditionalDeposit, type ManageDetail, type ReauthorizationData } from '../../api/queries';
 import { Modal } from '../../components/ui/Modal';
 import { formatDateLabel, formatTime12 } from '../../utils/kst';
-import { remainingMs, Step4DepositPayPal, type PendingDepositData } from '../booking/Step4DepositPayPal';
+import { remainingMs, Step4Deposit, type PendingDepositData } from '../booking/Step4Deposit';
 
 export interface PendingReauth {
   token: string;
@@ -57,7 +57,7 @@ interface AdditionalDepositModalProps {
   onAuthorizeError: (err: unknown) => boolean;
 }
 
-/** Inline PayPal re-authorization for a 9+ self-modify (booking-spec.md 4.2, reservation-api.md 4.6–4.7). */
+/** Inline deposit re-authorization (PayPal or Stripe) for a 9+ self-modify (booking-spec.md 4.2, reservation-api.md 4.6–4.7). */
 export function AdditionalDepositModal({
   pending,
   detail,
@@ -101,7 +101,7 @@ export function AdditionalDepositModal({
       panelClassName="max-w-xl max-h-[92vh] overflow-y-auto"
       testId="additional-deposit-modal"
     >
-      <Step4DepositPayPal
+      <Step4Deposit
         pending={payment}
         modalTitleId={titleId}
         modalTitle={retry ? t('manage:reauthRetryTitle') : undefined}
@@ -149,7 +149,7 @@ export function AdditionalDepositModal({
           {!retry && <li>{t('manage:reauthBankNote')}</li>}
           <li>{t('manage:reauthTimeNote')}</li>
         </ul>
-      </Step4DepositPayPal>
+      </Step4Deposit>
     </Modal>
   );
 }
