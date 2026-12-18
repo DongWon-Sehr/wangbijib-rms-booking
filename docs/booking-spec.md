@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.76
-**최근작성일:** 2026.12.17 17:11:48
+**버전:** Draft 0.77
+**최근작성일:** 2026.12.18 09:24:07
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -33,7 +33,7 @@
   - **하단 문의 안내(`BookingHelpNote`):** 예약 화면의 모든 단계(Step 1~4 위저드 본문 끝, Step 5 완료 화면 끝 — 요약 없이 직접 들어온 완료 화면 포함)에 흰 바탕 테두리 카드(`rounded-xl` · `#E7E2DA` 테두리 · `p-4`, 본문 `text-base` · `stone-800`, 가운데 정렬, 메일 링크는 굵은 `#8B2635` 밑줄 — 예전 Step 1 기타 문의 카드와 같은 모양)로 "오류가 발생하거나 예약이 잘 되지 않으면 `wangbijib@gmail.com` 으로 문의해 주세요."(`booking:helpContactNotice`, 5개 언어)를 둔다. 주소는 `CONTACT_EMAIL` 의 `mailto:` 링크(`translate="no"`)다. 위저드 레이아웃(`BookingWizard`)에 한 번만 두어 단계마다 중복하지 않으며, 하단 선택 요약 바(sticky)는 단계 본문 안에서 끝나므로 이 줄을 가리지 않는다. 관리 화면(`/r/:token`·`/manage/find`)에는 두지 않는다.
   - **파비콘·제목·글꼴:** 공식 사이트 파비콘(소유주 로고, Squarespace에 올린 1000×1000 이미지)을 받아 `public/favicon.png`(48px)·`public/apple-touch-icon.png`(180px)로 둔다(공식에는 apple-touch-icon 지정이 없어 같은 이미지로 생성). 문서 제목은 공식 패턴 `<페이지> | <사이트>` 를 따라 `Reservations | Wangbijib Seoul`(ko `예약 | Wangbijib Seoul`, ja `ご予約 | Wangbijib Seoul`, zh-Hans `预订 | Wangbijib Seoul`, zh-Hant `線上訂位 | Wangbijib Seoul`)이며 언어 변경 시 제목과 `<html lang>`(활성 코드)을 함께 갱신한다. 공식 글꼴은 Squarespace 라이선스의 Adobe Fonts(Typekit) `acumin-pro-semi-condensed`(본문·메뉴)와 `kepler-std-condensed-display`(대형 제목)라 재사용할 수 없으므로, Playwright로 무료 후보(Barlow·Archivo·IBM Plex·Fira·Roboto·Open Sans·Sofia·Saira 등 Semi/Condensed 계열)를 공식 메뉴 글자 폭·모양과 비교해 가장 가까운 **Encode Sans Semi Condensed** (OFL, 400·600, `@fontsource` 자체 호스팅, CSP 변경 없음, 15px 기준 `Menu`·`Reservations` 폭이 공식과 1px 이내)를 사이트 전체 기본 글꼴로 쓴다(한글은 시스템 글꼴로 대체). Encode Sans에는 CJK 글리프가 없으므로 `body:lang(ja|zh-Hans|zh-Hant)`에서 언어별 시스템 글꼴(ja `Hiragino Sans`·`Noto Sans JP`·`Yu Gothic`·`Meiryo`, zh-Hans `PingFang SC`·`Noto Sans SC`·`Microsoft YaHei`, zh-Hant `PingFang TC`·`Noto Sans TC`·`Microsoft JhengHei`)로 대체해 한자가 한국어 자형(`Noto Sans KR`)으로 그려지지 않게 한다(웹폰트 추가 없음). 페이지 배경은 공식과 같은 흰색(`#FFFFFF`)이며 버튼 등 예약 UI 강조색(`#8B2635`)은 유지한다.
   - **가독성 (구체화):** 고령 외국인 고객도 읽기 쉽게 Step 1~3 본문은 16px 이상, 지점명·섹션 제목 18~20px, 지점 메타(최대 인원·오늘 영업시간·주소)·도움말·오류 문구는 14~16px에 `stone-700` 이상 진한 색(실제 내용에 `stone-400/500` 금지, WCAG AA 4.5:1 이상)을 쓴다. 버튼·날짜 칩·시간 버튼·인원 스테퍼는 터치 영역 48px 이상, 입력칸은 16px(iOS 확대 방지)·높이 48px. Step 1 안내는 예약 가능 기간("방문일 기준 최대 N일 전부터 예약할 수 있습니다(한국 시간).", N 은 `maxAdvanceDays`)과 신규·변경·취소 마감(기본 6시간·30분·1분, 서버 값 표시)을 접지 않고 한 문단으로 항상 보여 준다(2026.12.14 접이식 제거). 시간대 안내는 모든 화면 상단(예약 조회·언어 선택 줄)에 한 줄("모든 시간은 한국 표준시(서울) 기준입니다" + 안내 앞 정보 아이콘, 흰색 시계 칩 "🕒 현재 시각 12월 7일 (월) 2:37 AM"(en "🕒 Current time Mon, Dec 7, 2:37 AM", 라벨은 연한 색·시각은 굵게, 1초마다 확인해 분이 바뀌면 바로 갱신·초는 표시하지 않음) — 날짜는 화면 언어, 시각은 언어와 관계없이 12시간제)로 표시한다(5.2절), Turnstile 위젯은 가운데 정렬. 스텝바 라벨은 진행·완료 단계를 굵고 진하게 표시한다. 레이아웃·브랜드색은 그대로다.
-  - **Squarespace 측 설정(운영 컷오버 시):** 공식 사이트 `Reservations` 메뉴 링크를 `https://booking.wangbijib-restaurant.com` 으로 바꾸고 **새 탭에서 열기(Open in new tab)를 끈다**. 모바일 메뉴 상단의 헤더 버튼 `Reservations` 도 운영 주소로 바꾸고 새 탭을 끈다. (2026.12.17 공개 페이지 HTML 확인: 데스크톱 메뉴·모바일 메뉴의 `Reservations` 는 `https://booking.wangbijib-restaurant.com` 으로 바뀌었다. 홈페이지 본문의 `BOOK NOW`/`Book Now` 버튼 4개도 2026.12.17 `booking.` 으로 바뀌어 `/reservations` 를 가리키는 링크는 없다. `/reservations` 자체는 `404` 이므로 옛 외부 링크용 `/reservations` → `booking.` 301 URL 매핑은 선택이다. 남은 전환: Google 비즈니스 프로필 예약 링크, Elfsight 해지(아직 유지).)
+  - **Squarespace 측 설정(운영 컷오버 시):** 공식 사이트 `Reservations` 메뉴 링크를 `https://booking.wangbijib-restaurant.com` 으로 바꾸고 **새 탭에서 열기(Open in new tab)를 끈다**. 모바일 메뉴 상단의 헤더 버튼 `Reservations` 도 운영 주소로 바꾸고 새 탭을 끈다. (2026.12.17 공개 페이지 HTML 확인: 데스크톱 메뉴·모바일 메뉴의 `Reservations` 는 `https://booking.wangbijib-restaurant.com` 으로 바뀌었다. 홈페이지 본문의 `BOOK NOW`/`Book Now` 버튼 4개도 2026.12.17 `booking.` 으로 바뀌어 `/reservations` 를 가리키는 링크는 없다. 옛 외부 링크용 `/reservations` → `https://booking.wangbijib-restaurant.com` 301 URL 매핑도 2026.12.17 적용했다(`curl -sI` 로 `301` 확인). 남은 전환: Google 비즈니스 프로필 예약 링크(변경 안내 공지 완료 2026.12.18, 반영 확인 대기), Elfsight 해지(2026.12 말까지 지켜본 뒤 해지 예정).)
   - **교차 도메인 분석(analytics):** 보류. 공식 사이트 제작자와 협의 후 결정한다(예약 사이트에는 현재 분석 스크립트 없음).
   - 해외 여행객 대다수가 모바일 브라우저·인앱 브라우저로 접속하므로 360px~430px 뷰포트를 기본 레이아웃으로 설계하고, 데스크톱에서는 중앙 정렬 컨테이너(`max-w-2xl` / Step 1 카드 그리드 `max-w-4xl`)로 확장한다.
 
@@ -198,7 +198,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 ---
 
-### Step 4 (9인 이상 조건부): 단체 예약금 카드 가승인 폼 (PayPal SDK 어댑터 · 지연 로딩)
+### Step 4 (9인 이상 조건부): 단체 예약금 카드 가승인 폼 (PayPal · Stripe, 결제사 SDK 지연 로딩)
 
 > **결제사 선택 (2026.12.14):** 콘솔에서 켠 결제사 목록을 `GET /public/payment-providers` 로 받는다(9인 이상일 때만 조회).
 > - **Step 3 (2026.12.14 변경):** 결제사 선택 UI는 없다. 콘솔에서 결제사는 한 번에 한 곳만 켜지므로 예약 요청에 `paymentProvider` 를 보내지 않고 서버가 켜진 결제사로 주문을 연다. 고객은 결제사 이름이나 로고를 고르지 않고 Step 4에서 카드 정보만 입력한다.
@@ -220,7 +220,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
    - **카드 버튼만 표시(구체화):** PayPal 버튼 묶음 대신 `fundingSource: 'card'` 로 `Debit or Credit Card` 버튼 하나만 렌더링한다(PayPal 로그인 버튼 없음, 버튼 높이 `48px` 고정). 누르면 같은 페이지 안에서 PayPal 카드 폼이 펼쳐진다. 폼을 처음부터 펼치는 `expandCardForm` 은 공식 문서에만 있고 배포된 SDK(`5.0.585`)에는 없어 적용하지 않았다.
    - **자체 결제 버튼(구체화):** 카드 폼 안의 PayPal 파란 `Pay` 버튼은 `hideSubmitButtonForCardForm: true` 로 숨기고, 폼이 펼쳐져 있는 동안(iframe 컨테이너 높이 `450px` 초과를 `ResizeObserver` 로 감지 — 운영 폼 실측: 로딩 스피너 `386px`, 입력칸 표시 후 `538px` 이상) 폼 바로 아래에 브랜드색 자체 버튼(`card-submit-btn`, 문구 `booking:authorizeHoldButton` — en `Place Deposit Hold ($100 USD)` · ko `예약금 결제하기 ($100 USD)`, Step 3 제출 버튼 `Continue to Deposit Hold ($100 USD)` 와 같은 형식, PayPal 표기 없음)을 둔다. 누르면 위약금 동의를 확인한 뒤 `paypal.Buttons()` 반환 객체의 `submitCardForm()` 을 호출한다(입력 오류는 PayPal 폼이 칸마다 표시, 승인되면 기존 `onApprove` 흐름). `submitCardForm()` 은 검증 직후 값 없이 끝나므로 버튼의 처리 중 표시(스피너)는 3초 고정이다. SDK에 `submitCardForm` 이 없으면 자체 버튼을 그리지 않는다(그 경우 SDK가 숨김 옵션도 무시해 PayPal 버튼이 다시 보인다). `Debit or Credit Card` 버튼 자체는 PayPal이 검정·흰색만 허용해 브랜드색으로 바꿀 수 없다. 샌드박스에서 테스트 카드로 자체 버튼 제출 → `onApprove` 까지 확인했다(2026.12.07).
    - **카드 폼 기본 국가:** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 api가 PayPal 주문을 만들 때 넣는 결제자 국가(Step 3 전화번호의 국가, api `payer.address.country_code`)로 열린다. 국가를 넣지 않으면 접속 IP 기준이라 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 2026.12.08 운영 폼 실측(203개국)에서 국가에 따라 폼 위쪽 구성이 달라(미국은 Email 칸, 브라질은 Email·전화번호 칸이 맨 위) 국기 위치가 `253px`·`313px`·`373px` 로 바뀌고, 폼은 PayPal iframe(교차 출처)이라 위치를 읽을 수 없어 국기 옆 플로팅 안내(`card-country-hint`)는 삭제했다.
-   - 결제사 어댑터 추상화(`DepositPaymentAdapter` 인터페이스 + `PayPalDepositAdapter` 구현체)는 구현 예정이다. 향후 **WeChat Pay · Alipay · Line Pay** 등 아시아권 결제 수단 추가·교체 시 위저드 코어 수정 없이 확장하기 위한 것이다.
+   - 현재 결제사는 PayPal·Stripe 두 곳이며, Step 4(`Step4DepositPayPal`)와 재가승인 모달(`AdditionalDepositModal`)이 결제 대기 정보의 `stripeClientSecret` 유무로 PayPal 버튼 / `StripeCardForm` 을 나눠 그린다(결제사별 분기). 공통 결제사 어댑터 인터페이스(`DepositPaymentAdapter`)는 구현 예정이다. 향후 **WeChat Pay · Alipay · Line Pay** 등 아시아권 결제 수단 추가·교체 시 위저드 코어 수정 없이 확장하기 위한 것이다.
 2. **`sessionStorage` 결제 상태 영속화 (새로고침 · 3DS 복구):**
    - `wbj_pending_payment` 키로 `reservationCode`, `paymentExpiresAt`, `orderId`, `depositAmountUsd`, `clockOffsetMs`, 예약 요약 정보, 홀드 재사용·해제용 `pendingToken`(api 생성 응답, 9인+ `PENDING_PAYMENT` 만), Step 3 입력값(`guestDraft`)을 `sessionStorage`에 저장하고, 결제 대기 상태가 지워질 때 함께 지운다.
    - 저장 항목에 `branchSlug`도 포함한다(구체화). 복구 시 지점 목록에서 `branchSlug`로 지점을 찾아 위저드 상태(지점·날짜·시간·인원, Step 3 입력값)를 다시 구성해, 뒤로가기·만료 시 올바른 단계로 이동하게 한다.
@@ -437,7 +437,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | 서버 상태 관리 | TanStack Query v5 | 지점/실시간 슬롯 조회 캐싱, `placeholderData: keepPreviousData`로 깜빡임 방지 |
 | 폼 / 검증 | React 상태 + 자체 검증(정규식·E.164) | 클라이언트 입력 검증, E.164 전화번호·에러 바인딩 (`react-hook-form` 은 설치만 되어 있고 사용하지 않음) |
 | 다국어 | `i18next` + `react-i18next` | `en`/`ko`/`ja`/`zh-Hans`/`zh-Hant`, `en` 폴백 |
-| 결제 / 봇 방지 | PayPal JS SDK(스크립트 태그 Lazy Load, `window.paypal.Buttons` 직접 사용), `@marsidev/react-turnstile` | 9인+ 인라인 카드 가승인(결제사 어댑터 추상화는 구현 예정), 예약/예약 조회/링크재발송 봇 차단 |
+| 결제 / 봇 방지 | PayPal JS SDK(스크립트 태그 Lazy Load, `window.paypal.Buttons` 직접 사용), Stripe.js(`https://js.stripe.com/v3/` 지연 로딩, `StripeCardForm`), `@marsidev/react-turnstile` | 9인+ 인라인 카드 가승인(콘솔에서 켠 한 곳, 결제사별 분기 — 공통 어댑터 인터페이스는 구현 예정), 예약/예약 조회/링크재발송 봇 차단 |
 | API 계약 타입 | `openapi-typescript` + `openapi-fetch` | `wangbijib-rms-api` OpenAPI 3.1 스펙 단일 기준 동기화 + 드리프트 검증(`pnpm api:check`, 로컬·CI `check` 잡) |
 | 테스트 | Vitest + React Testing Library + Playwright | 단위(유틸·컴포넌트) 및 Playwright(`page.route` 목) 모바일·데스크톱 chromium E2E 검증 |
 
@@ -482,7 +482,7 @@ wangbijib-rms-booking/
 │   │   ├── layout/                     # BrandHeader(공식 GNB 미러 + 모바일 메뉴), BrandFooter(로고만), BookingHelpNote(예약 단계 하단 문의 안내), LocaleBar(예약 조회·언어 선택 바), EnvBanner(local·dev 환경 표시), Stepper
 │   │   └── ui/                         # BackButton, Combobox, CopyButton, EmailInput, LiveKstClock, Modal, PhoneInput, SelectionBar, TurnstileBox
 │   ├── features/
-│   │   ├── booking/                    # BookingWizard, Step1Branch, Step2DateTimePax, Step3GuestForm, Step4DepositPayPal(PayPal SDK 지연 로딩 포함), Step5Confirmed
+│   │   ├── booking/                    # BookingWizard, Step1Branch, Step2DateTimePax, Step3GuestForm, Step4DepositPayPal(PayPal·Stripe 공용 Step 4, 결제사 SDK 지연 로딩 포함), StripeCardForm, Step5Confirmed
 │   │   └── manage/                     # ManageDetailPage(변경 폼·취소 모달 포함), AdditionalDepositModal, FindReservationPage
 │   ├── i18n/
 │   │   ├── index.ts
@@ -600,7 +600,7 @@ wangbijib-rms-booking/
 | 기존 기능 / 문제점 (Elfsight + `CustomJs.js`) | 신규 `wangbijib-rms-booking` + `wangbijib-rms-api` 대체 방식 | 개선 효과 |
 |---|---|---|
 | **[기능 1] DOM 감시 기반 `maxPax` · 필수값 검증** (`MutationObserver` + 해시 클래스 우회) | 상한 초과 입력을 막는 인원 스테퍼·React 상태 기반 클라이언트 검증 + API `400 MAX_PAX_EXCEEDED` 이중 검증 + 80인+ 문의 안내 | DOM 구조 변경에 취약한 스크립트 제거, 정확한 실시간 피드백 |
-| **[기능 2] 9인 이상 제출 직전 경고 모달 → 수동 메일 결제 링크 발송** | Step 2 예약금 사전 산출 표시 + Step 4 PayPal SDK 지연 로드 인라인 카드 가승인(`AUTHORIZE`) | 예약 즉시 확정, 정상 방문 시 수동 `Void` 또는 `D+2` `Auto-Void`로 결제 수수료 0원 |
+| **[기능 2] 9인 이상 제출 직전 경고 모달 → 수동 메일 결제 링크 발송** | Step 2 예약금 사전 산출 표시 + Step 4 결제사(PayPal·Stripe 중 콘솔에서 켠 한 곳) SDK 지연 로드 인라인 카드 가승인(`AUTHORIZE`, Stripe 는 방문 3일보다 멀면 카드 등록 후 3일 전 가승인) | 예약 즉시 확정, 정상 방문 시 수동 `Void` 또는 `D+2` `Auto-Void`로 결제 수수료 0원 |
 | **[기능 3] 본점(`Main Store`) 버튼 DOM 비활성화** | DB `branches.booking_mode = "WALK_IN_ONLY"` 기반 네이티브 워크인 전용 카드(`Not Available` 비활성 버튼) 렌더링 (`HIDDEN` 지점은 API 응답에서 자동 제외) | 코드 수정 없이 관리자 콘솔에서 지점 예약 모드(`ONLINE` / `WALK_IN_ONLY` / `HIDDEN`) 즉시 제어 |
 | **[기능 4] `Read more`/`more` 자동 클릭 펼치기** | `descriptionI18n` 기반 지점 설명 기본 전체 렌더링 | 화면 깜빡임 및 접힘 이슈 제거 |
 | **[기능 5] 하드코딩된 `STORE_CONFIGS.rules` & 휴무 배열로 시간 버튼 숨김/비활성** | DB `branch_operating_hours`(`operatingHours`: 요일별 영업시간·휴무·브레이크타임) + 날짜 지정 `slot_overrides` + `bookingCutoffHours(6h)` + 실시간 슬롯 정원을 서버 `availability` API에서 통합 평가, 프론트엔드 `Lunch (~4:50 PM)` / `Dinner (5:00 PM~)` 2개 탭 그룹핑 및 `BREAK_TIME` 다국어 배지 렌더링 | 지점 카드 실제 운영시간 표시, 영업시간 외 자동 미노출·레스토랑 맥락에 맞는 시간 그룹핑·다국어 브레이크타임 안내, 특정일 휴무/단축 즉시 반영 및 오버부킹 원천 차단 |
