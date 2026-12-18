@@ -2447,33 +2447,33 @@ test('manage: AUTH_FAILED shows the alert; the button sends only the version and
   expect(rec.reauthOrders).toEqual(['pi_RE1']);
 });
 
-test('manage: LEGACY_PENDING shows the legacy alert and opens the payment step (DEPOSIT_RETRY)', async ({ page }) => {
+test('manage: DEPOSIT_PENDING shows the deposit-pending alert and opens the payment step (DEPOSIT_RETRY)', async ({ page }) => {
   const rec = await mockBookingApi(page, {
     providers: ['stripe'],
     initial: { pax: 12, reservedDate: kstYmd(20) },
-    deposit: { depositStatus: 'LEGACY_PENDING', depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
+    deposit: { depositStatus: 'DEPOSIT_PENDING', depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
     patchReauth: 'DEPOSIT_RETRY',
   });
   await page.goto('/r/tok-v1?lang=en');
   await expect(page.getByTestId('deposit-status')).toHaveText('Deposit Due');
-  const alert = page.getByTestId('deposit-legacy-pending');
-  await expect(alert).toContainText('You booked on our previous website, and the deposit for this reservation has not been paid yet.');
+  const alert = page.getByTestId('deposit-pending');
+  await expect(alert).toContainText('Thank you for your reservation. The deposit for this reservation has not been paid yet.');
   await expect(alert).toContainText('by Dec 19, 2026 11:59 PM (Korea time)');
   await expect(page.getByTestId('deposit-auth-failed')).toHaveCount(0);
   await alert.getByRole('button', { name: 'Pay Deposit' }).click();
   const modal = page.getByTestId('additional-deposit-modal');
-  await expect(modal.getByTestId('reauth-retry-notice')).toContainText('reservation you made on our previous website');
+  await expect(modal.getByTestId('reauth-retry-notice')).toHaveText('This places a hold of $100 USD on your card for the deposit of your reservation. This is a hold, not a charge.');
   expect(rec.patchBodies).toEqual([{ version: 1 }]);
 });
 
-test('manage: LEGACY_PENDING past the online deadline asks the guest to contact the restaurant', async ({ page }) => {
+test('manage: DEPOSIT_PENDING past the online deadline asks the guest to contact the restaurant', async ({ page }) => {
   await mockBookingApi(page, {
     initial: { pax: 12 },
-    deposit: { depositStatus: 'LEGACY_PENDING', depositRetryDeadline: null },
+    deposit: { depositStatus: 'DEPOSIT_PENDING', depositRetryDeadline: null },
   });
   await page.goto('/r/tok-v1?lang=ko');
-  await expect(page.getByTestId('deposit-legacy-contact')).toContainText('이전 홈페이지에서 하신 예약으로, 예약금 결제가 아직 완료되지 않았습니다.');
-  await expect(page.getByTestId('deposit-legacy-pending')).toHaveCount(0);
+  await expect(page.getByTestId('deposit-pending-contact')).toContainText('예약해 주셔서 감사합니다. 이 예약의 예약금 결제가 아직 완료되지 않았습니다.');
+  await expect(page.getByTestId('deposit-pending')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '예약금 결제하기' })).toHaveCount(0);
 });
 
