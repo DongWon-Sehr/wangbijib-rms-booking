@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.62
-**최근작성일:** 2026.12.18 10:32:13
+**버전:** Draft 0.63
+**최근작성일:** 2026.12.18 10:34:43
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -41,6 +41,7 @@
 - [x] CI 드리프트 검증 연동(2026.12.15, 앱 버전 0.6.3): `check` 잡에서 `pnpm api:check` 실행, 스펙은 `OPENAPI_SPEC_URL` 로 api 저장소 `dev` 브랜치에 커밋된 `openapi.json`(raw GitHub URL)을 받는다. 연동하며 뒤처져 있던 `schema.d.ts`(메일 템플릿 코드 `DEPOSIT_HOLD_PLACED`)를 다시 생성
 - [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·API 타입 드리프트·단위 테스트·빌드) + `e2e` 잡(Playwright, 모바일·데스크톱 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
 - [x] CI 실행 시점 정리(2026.12.14): `dev` 대상 PR 과 `dev` 배포 직전에만 실행, 릴리스 PR(`dev` → `main`)과 `main` 배포에서는 같은 코드를 다시 검사하지 않음
+- [x] CI 를 PR 에서만 실행(2026.12.18): 테스트는 `dev` 대상 PR 에서만 돌고, `dev` 머지 후에는 다시 테스트하지 않고 바로 배포한다. `dev` 룰셋은 필수 상태 검사(`check`·`e2e`)와 최신 브랜치(머지 전 `dev` 최신 반영) 를 요구하므로 머지되는 결과물이 곧 테스트를 통과한 코드다. 문서만 바뀐 PR(`**/*.md`·`docs/**`, 단 단위 테스트 `tests/unit/i18n.test.ts` 가 읽는 `docs/booking-spec.md` 는 코드로 취급)은 `ci.yml` 의 `changes` 잡이 판별해 `check`·`e2e` 를 건너뛰고(skip = 필수 검사 통과로 간주), 머지 후 push 도 `deploy.yml` 의 `paths` 필터로 배포를 건너뛴다
 - [x] 표준 에러 코드 → i18n 문구 매핑 골격 (6.4절)
 - [x] 다국어(i18n)·KST 타임존 처리 (5절)
 - [x] 보안 헤더 `public/_headers` (6.5절)
