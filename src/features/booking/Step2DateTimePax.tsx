@@ -7,7 +7,7 @@ import { useBookingSession } from '../../api/useBookingSession';
 import { BackButton } from '../../components/ui/BackButton';
 import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
-import { addDaysYmd, formatDateLabel, formatTime12, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
+import { addDaysYmd, formatDateLabel, formatTime12, formatTimeRange, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
 import { holidayLabel } from '../../utils/holiday';
 import { DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
 
@@ -220,9 +220,9 @@ export function Step2DateTimePax({
                     <span className="text-rose-700">{t('booking:closedDay')}</span>
                   ) : (
                     <>
-                      {formatTime12(opHours.openTime)}–{formatTime12(opHours.closeTime)}
+                      {formatTimeRange(opHours.openTime, opHours.closeTime)}
                       {opHours.breakStartTime && opHours.breakEndTime
-                        ? ` (${t('booking:breakTimeLabel')} ${formatTime12(opHours.breakStartTime)}–${formatTime12(opHours.breakEndTime)})`
+                        ? ` (${t('booking:breakTimeLabel')} ${formatTimeRange(opHours.breakStartTime, opHours.breakEndTime)})`
                         : ''}
                     </>
                   )}
@@ -260,9 +260,9 @@ export function Step2DateTimePax({
                           t('booking:closedDay')
                         ) : (
                           <>
-                            {formatTime12(h.openTime)}–{formatTime12(h.closeTime)}
+                            {formatTimeRange(h.openTime, h.closeTime)}
                             {h.breakStartTime && h.breakEndTime
-                              ? ` · ${t('booking:breakTimeLabel')} ${formatTime12(h.breakStartTime)}–${formatTime12(h.breakEndTime)}`
+                              ? ` · ${t('booking:breakTimeLabel')} ${formatTimeRange(h.breakStartTime, h.breakEndTime)}`
                               : ''}
                           </>
                         )}
@@ -448,7 +448,7 @@ export function Step2DateTimePax({
               data-testid="break-time-banner"
               className="rounded-full bg-stone-100 px-3 py-1 text-sm font-medium text-stone-700"
             >
-              {t('booking:breakTimeLabel')} · {formatTime12(opHours.breakStartTime)}–{formatTime12(opHours.breakEndTime)}
+              {t('booking:breakTimeLabel')} · {formatTimeRange(opHours.breakStartTime, opHours.breakEndTime)}
             </span>
           )}
         </div>
@@ -540,7 +540,7 @@ export function Step2DateTimePax({
                         {t('booking:breakTimeLabel')}
                       </span>
                       <span className="font-mono text-[15px] text-stone-600">
-                        {formatTime12(row.start)}–{formatTime12(row.end)}
+                        {formatTimeRange(row.start, row.end)}
                       </span>
                     </div>
                   ) : (

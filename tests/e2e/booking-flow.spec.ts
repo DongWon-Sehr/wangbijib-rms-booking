@@ -635,7 +635,7 @@ test('full booking flow (Step 1 -> 2 -> 3 -> 5) and self-manage (lookup -> modif
   await expectHelpNote(page);
   await expect(page.getByRole('tab', { name: /Dinner/ })).toBeVisible();
   await page.getByRole('tab', { name: /Lunch/ }).click();
-  await expect(page.getByTestId('break-time-region')).toContainText('2:00 PM–5:00 PM');
+  await expect(page.getByTestId('break-time-region')).toContainText('2:00 PM\u00a0– 5:00 PM');
   await page.getByRole('tab', { name: /Dinner/ }).click();
   await page.getByTestId('slot-18:00').click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -2114,7 +2114,8 @@ for (const [code, L, branchHeading] of [
     await expect(page.locator('html')).toHaveAttribute('lang', canonical);
     await expect(page).toHaveTitle(L.common.pageTitle);
     // Branch names are never translated.
-    await expect(page.getByTestId('branch-card-myeongdong-central')).toContainText('Wangbijib Myeongdong Central Branch');
+    // Card titles drop the trailing " Branch"; the Step 2 heading keeps the full name.
+    await expect(page.getByTestId('branch-card-myeongdong-central').getByRole('heading')).toHaveText('Wangbijib Myeongdong Central');
     await check(1);
 
     await page.getByTestId('branch-card-myeongdong-central').getByRole('button', { name: L.booking.selectBranch }).click();

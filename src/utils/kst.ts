@@ -20,6 +20,11 @@ export function formatTime12(hhmm: string): string {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+/** "11:30 AM – 9:00 PM": spaced en dash; the no-break space keeps the dash on the first line when it wraps. */
+export function formatTimeRange(start: string, end: string): string {
+  return `${formatTime12(start)}\u00a0– ${formatTime12(end)}`;
+}
+
 function kstHhmm(d: Date): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
 }
