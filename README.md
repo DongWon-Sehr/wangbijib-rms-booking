@@ -1,7 +1,7 @@
 # Wangbijib RMS Booking
 
-**버전:** Draft 0.16  
-**최근작성일:** 2026.12.17 13:45:11
+**버전:** Draft 0.17  
+**최근작성일:** 2026.12.18 09:00:27
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집(Wangbijib) 및 한식 왕비집(Hansik Wangbijib) **해외(외국인) 고객** 을 위한 온라인 예약 웹 애플리케이션입니다. *(국내 고객은 캐치테이블·네이버예약 별도 운영)* 기존 Elfsight 예약 위젯을 대체하며, Cloudflare Pages(`https://booking.wangbijib-restaurant.com`)에 배포됩니다.
@@ -9,7 +9,7 @@
 ## 주요 기능
 
 - **실시간 온라인 예약:** 지점별 예약 모드(`bookingMode`: `ONLINE` / `WALK_IN_ONLY`)·요일 운영시간·브레이크타임(`branch_operating_hours`)·한국 공휴일(지점 설정 시 일요일 운영시간 적용, 날짜 선택기 `Public holiday` 라벨)·일자별 슬롯 오버라이드(`slot_overrides`)·최대 인원(1~79인, 최대 `maxAdvanceDays`일 전 — 기본 21일, 최대 30일, PayPal 사용 중에는 21일 이하, 신규 예약 방문 **6시간 전** 마감 — 예약 마감·변경 마감·취소 마감·사전 예약 최대일은 전 지점 공통 설정(콘솔 관리자), 고객 문구는 서버 값을 그대로 표시) 및 **10분 단위** **Lunch (~4:50 PM) / Dinner (5:00 PM~)** 2개 탭 슬롯(기본 슬롯당 1팀) 실시간 조회
-- **단체 예약금 가승인 (9인 이상):** PayPal JS SDK 지연 로딩(Step 4 진입 시 스크립트 태그로 로드, 결제사 어댑터 추상화는 구현 예정) 기반 인라인 게스트 카드 가승인(`AUTHORIZE`, `depositAmountUsd` 기준, 10분 결제 TTL, Step 4 남은 시간 카운트다운)
+- **단체 예약금 가승인 (9인 이상):** PayPal·Stripe 중 콘솔에서 켠 한 곳(운영은 Stripe)으로 인라인 카드 가승인(`AUTHORIZE`, `depositAmountUsd` 기준, 10분 결제 TTL, Step 4 남은 시간 카운트다운). 결제사 SDK(PayPal JS SDK / Stripe.js)는 Step 4 진입 시에만 지연 로딩한다. Stripe 는 방문이 3일 전보다 멀면 카드만 등록(`confirmSetup`)하고 방문 3일 전에 서버가 가승인한다. 공통 결제사 어댑터 인터페이스는 구현 예정(현재 Step 4·재가승인 화면에서 결제사별 분기)
 - **비회원 고객 예약 관리:** 확인 이메일 전용 보안 링크(`/r/:token`)로 예약 조회 및 고객 직접 **변경(방문 30분 전 마감, 일시 변경 대상 슬롯은 신규 6시간 전 기준 적용)** · **취소(방문 1분 전 마감)** ·고객 이메일 주소 수정(방문 시각 전까지, 30분 변경 마감과 별도), 예약금 예약의 인원 증가 또는 예약금 유효기간을 넘는 날짜 연기 시 인라인 카드 재승인(`AdditionalDepositModal`, 재승인 1회로 함께 처리), 예약 조회(`/manage/find`: 예약번호 + 이메일 또는 전화번호로 즉시 조회, 이메일만 입력 시 예약 목록·기존 관리 링크 메일 발송), 고객당 방문 예정 예약 1건 제한(`409 ACTIVE_RESERVATION_EXISTS`). 예약자 이름은 영문만 입력(영문·공백·`.`·`-`·`'`), 이름·전화번호·지점은 고객 변경 불가(지점 변경은 취소 후 재예약)
 - **다국어 · 글로벌 입력 보조 · 한국 표준시(KST):** 통합 JSONB 지점 다국어(`nameI18n`, `descriptionI18n`, `promoTextI18n`) 및 화면 5개 언어 지원(영어 기본, 한국어·일본어·중국어 간체·번체, `en` 폴백), Damerau-Levenshtein 기반 글로벌·아시아 15개 도메인 이메일 오타 감지, 전 구간 `Asia/Seoul (KST)` 기준 계산 및 모든 화면 상단 한국 표준시 안내·현재 서울 시각 표시
 

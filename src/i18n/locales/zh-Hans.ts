@@ -365,7 +365,7 @@ export const zhHans = {
     PAYMENT_AUTHORIZATION_FAILED: '您的银行卡被拒绝，请尝试其他银行卡。',
     MODIFY_RESTRICTED_PENALTY_WINDOW: '到店前2天起无法在线更改日期。您仍可修改同一天的时间、人数或特殊要求。如需更改日期，请联系 wangbijib@gmail.com。',
     LEGACY_CHANGE_CONTACT_STORE: '此预约是在我们以前的网站上完成的，无法在线进行此项更改。如需更改人数或日期，请联系 wangbijib@gmail.com。',
-    DEPOSIT_CHANGE_CONTACT_STORE: '距离到店日期较远，无法在线完成此项更改或押金支付。请联系 wangbijib@gmail.com。',
+    DEPOSIT_CHANGE_CONTACT_STORE: '距离到店日期较远，无法在线完成此项更改或订金支付。请联系 wangbijib@gmail.com。',
     CONFLICT: '此预订在此期间已发生变化，正在重新加载最新信息。',
     RESERVATION_NOT_MODIFIABLE: '此预订已无法在线修改。请联系 wangbijib@gmail.com。',
     RESERVATION_NOT_CANCELLABLE: '此预订已无法在线取消。请联系 wangbijib@gmail.com。',

@@ -1,16 +1,38 @@
 name: CI
 
 on:
-  # Only PRs into dev: a release PR (dev -> main) carries code that already passed here.
+  # Only PRs into dev: a release PR (dev -> main) carries code that already passed here,
+  # and the dev deploy after merge does not re-run it (the dev ruleset requires an up-to-date branch).
+  # Always triggered so required checks report; docs-only PRs skip the jobs (skipped = passing).
   pull_request:
     branches: [dev]
-  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Code = any file outside **/*.md and docs/**, plus docs/booking-spec.md (tests/unit/i18n.test.ts imports it).
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          files=$(git diff --name-only "$BASE...$HEAD")
+          if printf '%s\n' "$files" | grep -Ev '\.md$|^docs/' | grep -q . \
+            || printf '%s\n' "$files" | grep -qx 'docs/booking-spec.md'; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +53,8 @@ jobs:
       - run: pnpm build
 
   e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
