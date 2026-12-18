@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.67
-**최근작성일:** 2026.12.18 16:03:01
+**버전:** Draft 0.68
+**최근작성일:** 2026.12.18 17:15:14
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -130,6 +130,7 @@
 - [x] 출시 전 점검 수정(v0.9.0, dev·운영 반영 2026.12.16): 이전 홈페이지 예약 변경 `409 LEGACY_CHANGE_CONTACT_STORE` 안내·폼 원복(API 0.14.0 배포 필요), Stripe 가승인 후 확정 호출 실패 시 `다시 확인`(같은 Intent ID) + 확정 메일 확인 안내 + `pagehide` 해제 안 함, Step 3 제출 성공 후에도 Turnstile 토큰 초기화, Turnstile 위젯 오류·만료 시 `TURNSTILE_FAILED` 안내·다시 시도, 예약 조회·링크 받기 토큰 대기·매 요청 새 토큰, 링크 받기 완료 문구 `manage:resendSent`(5개 언어), 운영 빌드 키 검사(Stripe `pk_live_`, Turnstile 테스트 키 불가)·운영 CSP 에서 dev 호스트 제거·`*.js.stripe.com` 추가, Stripe 카드 입력 중국어 로케일(`zh`·`zh-TW`), `.ics` `VTIMEZONE`·자정 넘는 종료 날짜·다운로드 URL 지연 해제, 조회·관리 화면 입력칸 모바일 16px — `booking-flow.spec.ts`, `useBookingSession.test.tsx`, `utils.test.ts`, `buildEnv.test.ts`
 - [x] 결제 대기 상태 이름 변경 대응(앱 버전 1.0.2, 결정 2026.12.18, dev·운영 반영 2026.12.18, API 1.3.0 과 함께): `LEGACY_PENDING` → `DEPOSIT_PENDING`(API 타입·배지·안내·테스트), 예약 관리 화면 결제 대기 안내·매장 문의 안내·결제 창 회색 안내에서 "previous website"(이전 홈페이지 예약) 문구를 빼고 "예약해 주셔서 감사합니다" 로 시작하는 한 가지 문구로 통일(경로별 분기 없음) — 5개 언어 (`booking-flow.spec.ts`). 같은 1.0.2 에 포함: 방문 2시간 전부터 예약금이 늘어나는 인원 변경 차단(인원 상한 + 안내, `422 DEPOSIT_REQUEST_TOO_LATE`, Step 1 마감 안내에 예외 추가), 신규 지점 배지 `✨ Recently Opened`(이모지 문자), 프로모션 문구 앞 `🎁 Promo` 배지(신규는 웜 샌드 필, 프로모션은 복숭아색 배지, 배지 높이 같음), 진행 단계 표시기 현재 단계 색 샌드 바탕 `#ECDFCC`(테두리 없음) + 브라운 숫자 `#6E4B2A`, 완료 단계 연한 웜 그레이 `#A8A29E` 흰 체크. 영업시간 범위 대시 앞뒤 띄어쓰기, Step 1 지점 카드 제목 끝 " Branch" 생략, Step 2 선택한 날짜 칩·시간 버튼 샌드 바탕(현재 단계와 같은 선택 색). 정책: api [payment-and-deposit-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/payment-and-deposit-policy.md) 3.6절
 - [x] 결제사 중립 경로 전환(앱 버전 1.0.3, 결정 2026.12.18, dev·운영 반영 2026.12.18, API 1.4.0 과 함께 릴리스 1, #123): 가승인 확정 `POST /public/reservations/:code/paypal/authorize` → `.../payment/authorize`, 재가승인 `POST /public/manage/:token/paypal/authorize-additional` → `.../payment/authorize-additional`(예전 경로는 API 릴리스 2까지 별칭), API 타입 재생성, 공용 내부 이름 `authorizeDeposit`·`Step4Deposit`·`paymentFormLoadFailed`·`paymentFormRetry`, E2E 모의 경로 교체.
+- [x] API 1.4.2 타입 맞춤(앱 버전 1.0.4, 2026.12.18): API 1.4.1 에서 예전 `/paypal/authorize*` 별칭·옛 필드가 없어져 `src/api/schema.d.ts` 를 api `dev` 기준으로 재생성(`api:check` 통과), 동작 변화 없음
 
 ## QA — 실제 스택 Live E2E (2026.12.05)
 
