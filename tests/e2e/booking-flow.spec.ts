@@ -1135,7 +1135,7 @@ test('booking rules: Step 1 deadline line follows the server values', async ({ p
   await page.goto('/?lang=en');
   await expect(
     page.getByText(
-      'New bookings close 1 hour before your visit. You can change a booking online until 1 minute before, and cancel until 15 minutes before.',
+      'New bookings close 1 hour before your visit. You can change a booking online until 1 minute before, and cancel until 15 minutes before. Party-size changes that raise the deposit are only possible until 2 hours before.',
     ),
   ).toBeVisible();
   await page.goto('/?lang=ko');
@@ -2475,6 +2475,44 @@ test('manage: DEPOSIT_PENDING past the online deadline asks the guest to contact
   await expect(page.getByTestId('deposit-pending-contact')).toContainText('예약해 주셔서 감사합니다. 이 예약의 예약금 결제가 아직 완료되지 않았습니다.');
   await expect(page.getByTestId('deposit-pending')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '예약금 결제하기' })).toHaveCount(0);
+});
+
+const TOO_LATE_EN = 'Party-size changes that raise the deposit are only possible until 2 hours before your visit. Please contact the restaurant.';
+
+// The visit is 18:00 KST; the device clock is 16:30 KST, so it is 1.5 hours away.
+async function openModifyWithin2h(page: Page, pax: number) {
+  await page.clock.setFixedTime(new Date('2026-12-26T16:30:00+09:00'));
+  await mockBookingApi(page, { initial: { pax, reservedDate: '2026-12-26', slotTime: '18:00' } });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  return page.locator('#mod-pax');
+}
+
+test('manage: within 2 hours of the visit 8 -> 9 is blocked (DEPOSIT_REQUEST_TOO_LATE)', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 8);
+  await expect(pax).toHaveAttribute('max', '8');
+  await pax.fill('9');
+  await expect(pax).toHaveValue('8');
+  await expect(page.getByTestId('pax-deposit-too-late')).toHaveText(TOO_LATE_EN);
+  await pax.fill('5');
+  await expect(pax).toHaveValue('5');
+});
+
+test('manage: within 2 hours of the visit 19 -> 20 (higher deposit tier) is blocked', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 19);
+  await expect(pax).toHaveAttribute('max', '19');
+  await pax.fill('20');
+  await expect(pax).toHaveValue('19');
+  await expect(page.getByTestId('pax-deposit-too-late')).toHaveText(TOO_LATE_EN);
+});
+
+test('manage: within 2 hours of the visit 9 -> 11 (same deposit) is allowed', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 9);
+  await expect(pax).toHaveAttribute('max', '19');
+  await pax.fill('11');
+  await expect(pax).toHaveValue('11');
+  await expect(page.getByTestId('pax-deposit-too-late')).toBeVisible(); // 20+ is still capped, so the reason shows
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
 test('manage: the promotion the guest booked with shows in English under the card, only when set', async ({ page }) => {
