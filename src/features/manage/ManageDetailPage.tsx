@@ -138,12 +138,13 @@ export function ManageDetailPage() {
   };
 
   // AUTH_FAILED / DEPOSIT_PENDING: a PATCH with only the version opens a new checkout (reason DEPOSIT_RETRY).
-  const handleDepositRetry = async () => {
+  // Staff pax request: the same PATCH with the requested pax opens the PAX_INCREASE checkout.
+  const handleDepositRetry = async (pax?: number) => {
     if (!token || !detail) return;
     setModSaving(true);
     setActionBanner(null);
     try {
-      const result = await patchManageReservation(token, { version: detail.version });
+      const result = await patchManageReservation(token, pax ? { version: detail.version, pax } : { version: detail.version });
       if (result.requiresAdditionalDeposit) openReauth(result);
       else await query.refetch();
     } catch (err) {
@@ -613,6 +614,33 @@ export function ManageDetailPage() {
           </div>
         )}
       </div>
+
+      {/* Staff raised the party into a higher deposit tier: the new pax applies once the guest pays by the deadline (booking-spec.md 4.2). */}
+      {detail.status === 'CONFIRMED' && detail.staffPaxRequest && (
+        <div
+          role="alert"
+          data-testid="staff-pax-request"
+          className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
+        >
+          <p>
+            {t('manage:staffPaxRequestAlert', {
+              pax: detail.staffPaxRequest.pax,
+              amount: `$${detail.staffPaxRequest.newDepositAmountUsd} USD`,
+              deadline: formatKstDateTime(detail.staffPaxRequest.expiresAt, i18n.language),
+              current: detail.pax,
+            })}
+          </p>
+          <button
+            type="button"
+            data-testid="staff-pax-pay-btn"
+            disabled={modSaving}
+            onClick={() => void handleDepositRetry(detail.staffPaxRequest!.pax)}
+            className="min-h-11 w-full rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
+          >
+            {modSaving ? t('common:loading') : t('manage:depositPayButton')}
+          </button>
+        </div>
+      )}
 
       {detail.depositStatus !== 'NA' && (
         <section

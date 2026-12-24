@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.69
-**최근작성일:** 2026.12.18 17:19:48
+**문서버전:** Draft 0.71
+**최근작성일:** 2026.12.24 18:27:28
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -32,6 +32,7 @@
 - [x] Step 3 제출 실패 시 Turnstile 토큰 재발급 + `PAYMENT_PROVIDER_ERROR` 문구에서 PayPal 제거(2026.12.14, 앱 버전 0.6.2) — 결제사 오류 뒤 재시도가 봇 검증 실패로 보이던 문제 (`booking-flow.spec.ts`)
 - [x] 가승인 실패 안내에 재결제 기한·자동 취소 문구(2026.12.14, 앱 버전 0.6.1, `depositRetryDeadline`) — 5개 언어
 - [x] 레거시 대기 결제(앱 버전 0.10.0, API 0.16.0 `LEGACY_PENDING`, dev·운영 반영 2026.12.16): 예약 관리에 `예약금 결제 대기` 배지, 기한 전 안내 + `예약금 결제하기` → `DEPOSIT_RETRY` 결제 창(이전 홈페이지 예약 문구), 기한 후 매장 문의 안내 — 5개 언어 (`booking-flow.spec.ts`)
+- [x] 직원 증원 결제 요청(2026.12.24, 앱 버전 1.1.0, API 1.12.0 `staffPaxRequest`): 예약 관리에 안내(새 인원·예약금·기한(한국 시각)·미결제 시 기존 인원 유지) + `Pay Deposit` → `{ version, pax }` `PATCH` → `PAX_INCREASE` 재가승인 창, 결제 후 새 인원 반영 — 5개 언어 (`booking-flow.spec.ts`)
 - [x] Stripe 카드 등록 후 나중에 가승인(2026.12.14, 앱 버전 0.6.0): `stripe.holdAt` 이 있으면 `confirmSetup` 으로 카드만 등록, Step 4 "오늘은 잡히지 않음 · 방문 3일 전 가승인" 안내와 `Save Card` 버튼, 완료 화면 `Card Saved` 문구, 예약 관리 `CARD_SAVED`(예정 금액·일시)·`AUTH_FAILED`(안내 + 카드 재입력 버튼 → `DEPOSIT_RETRY` 재가승인 창) — 5개 언어 (`booking-flow.spec.ts`)
 - [x] Stripe 실제 키로 카드 입력·3-D Secure 검증(카드 등록 `confirmSetup` 포함) — 운영 라이브 키·실카드로 확인 완료(2026.12.14): 카드 입력, `confirmSetup` 카드 등록, 즉시 가승인. 3-D Secure 카드 확인(사용자 확인 2026.12.17)
 - [x] 약관 전문 보기 모달에 신규 예약 마감·결제 기록 5년 보관·국외 처리 수탁사 고지 추가(5개 언어), `POLICY_VERSION` `2026-12-v2` (2026.12.14)

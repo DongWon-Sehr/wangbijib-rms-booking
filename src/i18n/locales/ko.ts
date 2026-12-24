@@ -268,6 +268,7 @@ export const ko = {
     depositPendingAlert: '예약해 주셔서 감사합니다. 이 예약의 예약금 결제가 아직 완료되지 않았습니다. {{date}}(한국 시각)까지 아래 버튼으로 예약금을 결제해 주세요. 그때까지 결제하지 않으면 예약이 위약금 없이 자동 취소됩니다.',
     depositPendingContact: '예약해 주셔서 감사합니다. 이 예약의 예약금 결제가 아직 완료되지 않았습니다. 온라인 결제 기한이 지났으니 <mail>wangbijib@gmail.com</mail>으로 문의해 주세요.',
     depositPayButton: '예약금 결제하기',
+    staffPaxRequestAlert: '매장에서 예약 인원을 {{pax}}명으로 변경했습니다. 변경된 인원을 확정하려면 {{deadline}}(한국 시각)까지 {{amount}}의 예약금을 결제해 주세요. 결제하지 않으면 예약은 기존 {{current}}명 그대로 유지됩니다.',
     reauthDepositNotice: '예약금 ${{amount}} USD를 카드로 가승인합니다. 실제 결제가 아닌 가승인입니다.',
     depositReleaseNotice: '정상 방문 후 매장에서 즉시 해제하거나, 방문 예정일 후 2일 이내 노쇼 처리가 없으면 자동으로 전액 해제(청구 $0)됩니다. 카드 한도 복구까지 카드사에 따라 영업일 3~7일이 걸릴 수 있습니다.',
     depositVoidedNotice: '가승인이 해제되었습니다. 카드 한도 복구까지 카드사에 따라 영업일 3~7일이 걸릴 수 있습니다.',

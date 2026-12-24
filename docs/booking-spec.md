@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**버전:** Draft 0.79
-**최근작성일:** 2026.12.18 15:17:06
+**문서버전:** Draft 0.81
+**최근작성일:** 2026.12.24 18:27:28
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -341,6 +341,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - 이메일 수정 모달 1개에 입력칸(브라우저 `type="email"` 형식 검증 + Step 3과 같은 도메인 오타 감지)과 "이메일을 변경하면 기존 관리 링크는 모두 무효화되고 새 주소로 새 확인 메일이 발송됩니다." 안내를 함께 두며, 별도의 저장 전 확인 단계는 없다.
   - 성공 시 응답의 새 `manageToken`으로 현재 URL을 `/r/:newToken`으로 교체(`history.replace`)해 세션을 이어가고, "이메일 주소가 변경되었습니다. 이전 링크는 더 이상 사용할 수 없으며, 새 주소로 새 확인 메일을 보냈습니다." 안내를 표시한다.
 - **이전 홈페이지 예약의 변경 제한 (v0.9.0, API 0.14.0):** 이전 홈페이지에서 옮겨 온 예약이 새 예약금이 필요한 변경(인원 증가, 재가승인이 필요한 날짜 변경)을 저장하면 서버가 `409 LEGACY_CHANGE_CONTACT_STORE` 를 돌려준다. 변경 폼의 날짜·시간·인원을 원래 값으로 되돌리고(요청사항 입력은 유지) 예약을 다시 불러온 뒤 "이전 홈페이지에서 하신 예약이라 이 변경은 온라인으로 할 수 없습니다. 인원·날짜 변경은 wangbijib@gmail.com 으로 문의해 주세요." 를 표시한다(5개 언어).
+- **직원 증원 결제 요청 (v1.1.0, API 1.12.0):** 직원이 콘솔에서 인원을 예약금 구간이 오르도록 늘리면(8인 이하 → 9인 이상, 11인 → 21인 등) 예약 인원은 그대로이고 `GET /public/manage/:token` 이 `staffPaxRequest: { pax, newDepositAmountUsd, expiresAt }` 를 내려 준다(없으면 `null`). 확정 예약에 `staffPaxRequest` 가 있으면 예약 정보 카드 아래(예약금 영역 위 — 8인 이하 예약은 예약금 영역이 없음)에 빨간 `role="alert"` 안내(`staff-pax-request`) "The restaurant has updated your party to {pax} guests. Please pay the $X USD deposit by {기한} (Korea time) to confirm the new party size. If it is not paid, your reservation stays as it is for {현재 인원} guests." (기한은 `expiresAt` 을 날짜와 시각으로, 예: `Dec 31, 2026 12:30 PM`)와 버튼 `Pay Deposit` 을 표시한다(5개 언어). 버튼은 `PATCH /public/manage/:token` 을 `{ version, pax: staffPaxRequest.pax }` 로 보내고, 응답(`requiresAdditionalDeposit: true`, `reauthorizationReason: "PAX_INCREASE"`, `paymentExpiresAt` = 직원 요청 기한)으로 고객이 직접 인원을 늘릴 때와 같은 4.2절 재가승인 결제 창을 연다. 결제가 끝나면 예약을 다시 불러와 새 인원이 반영되고 안내가 사라진다. 기한 안에 결제하지 않으면 서버가 요청을 지우고 예약은 기존 인원 그대로다(자동 취소 없음).
 - **먼 날짜 예약금 변경 제한 (v0.12.0, API 0.26.0):** PayPal 사용 중 (새) 방문일이 21일보다 많이 남은 경우 새 예약금 가승인이 필요한 변경(예약금 구간이 오르는 인원 증가, 예약금 재결제(`DEPOSIT_RETRY`, 예: 거절된 저장 카드·`DEPOSIT_PENDING` 의 예약금 결제), 기존 가승인 만료 범위를 넘는 날짜 연기(`DATE_EXPIRY`·`BOTH`))을 저장하면 서버가 `409 DEPOSIT_CHANGE_CONTACT_STORE` 를 돌려준다. 사전 예약 일수 범위 밖 날짜로 옮기면 이 검사 전에 `400 DATE_OUT_OF_RANGE` 가 먼저 온다. `LEGACY_CHANGE_CONTACT_STORE` 와 같이 변경 폼을 원래 값으로 되돌리고 예약을 다시 불러온 뒤 "방문일까지 기간이 길어 이 변경이나 예약금 결제를 온라인으로 진행할 수 없습니다. wangbijib@gmail.com 으로 문의해 주세요." 를 표시한다(5개 언어).
 - **방문 2시간 전 예약금 증가 인원 변경 제한 (v1.0.2, 사용자 결정 2026.12.18):** (새) 방문 시각(날짜 + 슬롯, KST)까지 2시간 미만이면 예약금 금액이 늘어나는 인원 변경(8인 이하 → 9인 이상, 19 → 20·29 → 30 같은 구간 상승)을 할 수 없다(예약금 결제 시간이 없음, 콘솔 직원 생성과 같은 기준). 인원 칸 최대값을 현재 예약금 구간의 마지막 인원(8·19·29 …)으로 낮추고(입력값도 그 값으로 맞추고, 넘으면 저장 비활성) 칸 아래에 "예약금이 늘어나는 인원 변경은 방문 2시간 전까지만 가능합니다. 매장에 문의해 주세요." (`pax-deposit-too-late`, 5개 언어)를 표시한다. 서버도 `422 DEPOSIT_REQUEST_TOO_LATE` 로 거절하며, 이때 같은 문구를 띄우고 변경 폼을 원래 값으로 되돌린다. 예약금이 같은 변경(9 → 11 등)과 인원 축소는 일반 변경 마감(`{{modifyCutoff}}`, 기본 30분)까지 그대로 가능. Step 1 마감 안내(`booking:policyDeadlines`)에도 이 예외를 한 문장 덧붙였다(약관 전문 모달 2항은 `policyVersion` 이 걸려 있어 바꾸지 않음).
 - **위약금 구간 진입 후 날짜 변경(연기) 우회 차단 (`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`):**
