@@ -166,6 +166,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     depositExpiresAt: null,
     payments: [],
     cancellationPreview: null,
+    staffPaxRequest: null,
     ...opts.deposit,
   };
 
@@ -540,6 +541,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
     const expiresAt = new Date(Date.now() + 29 * 86_400_000).toISOString();
     Object.assign(deposit, {
       depositStatus: 'AUTHORIZED',
+      staffPaxRequest: null,
       totalAuthorizedAmountUsd: reauthAmount,
       depositExpiresAt: expiresAt,
       payments: [
@@ -1497,6 +1499,34 @@ test('9+ modify: pax increase -> AdditionalDepositModal -> stub PayPal re-author
   expect(rec.reauthKeys[0]).toMatch(/^[0-9a-f-]{36}$/);
   expect(await page.evaluate(() => sessionStorage.getItem('wbj_pending_reauth'))).toBeNull();
   await page.screenshot({ path: `test-results/reauth-done-${test.info().project.name}.png`, fullPage: true });
+});
+
+test('manage: staff pax request (8 -> 12) shows the alert; paying sends version + pax and applies the new party', async ({ page }) => {
+  const expiresAt = '2026-12-31T03:30:00.000Z'; // 12:30 PM KST (the mock does not enforce it)
+  const rec = await mockBookingApi(page, {
+    initial: { pax: 8, reservedDate: kstYmd(6) },
+    deposit: { staffPaxRequest: { pax: 12, newDepositAmountUsd: 100, expiresAt } },
+    patchReauth: 'PAX_INCREASE',
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  const alert = page.getByTestId('staff-pax-request');
+  await expect(alert).toContainText('The restaurant has updated your party to 12 guests.');
+  await expect(alert).toContainText('Please pay the $100 USD deposit by Dec 31, 2026 12:30 PM (Korea time)');
+  await expect(alert).toContainText('your reservation stays as it is for 8 guests.');
+  await expect(page.getByTestId('manage-pax')).toHaveText('8');
+  await alert.getByRole('button', { name: 'Pay Deposit' }).click();
+
+  const modal = page.getByTestId('additional-deposit-modal');
+  await expect(modal).toBeVisible();
+  expect(rec.patchBodies).toEqual([{ version: 1, pax: 12 }]);
+  await modal.getByTestId('deposit-consent').check();
+  await modal.getByTestId('sandbox-paypal-authorize-btn').click();
+
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('manage-pax')).toHaveText('12');
+  await expect(page.getByTestId('deposit-total')).toHaveText('$100 USD');
+  await expect(page.getByTestId('staff-pax-request')).toHaveCount(0);
+  expect(rec.reauthOrders).toEqual(['ORDER-RE1']);
 });
 
 test('9+ modify: re-authorization survives a refresh; closing keeps the original reservation', async ({ page }) => {

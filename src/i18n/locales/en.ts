@@ -271,6 +271,7 @@ export const en = {
     depositPendingAlert: 'Thank you for your reservation. The deposit for this reservation has not been paid yet. Please pay the deposit with the button below by {{date}} (Korea time). If it is not paid by then, your reservation will be cancelled automatically, free of charge.',
     depositPendingContact: 'Thank you for your reservation. The deposit for this reservation has not been paid yet. The online payment deadline has passed, so please contact us at <mail>wangbijib@gmail.com</mail>.',
     depositPayButton: 'Pay Deposit',
+    staffPaxRequestAlert: 'The restaurant has updated your party to {{pax}} guests. Please pay the {{amount}} deposit by {{deadline}} (Korea time) to confirm the new party size. If it is not paid, your reservation stays as it is for {{current}} guests.',
     reauthDepositNotice: 'This places a hold of ${{amount}} USD on your card for the deposit of your reservation. This is a hold, not a charge.',
     depositReleaseNotice: 'After a normal visit the restaurant releases the hold, or it is released automatically ($0 charge) if no no-show is recorded within 2 days after the visit date. Restoring your card limit can take 3–7 business days.',
     depositVoidedNotice: 'The hold has been released. Restoring your card limit can take 3–7 business days depending on your card issuer.',

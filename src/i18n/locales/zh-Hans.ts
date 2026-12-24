@@ -268,6 +268,7 @@ export const zhHans = {
     depositPendingAlert: '感谢您的预订。此预订的订金尚未支付。请在 {{date}}（韩国时间）之前通过下方按钮支付订金。若届时仍未支付，您的预订将自动取消，不收取任何费用。',
     depositPendingContact: '感谢您的预订。此预订的订金尚未支付。在线支付期限已过，请通过 <mail>wangbijib@gmail.com</mail> 与我们联系。',
     depositPayButton: '支付订金',
+    staffPaxRequestAlert: '餐厅已将您的预订人数更改为 {{pax}} 位。请在 {{deadline}}（韩国时间）之前支付 {{amount}} 订金以确认新的人数。若未支付，您的预订将保持原来的 {{current}} 位不变。',
     reauthDepositNotice: '将在您的卡上预授权 ${{amount}} USD，作为您预订的订金。这是预授权，不是扣款。',
     depositReleaseNotice: '正常到店后由餐厅解除预授权；如到店日期后2天内没有未到店记录，也会自动解除（扣款 $0）。可用额度恢复可能需要3–7个工作日。',
     depositVoidedNotice: '预授权已解除。可用额度恢复可能需要3–7个工作日，具体取决于发卡行。',
