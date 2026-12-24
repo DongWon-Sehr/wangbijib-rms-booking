@@ -268,6 +268,7 @@ export const zhHant = {
     depositPendingAlert: '感謝您的訂位。此訂位的訂金尚未支付。請於 {{date}}（韓國時間）之前透過下方按鈕支付訂金。若屆時仍未支付，您的訂位將自動取消，不收取任何費用。',
     depositPendingContact: '感謝您的訂位。此訂位的訂金尚未支付。線上付款期限已過，請透過 <mail>wangbijib@gmail.com</mail> 與我們聯繫。',
     depositPayButton: '支付訂金',
+    staffPaxRequestAlert: '餐廳已將您的訂位人數更改為 {{pax}} 位。請於 {{deadline}}（韓國時間）之前支付 {{amount}} 訂金以確認新的人數。若未支付，您的訂位將維持原本的 {{current}} 位不變。',
     reauthDepositNotice: '將在您的卡片上預先授權 ${{amount}} USD，作為您訂位的訂金。這是預先授權，不是扣款。',
     depositReleaseNotice: '正常到店後由餐廳解除預先授權；若用餐日期後2天內沒有未到紀錄，也會自動解除（扣款 $0）。可用額度恢復可能需要3–7個工作天。',
     depositVoidedNotice: '預先授權已解除。可用額度恢復可能需要3–7個工作天，依發卡銀行而定。',
