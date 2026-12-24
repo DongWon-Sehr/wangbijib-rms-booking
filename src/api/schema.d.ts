@@ -897,6 +897,10 @@ export interface paths {
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
                                 isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
                             };
                         };
                     };
@@ -956,6 +960,10 @@ export interface paths {
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
                                 isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
                             };
                         };
                     };
@@ -1004,6 +1012,10 @@ export interface paths {
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
                                 isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
                             };
                         };
                     };
@@ -1050,6 +1062,10 @@ export interface paths {
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
                                 isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
                             };
                         };
                     };
@@ -1094,6 +1110,107 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/test-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Super admin: view the console as another role (this session only) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        role: "VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN";
+                        /** @default [] */
+                        branchIds?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                name: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "MANAGER" | "VIEWER";
+                                /** @enum {string} */
+                                approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                                providers: ("google" | "kakao")[];
+                                branchIds: string[];
+                                isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Super admin: turn test mode off (back to the real role) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                name: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "MANAGER" | "VIEWER";
+                                /** @enum {string} */
+                                approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                                providers: ("google" | "kakao")[];
+                                branchIds: string[];
+                                isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1175,6 +1292,7 @@ export interface paths {
                     duplicatesOnly?: "true" | "false";
                     emailBounceStatus?: "BOUNCED" | "CORRECTED" | "NONE";
                     telegramStatus?: string;
+                    transferRequested?: "true" | "false";
                     sortBy?: "reservedAt" | "createdAt" | "pax";
                     sortOrder?: "asc" | "desc";
                     page?: number;
@@ -1225,6 +1343,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1315,6 +1434,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1362,6 +1482,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -1459,6 +1580,7 @@ export interface paths {
                                     /** @enum {string} */
                                     telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                     telegramLastSentAt: string | null;
+                                    transferRequestedAt: string | null;
                                     version: number;
                                     notes: string | null;
                                     promoText: string | null;
@@ -1539,6 +1661,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1586,6 +1709,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -1708,6 +1832,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1755,6 +1880,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -1948,6 +2074,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1995,6 +2122,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -2101,6 +2229,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -2148,6 +2277,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -2177,6 +2307,149 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/transfer-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Clear the branch-change request marker (transferRequestedAt) when the guest keeps the branch (MANAGER+). Idempotent */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reservationCode: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                guestName: string;
+                                guestEmail: string;
+                                guestPhone: string;
+                                guestCountryCode: string;
+                                /** @enum {string} */
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
+                                displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
+                                totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositDueAt: string | null;
+                                depositCapturedAmountUsd: number | null;
+                                depositExpiresAt: string | null;
+                                isRead: boolean;
+                                isDuplicateSuspect: boolean;
+                                /** @enum {string} */
+                                emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
+                                version: number;
+                                notes: string | null;
+                                promoText: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                suggestedEmail: string | null;
+                                transferredFrom: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                transferredTo: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                payments: {
+                                    [key: string]: unknown;
+                                }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
+                                lastEmailSentAt: string | null;
+                                lastTelegramSentAt: string | null;
+                                branchTelegramChannelUnset: boolean;
+                                emailLogs: {
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    altBranchId: string | null;
+                                    recipientEmail?: string;
+                                    subject?: string;
+                                    provider?: string | null;
+                                    providerMessageId?: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage?: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
+                                }[];
+                                telegramLogs: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT" | "DEV";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2507,6 +2780,115 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/push/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Web Push VAPID public key (null when push is not configured) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                publicKey: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/push/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save this device push subscription for the current session (re-saved after every login) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        endpoint: string;
+                        keys: {
+                            p256dh: string;
+                            auth: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Remove this device push subscription (own sessions only) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        endpoint: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4043,7 +4425,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create a manual mail template (MANAGER+) */
+        /** Create a manual mail template (ADMIN) */
         post: {
             parameters: {
                 query?: never;
@@ -4133,7 +4515,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a manual mail template (MANAGER+) */
+        /** Delete a manual mail template (ADMIN) */
         delete: {
             parameters: {
                 query?: never;
@@ -4156,7 +4538,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update a manual mail template (MANAGER+) */
+        /** Update a manual mail template (ADMIN) */
         patch: {
             parameters: {
                 query?: never;
