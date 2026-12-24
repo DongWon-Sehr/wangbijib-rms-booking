@@ -830,7 +830,9 @@ test('direct /r/:token entry in a fresh context gets a Turnstile-backed session 
 
   // Changing the date drops the old slot; Save stays disabled until a new slot is picked.
   // Must stay inside the native min/max (today .. today + maxAdvanceDays, KST).
-  const newDate = new Date(Date.now() + 9 * 3_600_000 + 2 * 86_400_000).toISOString().slice(0, 10);
+  // Two days ahead, or three when that lands on the mocked booking's own date (then the slot would not reset).
+  const ahead = (days: number) => new Date(Date.now() + 9 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+  const newDate = ahead(2) === '2026-12-26' ? ahead(3) : ahead(2);
   await page.locator('#mod-date').fill(newDate);
   await expect(slotSelect).toHaveValue('');
   const newLabel = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${newDate}T12:00:00Z`));
