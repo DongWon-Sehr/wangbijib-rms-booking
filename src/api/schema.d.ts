@@ -4557,7 +4557,7 @@ export interface paths {
                         subject: string;
                         bodyHtml: string;
                         /** @enum {string} */
-                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED";
+                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED" | "DEPOSIT_AMOUNT_CHANGED";
                     };
                 };
             };
@@ -4725,7 +4725,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED";
+                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED" | "DEPOSIT_AMOUNT_CHANGED";
                 };
                 cookie?: never;
             };
@@ -5312,47 +5312,6 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/analytics/card-payments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Temporary external card-payment report: URL and whether it can be embedded right now */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                url: string;
-                                available: boolean;
-                            };
-                        };
-                    };
                 };
             };
         };
