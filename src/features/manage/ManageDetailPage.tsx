@@ -630,8 +630,8 @@ export function ManageDetailPage() {
           className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
         >
           <p>
-            {/* Unpaid deposit (pending / refused hold): unpaid by the deadline cancels the whole reservation (booking-policy.md 4.6). */}
-            {t(detail.depositStatus === 'DEPOSIT_PENDING' || detail.depositStatus === 'AUTH_FAILED' ? 'manage:staffPaxRequestAlertOwed' : 'manage:staffPaxRequestAlert', {
+            {/* Unpaid deposit the deadline cancels: unpaid, the whole reservation is cancelled (booking-policy.md 4.6). Otherwise it stays as it is. */}
+            {t(detail.staffPaxRequest.cancelsIfUnpaid ? 'manage:staffPaxRequestAlertOwed' : 'manage:staffPaxRequestAlert', {
               pax: detail.staffPaxRequest.pax,
               amount: `$${detail.staffPaxRequest.newDepositAmountUsd} USD`,
               deadline: formatKstDateTime(detail.staffPaxRequest.expiresAt, i18n.language),

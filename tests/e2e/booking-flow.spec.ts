@@ -1551,7 +1551,7 @@ test('manage: staff pax request (8 -> 12) shows the alert; paying sends version 
   const expiresAt = '2026-12-31T03:30:00.000Z'; // 12:30 PM KST (the mock does not enforce it)
   const rec = await mockBookingApi(page, {
     initial: { pax: 8, reservedDate: kstYmd(6) },
-    deposit: { staffPaxRequest: { pax: 12, newDepositAmountUsd: 100, expiresAt } },
+    deposit: { staffPaxRequest: { pax: 12, newDepositAmountUsd: 100, expiresAt, cancelsIfUnpaid: false } },
     patchReauth: 'PAX_INCREASE',
   });
   await page.goto('/r/tok-v1?lang=en');
@@ -2569,7 +2569,7 @@ test('manage: DEPOSIT_PENDING with a staff pax request (6 -> 10): only the new a
     initial: { pax: 6, reservedDate: kstYmd(20) },
     deposit: {
       depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 50, depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: expiresAt,
-      staffPaxRequest: { pax: 10, newDepositAmountUsd: 100, expiresAt },
+      staffPaxRequest: { pax: 10, newDepositAmountUsd: 100, expiresAt, cancelsIfUnpaid: true },
     },
     patchReauth: 'DEPOSIT_RETRY',
   });
@@ -2582,6 +2582,21 @@ test('manage: DEPOSIT_PENDING with a staff pax request (6 -> 10): only the new a
   await alert.getByRole('button', { name: 'Pay Deposit' }).click();
   await expect(page.getByTestId('additional-deposit-modal')).toBeVisible();
   expect(rec.patchBodies).toEqual([{ version: 1, pax: 10 }]);
+});
+
+test('manage: unpaid deposit the deadline does not cancel (imported, never mailed): the staff request alert has no auto-cancel line', async ({ page }) => {
+  const expiresAt = '2026-12-19T15:00:00.000Z';
+  await mockBookingApi(page, {
+    initial: { pax: 6, reservedDate: kstYmd(20) },
+    deposit: {
+      depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 50, depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: expiresAt,
+      staffPaxRequest: { pax: 10, newDepositAmountUsd: 100, expiresAt, cancelsIfUnpaid: false },
+    },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  const alert = page.getByTestId('staff-pax-request');
+  await expect(alert).toContainText('your reservation stays as it is for 6 guests.');
+  await expect(alert).not.toContainText('cancelled automatically');
 });
 
 test('manage: DEPOSIT_PENDING past the online deadline asks the guest to contact the restaurant', async ({ page }) => {
