@@ -8,6 +8,7 @@ import {
 } from './client';
 import { API_ROOT_URL } from '../config/env';
 import type { paths } from './schema';
+import { DEFAULT_DEPOSIT_TIERS, type DepositTier } from '../utils/policy';
 
 export type PublicBranch =
   paths['/api/v1/public/branches']['get']['responses'][200]['content']['application/json']['data'][number];
@@ -219,6 +220,16 @@ export function useBranches() {
     queryFn: fetchBranches,
     staleTime: 5 * 60_000,
   });
+}
+
+export async function fetchBookingPolicy() {
+  return unwrap(await apiClient.GET('/api/v1/public/booking-policy'));
+}
+
+/** Deposit tiers for estimates; defaults until loaded (the server's depositAmountUsd stays authoritative). */
+export function useDepositPolicy(): DepositTier[] {
+  const { data } = useQuery({ queryKey: ['public-booking-policy'], queryFn: fetchBookingPolicy, staleTime: 5 * 60_000 });
+  return data?.depositTiers ?? DEFAULT_DEPOSIT_TIERS;
 }
 
 export function useAvailability(

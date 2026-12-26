@@ -4,6 +4,7 @@ import { ja } from '../../src/i18n/locales/ja';
 import { ko } from '../../src/i18n/locales/ko';
 import { zhHans } from '../../src/i18n/locales/zh-Hans';
 import { zhHant } from '../../src/i18n/locales/zh-Hant';
+import { calcDepositUsd, DEFAULT_DEPOSIT_TIERS, type DepositTier } from '../../src/utils/policy';
 
 const BRANCHES = [
   {
@@ -102,6 +103,8 @@ interface MockOptions {
   authorizeDelayMs?: number;
   /** Error codes returned (in order, 409) by POST /reservations/:code/payment/authorize before it succeeds. */
   authorizeErrors?: string[];
+  /** depositTiers of GET /public/booking-policy (default: 5–8 $50, 9–19 $100, … 70–79 $700). */
+  depositTiers?: DepositTier[];
 }
 
 const apiError = (code: string, message = code) => ({ error: { code, message } });
@@ -145,6 +148,9 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
   const manageGetStatuses = [...(opts.manageGetStatuses ?? [])];
   const cancelErrors = [...(opts.cancelErrors ?? [])];
   let patchConflict = Boolean(opts.patchConflictOnce);
+  const depositTiers = opts.depositTiers ?? DEFAULT_DEPOSIT_TIERS;
+  // Like the API: the deposit comes from the booking-policy tier table.
+  const tierUsd = (pax: number) => calcDepositUsd(pax, depositTiers);
 
   const state = {
     code: 'WBJ-E2E123',
@@ -163,6 +169,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
   const deposit: Record<string, unknown> = {
     depositStatus: 'NA',
     totalAuthorizedAmountUsd: 0,
+    depositAmountUsd: 0,
     depositExpiresAt: null,
     payments: [],
     cancellationPreview: null,
@@ -215,8 +222,8 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
           branchSlug: 'myeongdong-central',
           date,
           pax,
-          depositRequired: pax >= 9,
-          depositAmountUsd: pax >= 9 ? 100 : 0,
+          depositRequired: tierUsd(pax) > 0,
+          depositAmountUsd: tierUsd(pax),
           isPublicHoliday: false,
           holidayName: null,
           operatingHours: BRANCHES[0]!.operatingHours[0],
@@ -233,6 +240,12 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
       },
     });
   });
+
+  await page.route('**/api/v1/public/booking-policy', (route) =>
+    route.fulfill({
+      json: { data: { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 30, maxAdvanceDays: 21, depositTiers } },
+    }),
+  );
 
   await page.route('**/api/v1/public/site-settings', (route) =>
     route.fulfill({ json: { data: { allLocationsMap: opts.allLocationsMap ?? true } } }),
@@ -259,9 +272,9 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
       return;
     }
     const body9 = route.request().postDataJSON();
-    if (body9.pax >= 9 && !opts.activeConflict) {
+    if (tierUsd(body9.pax) > 0 && !opts.activeConflict) {
       const serverNow = Date.now() + (opts.serverClockAheadMs ?? 0);
-      const amount = body9.pax >= 20 ? 200 : 100;
+      const amount = tierUsd(body9.pax);
       if (hold?.live && body9.resumePendingToken === hold.token) {
         // Reuse: same code and expiry (TTL never extended); a new order only when the amount changed.
         if (hold.amount !== amount) Object.assign(hold, { amount, orderId: `${hold.orderId}-B` });
@@ -400,7 +413,7 @@ async function mockBookingApi(page: Page, opts: MockOptions = {}) {
         const current = Number(deposit.totalAuthorizedAmountUsd);
         // A body with only the version (deposit retry) keeps the reservation as it is.
         const next = { reservedDate: state.reservedDate, slotTime: state.slotTime, pax: state.pax, notes: state.notes, ...body };
-        const tier = next.pax >= 9 ? 100 + Math.ceil(Math.max(0, next.pax - 19) / 10) * 100 : 0;
+        const tier = tierUsd(next.pax);
         reauthAmount = Math.max(tier, current);
         pendingChanges = { reservedDate: next.reservedDate, slotTime: next.slotTime, pax: next.pax, notes: next.notes };
         const serverNow = Date.now() + (opts.serverClockAheadMs ?? 0);
@@ -1166,6 +1179,39 @@ async function reachGroupStep3(page: Page, pax: string) {
   await page.getByLabel(/Mobile Phone/i).fill('4155550199');
 }
 
+test('small group (5–8): Step 2 banner, Step 3 deposit consent, stub hold for the configured $50', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.locator('#pax-input').fill('4');
+  await expect(page.getByText(/temporary hold on your card/)).toHaveCount(0);
+  await reachGroupStep3(page, '6');
+
+  await expect(page.getByTestId('group-deposit-consent')).toBeVisible();
+  const submit = page.getByRole('button', { name: 'Continue to Deposit Hold ($50 USD)' });
+  await page.getByRole('checkbox').first().check();
+  await page.getByTestId('group-deposit-consent').check();
+  await submit.click();
+  await expect(page.getByTestId('deposit-amount')).toContainText('$50 USD');
+  await page.getByTestId('deposit-consent').check();
+  await page.getByTestId('sandbox-paypal-authorize-btn').click();
+  await expect(page).toHaveURL(/\/confirmed\/WBJ-GRP1$/);
+  await expect(page.getByTestId('confirmed-deposit-card')).toContainText('$50 USD — Card Hold Active');
+});
+
+test('small group: the Step 2 banner names the party size and the server amount', async ({ page }) => {
+  await mockBookingApi(page);
+  await page.goto('/?store=myeongdong-central&lang=en');
+  await page.locator('#pax-input').fill('7');
+  await expect(page.getByRole('status').filter({ hasText: 'Reservations for 7 guests require a $50 USD temporary hold' })).toBeVisible();
+});
+
+test('no tier covers 6 guests (tier gap): they confirm without a deposit', async ({ page }) => {
+  await mockBookingApi(page, { depositTiers: DEFAULT_DEPOSIT_TIERS.slice(1) });
+  await reachGroupStep3(page, '6');
+  await expect(page.getByTestId('group-deposit-consent')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Confirm Reservation' })).toBeVisible();
+});
+
 test('9+ group: Step 3 consents -> Step 4 penalty consent -> stub PayPal hold -> Step 5 deposit card', async ({
   page,
 }) => {
@@ -1505,7 +1551,7 @@ test('manage: staff pax request (8 -> 12) shows the alert; paying sends version 
   const expiresAt = '2026-12-31T03:30:00.000Z'; // 12:30 PM KST (the mock does not enforce it)
   const rec = await mockBookingApi(page, {
     initial: { pax: 8, reservedDate: kstYmd(6) },
-    deposit: { staffPaxRequest: { pax: 12, newDepositAmountUsd: 100, expiresAt } },
+    deposit: { staffPaxRequest: { pax: 12, newDepositAmountUsd: 100, expiresAt, cancelsIfUnpaid: false } },
     patchReauth: 'PAX_INCREASE',
   });
   await page.goto('/r/tok-v1?lang=en');
@@ -1664,13 +1710,25 @@ test('modify: a booking beyond a shortened window keeps its own date selectable 
   await expect(page.getByTestId('mod-date-out-of-range')).toHaveCount(0);
 });
 
-test('modify: a 1–8 booking increased to 9+ is told about the first deposit hold', async ({ page }) => {
-  await mockBookingApi(page);
+test('modify: a booking without a deposit increased into a deposit tier is told about the first deposit hold', async ({ page }) => {
+  await mockBookingApi(page, { initial: { reservedDate: kstYmd(5) } });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await page.locator('#mod-pax').fill('4');
+  await expect(page.getByTestId('pax-reauth-notice')).toHaveCount(0);
+  await page.locator('#mod-pax').fill('6');
+  await expect(page.getByTestId('pax-reauth-notice')).toContainText('$50 USD');
+  await page.locator('#mod-pax').fill('12');
+  await expect(page.getByTestId('pax-reauth-notice')).toContainText('$100 USD');
+});
+
+test('modify: with no tier for 5–8 guests, 8 guests need no deposit', async ({ page }) => {
+  await mockBookingApi(page, { initial: { reservedDate: kstYmd(5) }, depositTiers: DEFAULT_DEPOSIT_TIERS.slice(1) });
   await page.goto('/r/tok-v1?lang=en');
   await page.getByRole('button', { name: 'Modify Reservation' }).click();
   await page.locator('#mod-pax').fill('8');
   await expect(page.getByTestId('pax-reauth-notice')).toHaveCount(0);
-  await page.locator('#mod-pax').fill('12');
+  await page.locator('#mod-pax').fill('9');
   await expect(page.getByTestId('pax-reauth-notice')).toContainText('$100 USD');
 });
 
@@ -2403,7 +2461,7 @@ test('Stripe save-only: Step 4 says nothing is held today, the card is saved (Se
   await submitGroupStep3(page);
 
   // Save-card wording everywhere: nothing on this step says a hold is placed now.
-  await expect(page.getByRole('heading', { name: 'Group Deposit', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Deposit', exact: true })).toBeVisible();
   await expect(page.getByTestId('deposit-amount')).toHaveText('Save your card for the $100 USD deposit');
   await expect(page.getByTestId('deposit-timer')).toHaveAttribute('aria-label', 'Time remaining to save your card');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -2433,7 +2491,7 @@ test('manage: CARD_SAVED shows the scheduled hold amount and date, and no active
   const holdAt = holdAtIso();
   await mockBookingApi(page, {
     initial: { pax: 12, reservedDate: kstYmd(5) },
-    deposit: { depositStatus: 'CARD_SAVED', depositHoldAt: holdAt, depositHoldAmountUsd: 100 },
+    deposit: { depositStatus: 'CARD_SAVED', depositAmountUsd: 100, depositHoldAt: holdAt, depositHoldAmountUsd: 100 },
   });
   await page.goto('/r/tok-v1?lang=en');
   await expect(page.getByTestId('deposit-status')).toHaveText('Card Saved');
@@ -2451,7 +2509,7 @@ test('manage: AUTH_FAILED shows the alert; the button sends only the version and
   const rec = await mockBookingApi(page, {
     providers: ['stripe'],
     initial: { pax: 12, reservedDate: kstYmd(3) },
-    deposit: { depositStatus: 'AUTH_FAILED', depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
+    deposit: { depositStatus: 'AUTH_FAILED', depositAmountUsd: 100, depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
     patchReauth: 'DEPOSIT_RETRY',
   });
   await stubStripeJs(page, `confirmPayment: async () => ({ paymentIntent: { id: 'pi_RE1', status: 'requires_capture' } }),`);
@@ -2490,7 +2548,7 @@ test('manage: DEPOSIT_PENDING shows the deposit-pending alert and opens the paym
   const rec = await mockBookingApi(page, {
     providers: ['stripe'],
     initial: { pax: 12, reservedDate: kstYmd(20) },
-    deposit: { depositStatus: 'DEPOSIT_PENDING', depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
+    deposit: { depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 100, depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: '2026-12-19T15:00:00.000Z' },
     patchReauth: 'DEPOSIT_RETRY',
   });
   await page.goto('/r/tok-v1?lang=en');
@@ -2505,10 +2563,46 @@ test('manage: DEPOSIT_PENDING shows the deposit-pending alert and opens the paym
   expect(rec.patchBodies).toEqual([{ version: 1 }]);
 });
 
+test('manage: DEPOSIT_PENDING with a staff pax request (6 -> 10): only the new amount is offered; unpaid cancels the reservation', async ({ page }) => {
+  const expiresAt = '2026-12-19T15:00:00.000Z';
+  const rec = await mockBookingApi(page, {
+    initial: { pax: 6, reservedDate: kstYmd(20) },
+    deposit: {
+      depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 50, depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: expiresAt,
+      staffPaxRequest: { pax: 10, newDepositAmountUsd: 100, expiresAt, cancelsIfUnpaid: true },
+    },
+    patchReauth: 'DEPOSIT_RETRY',
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  const alert = page.getByTestId('staff-pax-request');
+  await expect(alert).toContainText('The restaurant has asked to change your party size to 10 guests. The deposit for the new party size is $100 USD');
+  await expect(alert).toContainText('If it is not paid by then, your reservation will be cancelled automatically, free of charge.');
+  await expect(page.getByTestId('deposit-pending')).toHaveCount(0); // no old-amount payment while the request is open
+  await expect(page.getByTestId('deposit-retry-btn')).toHaveCount(0);
+  await alert.getByRole('button', { name: 'Pay Deposit' }).click();
+  await expect(page.getByTestId('additional-deposit-modal')).toBeVisible();
+  expect(rec.patchBodies).toEqual([{ version: 1, pax: 10 }]);
+});
+
+test('manage: unpaid deposit the deadline does not cancel (imported, never mailed): the staff request alert has no auto-cancel line', async ({ page }) => {
+  const expiresAt = '2026-12-19T15:00:00.000Z';
+  await mockBookingApi(page, {
+    initial: { pax: 6, reservedDate: kstYmd(20) },
+    deposit: {
+      depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 50, depositHoldAt: null, depositHoldAmountUsd: null, depositRetryDeadline: expiresAt,
+      staffPaxRequest: { pax: 10, newDepositAmountUsd: 100, expiresAt, cancelsIfUnpaid: false },
+    },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  const alert = page.getByTestId('staff-pax-request');
+  await expect(alert).toContainText('your reservation stays as it is for 6 guests.');
+  await expect(alert).not.toContainText('cancelled automatically');
+});
+
 test('manage: DEPOSIT_PENDING past the online deadline asks the guest to contact the restaurant', async ({ page }) => {
   await mockBookingApi(page, {
     initial: { pax: 12 },
-    deposit: { depositStatus: 'DEPOSIT_PENDING', depositRetryDeadline: null },
+    deposit: { depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 100, depositRetryDeadline: null },
   });
   await page.goto('/r/tok-v1?lang=ko');
   await expect(page.getByTestId('deposit-pending-contact')).toContainText('예약해 주셔서 감사합니다. 이 예약의 예약금 결제가 아직 완료되지 않았습니다.');
@@ -2519,9 +2613,15 @@ test('manage: DEPOSIT_PENDING past the online deadline asks the guest to contact
 const TOO_LATE_EN = 'Party-size changes that raise the deposit are only possible until 2 hours before your visit. Please contact the restaurant.';
 
 // The visit is 18:00 KST; the device clock is 16:30 KST, so it is 1.5 hours away.
-async function openModifyWithin2h(page: Page, pax: number) {
+// By default the deposit of the party's tier is held; pass `na` for a booking with no deposit (e.g. 5-8 made before the tier).
+async function openModifyWithin2h(page: Page, pax: number, na = false, depositTiers = DEFAULT_DEPOSIT_TIERS) {
   await page.clock.setFixedTime(new Date('2026-12-26T16:30:00+09:00'));
-  await mockBookingApi(page, { initial: { pax, reservedDate: '2026-12-26', slotTime: '18:00' } });
+  const held = calcDepositUsd(pax, depositTiers);
+  await mockBookingApi(page, {
+    depositTiers,
+    initial: { pax, reservedDate: '2026-12-26', slotTime: '18:00' },
+    deposit: na || held === 0 ? {} : { depositStatus: 'AUTHORIZED', totalAuthorizedAmountUsd: held, depositAmountUsd: held },
+  });
   await page.goto('/r/tok-v1?lang=en');
   await page.getByRole('button', { name: 'Modify Reservation' }).click();
   return page.locator('#mod-pax');
@@ -2545,12 +2645,56 @@ test('manage: within 2 hours of the visit 19 -> 20 (higher deposit tier) is bloc
   await expect(page.getByTestId('pax-deposit-too-late')).toHaveText(TOO_LATE_EN);
 });
 
+test('manage: within 2 hours an unpaid deposit compares with the stored owed amount, not the current tier', async ({ page }) => {
+  // 12 guests owing $60 (lowered under an older table): 13 ($100 tier) would raise it, so 12 is the cap.
+  await page.clock.setFixedTime(new Date('2026-12-26T16:30:00+09:00'));
+  await mockBookingApi(page, {
+    initial: { pax: 12, reservedDate: '2026-12-26', slotTime: '18:00' },
+    deposit: { depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 60, depositRetryDeadline: null },
+  });
+  await page.goto('/r/tok-v1?lang=en');
+  await page.getByRole('button', { name: 'Modify Reservation' }).click();
+  await expect(page.locator('#mod-pax')).toHaveAttribute('max', '12');
+});
+
 test('manage: within 2 hours of the visit 9 -> 11 (same deposit) is allowed', async ({ page }) => {
   const pax = await openModifyWithin2h(page, 9);
   await expect(pax).toHaveAttribute('max', '19');
   await pax.fill('11');
   await expect(pax).toHaveValue('11');
   await expect(page.getByTestId('pax-deposit-too-late')).toBeVisible(); // 20+ is still capped, so the reason shows
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+});
+
+test('manage: within 2 hours a 6-guest booking without a deposit (made before the tier) cannot go to 7 but can go down', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 6, true);
+  await expect(pax).toHaveAttribute('max', '6'); // 7 now needs $50 against $0 owed
+  await pax.fill('7');
+  await expect(pax).toHaveValue('6');
+  await expect(page.getByTestId('pax-deposit-too-late')).toHaveText(TOO_LATE_EN);
+  await pax.fill('5'); // a decrease never needs a deposit, even into the $50 tier
+  await expect(pax).toHaveValue('5');
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await pax.fill('4');
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+});
+
+test('manage: within 2 hours tiers ending at 19 block 7–19 but leave 20+ (no tier) open', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 6, true, DEFAULT_DEPOSIT_TIERS.slice(0, 2));
+  await pax.fill('7');
+  await expect(page.getByTestId('pax-deposit-too-late')).toHaveText(TOO_LATE_EN);
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await pax.fill('25');
+  await expect(pax).toHaveValue('25');
+  await expect(page.getByTestId('pax-deposit-too-late')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+});
+
+test('manage: within 2 hours a 6-guest booking with its $50 deposit held can go to 7 (same deposit)', async ({ page }) => {
+  const pax = await openModifyWithin2h(page, 6);
+  await expect(pax).toHaveAttribute('max', '8');
+  await pax.fill('7');
+  await expect(pax).toHaveValue('7');
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
@@ -2572,7 +2716,7 @@ test('manage: no promotion line without one', async ({ page }) => {
 test('manage: AUTH_FAILED after the modify cutoff shows no retry action', async ({ page }) => {
   await mockBookingApi(page, {
     initial: { pax: 12 },
-    deposit: { depositStatus: 'AUTH_FAILED' },
+    deposit: { depositStatus: 'AUTH_FAILED', depositAmountUsd: 100 },
     manageOverrides: { canModify: false },
   });
   await page.goto('/r/tok-v1?lang=en');

@@ -57,7 +57,7 @@ interface AdditionalDepositModalProps {
   onAuthorizeError: (err: unknown) => boolean;
 }
 
-/** Inline deposit re-authorization (PayPal or Stripe) for a 9+ self-modify (booking-spec.md 4.2, reservation-api.md 4.6–4.7). */
+/** Inline deposit re-authorization (PayPal or Stripe) for a deposit self-modify (booking-spec.md 4.2, reservation-api.md 4.6–4.7). */
 export function AdditionalDepositModal({
   pending,
   detail,
