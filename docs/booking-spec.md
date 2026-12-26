@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**문서버전:** Draft 0.81
-**최근작성일:** 2026.12.24 18:27:28
+**문서버전:** Draft 0.82
+**최근작성일:** 2026.12.26 19:20:29
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -12,7 +12,7 @@
 ## 1. 서비스 개요 및 진입 구조
 
 ### 1.1 목적 및 범위
-`wangbijib-rms-booking`은 Wangbijib 및 Hansik Wangbijib 9개 지점의 **해외(외국인) 고객** 을 위한 자체 온라인 예약 웹 애플리케이션이다. *(국내 고객은 캐치테이블·네이버예약 별도 운영)* 기존 Squarespace 내 Elfsight 예약 위젯과 `CustomJs.js` 패치 스크립트를 완전히 대체하고, **신규 예약 접수 → 9인 이상 단체 예약금 카드 가승인 → 비회원 예약 조회·변경·취소** 까지 일관된 웹 경험을 제공한다.
+`wangbijib-rms-booking`은 Wangbijib 및 Hansik Wangbijib 9개 지점의 **해외(외국인) 고객** 을 위한 자체 온라인 예약 웹 애플리케이션이다. *(국내 고객은 캐치테이블·네이버예약 별도 운영)* 기존 Squarespace 내 Elfsight 예약 위젯과 `CustomJs.js` 패치 스크립트를 완전히 대체하고, **신규 예약 접수 → 예약금 대상(기본 5인 이상) 예약금 카드 가승인 → 비회원 예약 조회·변경·취소** 까지 일관된 웹 경험을 제공한다.
 
 ### 1.2 Squarespace 진입 및 딥링크 구조
 - **전용 도메인 이동:** Squarespace 홈페이지(`https://www.wangbijib-restaurant.com/`, 상단 메뉴: `Menu`, `Branches`, `Reservations`)의 `Reservations` 메뉴 및 지점별 예약 버튼 클릭 시 `https://booking.wangbijib-restaurant.com`으로 이동한다.
@@ -50,7 +50,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 | 경로 | 페이지 | 접근 조건 | 주요 역할 |
 |---|---|---|---|
-| `/` | 신규 예약 위저드 | 공개 (`?store=`, `?lang=`, History step 연동) | Step 1(지점) → Step 2(일시·인원) → Step 3(정보) → Step 4(9인+ 결제) |
+| `/` | 신규 예약 위저드 | 공개 (`?store=`, `?lang=`, History step 연동) | Step 1(지점) → Step 2(일시·인원) → Step 3(정보) → Step 4(예약금 대상 결제) |
 | `/confirmed/:code` | 예약 확정 완료 | 완료 직후 세션 상태 또는 제한 안내 | 예약번호(예약 조회용 보관 강조), KST 일시, 지점 지도, 관리 링크 메일 확인 안내 |
 | `/r/:token` | 비회원 예약 관리 | 관리 토큰 (이메일 링크 또는 예약 조회로 진입, `GET /public/manage/:token`) | 예약 상세 조회, 마감시간 내 변경·취소, 이메일 주소 수정, 예약금 상태 확인 |
 | `/manage/find` | 예약 조회 | 공개 (Turnstile 보호) | 탭 ① 예약번호 + 이메일 또는 전화번호로 즉시 조회(`POST /public/manage/lookup` → `/r/:token` 이동) / 탭 ② 이메일만 입력 시 해당 이메일의 방문 전 확정 예약 관리 링크 메일 발송(없으면 `예약 정보가 없습니다`)(`POST /public/manage/resend-link`, 기존 링크 유지) |
@@ -118,10 +118,11 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **스테퍼 1개:** `−` 버튼 · 숫자 입력칸 · `+` 버튼(각 44px, 원형 버튼)과 라벨 아래 `Up to {maxPax} guests` 안내만 둔다(이전의 `1`~`8` 빠른 선택 버튼은 제거). 허용 범위는 `1` ~ `min(branch.maxPax, 79)`.
 - **초과 입력 자체를 막는다(사후 에러 없음):** 상한보다 큰 값을 입력·붙여넣기하면 즉시 상한으로 고정하고, 상한에서는 `+` 버튼, `1`에서는 `−` 버튼을 비활성화한다. 입력칸은 `type="text"` + `inputMode="numeric"`이며 숫자 외 문자(`-`, `.`, `e` 등)는 지우고 앞자리 `0`도 지운다(`012` → `12`, `0` 단독 입력 불가). 입력칸을 비우면 직전 인원을 유지하다가 포커스를 벗어날 때 직전 값으로 되돌린다. 키보드 `↑`/`↓`로도 1씩 조절한다. 다른 지점에서 넘어온 인원이 이 지점 상한보다 크면 상한으로 맞춘다.
 - 이전의 지점 상한 초과·잘못된 값 인라인 에러 문구는 입력이 막히므로 삭제했다. 인원이 상한에 도달하면 안내 문구가 강조색으로 바뀐다. 상한 도달 시 따로 보이던 기타 문의 메일 안내(`booking:groupContactNotice`)는 2026.12.17 삭제했고, 메일 문의는 모든 단계 공통 하단 안내(`BookingHelpNote`)로 알린다.
-- **9인 이상 선택 시 즉시 안내 배너 노출:**
-  - `GET /public/branches/:slug/availability` 응답의 `depositRequired`, `depositAmountUsd`를 기반으로 산출 금액을 즉시 표시한다.
-  - 차등 예약금 기준: `9~19인 $100 USD`, `20~79인 $100 + ceil((pax - 19) / 10) * $100` (20~29인 `$200`, …, 70~79인 `$700`).
-  - 안내 문구(`booking:depositBanner`): "9인 이상 단체 예약은 `${amount} USD` 카드 가승인이 필요합니다 (정상 방문 또는 D-3 이전 취소 시 전액 해제)." (en: `Group reservations for 9+ guests require a ${amount} USD temporary hold on your card (released upon normal visit or cancellation 3+ days prior).`) 위약금 구간·자동 해제 기준 등 상세는 Step 3 단체 동의와 Step 4에서 안내한다.
+- **예약금 대상 인원(기본 5인 이상) 선택 시 즉시 안내 배너 노출:**
+  - **예약금 대상·금액 판단 (결정 2026.12.26):** 예약금 인원 구간과 금액을 booking 에 박아 두지 않는다. 금액은 `GET /public/branches/:slug/availability` 응답의 `depositRequired`, `depositAmountUsd`(서버 계산)를 그대로 표시하고, 서버 값이 오기 전 예상 금액·구간 표·예약금 필요 여부는 `GET /public/booking-policy` 가 내려 주는 예약금 구간 표(`depositTiers: {minPax, maxPax, amountUsd}[]`, 콘솔 ADMIN 설정, 불러오기 전에는 기본 표)로 계산한다(`calcDepositUsd(pax, tiers)` = pax 가 든 구간의 금액, 어느 구간에도 없으면 `0`). 기존 `DEPOSIT_MIN_PAX = 9`·`pax >= 9` 고정 판단은 없앤다.
+  - 차등 예약금 기본 구간 표: 5~8인 `$50`, 9~19인 `$100`, 20~29인 `$200`, …, 70~79인 `$700` (USD). 표 전체를 콘솔 ADMIN 이 바꾸며, 어느 구간에도 들지 않는 인원(구간 사이 빈 인원 포함)은 예약금 없음.
+  - **소급 없음:** 이미 만든 예약은 저장된 예약금을 그대로 쓰고, 설정 변경은 이후 신규 예약·인원 변경 시점에만 적용된다(서버 기준).
+  - 안내 문구(`booking:depositBanner`): "{pax}인 예약은 `${amount} USD` 카드 가승인이 필요합니다 (정상 방문 또는 D-3 이전 취소 시 전액 해제)." (en: `Reservations for {pax} guests require a ${amount} USD temporary hold on your card (released upon normal visit or cancellation 3+ days prior).`) 고정 인원 기준(`9+`)을 문구에 넣지 않는다. 위약금 구간·자동 해제 기준 등 상세는 Step 3 단체 동의와 Step 4에서 안내한다.
 
 #### 0) 봇 검증 및 예약 세션 (Step 2 진입 시 1회)
 - Step 2에 처음 진입할 때 Cloudflare Turnstile을 보이지 않는 모드(필요 시에만 체크박스 노출)로 실행하고, 통과 토큰으로 `POST /public/booking-session`을 호출해 **30분짜리 예약 세션 토큰** 을 받는다.
@@ -159,7 +160,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 
 폼 카드 제목(`Guest Details`) 줄 우측 상단에 공통 `Back` 버튼을 두고, 그 아래 최소 개인정보 폼을 배치한다. 상단 선택 요약 카드는 제거했고, 선택 정보(지점·KST 날짜·시각·인원)는 **하단 선택 요약 바** 에 표시한다(Step 2 참조).
 
-- **주요 버튼은 하단 바에만 있다:** 1~8인 `Confirm Reservation`, 9인 이상 `Continue to Deposit Hold ($XXX USD)`(예약금 규칙 `pax >= 9`). 본문에는 제출 버튼을 두지 않는다. 이름·이메일·전화번호가 모두 유효하고 필수 동의(9인 이상은 단체 동의 포함)를 모두 체크할 때까지 비활성이다.
+- **주요 버튼은 하단 바에만 있다:** 예약금 없는 인원 `Confirm Reservation`, 예약금 대상 `Continue to Deposit Hold ($XXX USD)`(예약금 규칙: pax 가 구간 표의 한 구간에 듦, 기본 5~79인). 본문에는 제출 버튼을 두지 않는다. 이름·이메일·전화번호가 모두 유효하고 필수 동의(예약금 대상은 예약금 동의 포함)를 모두 체크할 때까지 비활성이다.
 - **입력칸 검증 표시(공통 텍스트 입력·`Combobox`, `.wbj-field`):** 포커스 시 파란 테두리(`#2563eb`) + 파란 링, 잘못된 값은 밝은 빨간 테두리(`#ef4444`) + 빨간 그림자(glow)이며 포커스를 벗어나도 유지한다. 잘못된 상태는 입력했거나 칸을 벗어난(blur) 뒤에만 표시하고, 손대지 않은 빈 칸은 빨갛게 하지 않는다. 이메일은 도메인을 고르기 전까지 미완성이므로 이메일 묶음(아이디·도메인)을 벗어난 뒤에만 표시한다. 잘못된 칸에는 `aria-invalid="true"` 와 `aria-describedby` 로 연결된 오류 문구(`role="alert"`)를 둔다.
 
 #### 포커스 이동(구체화)
@@ -183,10 +184,10 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - 요청 본문에 `policyAgreed: true` 및 프론트엔드 상수 `policyVersion`(예: **`"2026-12-v3"`** )을 반드시 포함하며, 서버는 해당 `policyVersion`과 서버 기준 동의 시각(UTC)을 저장한다.
 - 요청 헤더에 UUID 기반 `Idempotency-Key`를 포함한다.
 - 요청 본문에 `locale`(UI 언어)을 보내지 않는다. 메일에는 언어 개념이 없어 모든 메일이 정의된 영문 그대로 발송되며, 화면 en/ko 번역은 UI 표시용이다(API notification 정책 4.1절). API는 이전 버전이 보내는 `locale`을 무시한다.
-- 버튼 문구: 1~8인은 `Confirm Reservation`, 9인 이상은 `Continue to Deposit Hold ($XXX USD)`.
-- **9인 이상 추가 동의(구체화):** 공통 정책 체크박스와 별도로 단체 예약금 전용 필수 체크박스 1개를 둔다. 체크박스 문구는 ① `${amount} USD` 가승인 동의, ② 정상 방문 시 해제 기준(매장 해제 또는 방문 예정일 후 2일 이내 자동 해제, 청구 `$0`)·카드 한도 복구 영업일 3~7일, ③ 4단계 위약금(`D-3` 이전 0% / `D-2` 50% / `D-1`·당일·노쇼 100%, 가승인액 기준), ④ 인원 축소 시 예약금 유지·`D-2` 이후 고객 날짜 변경 불가의 4줄로 구성한다. 두 체크박스가 모두 체크돼야 제출 버튼이 활성화된다. 요약 카드와 버튼의 `$XXX`는 서버와 같은 차등 공식(Step 2 1)절)으로 프론트엔드가 계산한 예상 금액이며, 실제 가승인액은 서버 응답의 `depositAmountUsd`를 따른다.
-- **1~8인 (`status === "CONFIRMED"`):** 완료 요약을 `sessionStorage`에 저장하고 `/confirmed/:code`로 이동한다.
-- **9인 이상 (`status === "PENDING_PAYMENT"`):** 응답의 `reservationCode`, `paymentExpiresAt`, `paypal.orderId`, `depositAmountUsd`, 서버 응답 `Date` 헤더 기반 `clockOffsetMs` 및 예약 요약을 `sessionStorage`에 영속화하고 **Step 4** 로 전환한다.
+- 버튼 문구: 예약금 없는 인원은 `Confirm Reservation`, 예약금 대상(기본 5인 이상)은 `Continue to Deposit Hold ($XXX USD)`.
+- **예약금 대상 추가 동의(구체화):** 공통 정책 체크박스와 별도로 예약금 전용 필수 체크박스 1개를 둔다. 체크박스 문구는 ① `${amount} USD` 가승인 동의, ② 정상 방문 시 해제 기준(매장 해제 또는 방문 예정일 후 2일 이내 자동 해제, 청구 `$0`)·카드 한도 복구 영업일 3~7일, ③ 4단계 위약금(`D-3` 이전 0% / `D-2` 50% / `D-1`·당일·노쇼 100%, 가승인액 기준), ④ 인원 축소 시 예약금 유지·`D-2` 이후 고객 날짜 변경 불가의 4줄로 구성한다. 두 체크박스가 모두 체크돼야 제출 버튼이 활성화된다. 요약 카드와 버튼의 `$XXX`는 Step 2 가용 조회 응답의 `depositAmountUsd`(없으면 `GET /public/booking-policy` 설정값과 Step 2 1)절 공식으로 계산한 예상 금액)이며, 실제 가승인액은 서버 응답의 `depositAmountUsd`를 따른다.
+- **예약금 없는 인원 (`status === "CONFIRMED"`):** 완료 요약을 `sessionStorage`에 저장하고 `/confirmed/:code`로 이동한다.
+- **예약금 대상 (`status === "PENDING_PAYMENT"`, 기본 5인 이상):** 응답의 `reservationCode`, `paymentExpiresAt`, `paypal.orderId`, `depositAmountUsd`, 서버 응답 `Date` 헤더 기반 `clockOffsetMs` 및 예약 요약을 `sessionStorage`에 영속화하고 **Step 4** 로 전환한다.
 - **주요 에러 처리:**
   - `409 SLOT_FULL` / `409 BRANCH_CLOSED` / `409 CUTOFF_EXCEEDED`: 알림 배너 표시 후 Step 2로 복귀해 해당 날짜 슬롯 재조회.
   - `409 ACTIVE_RESERVATION_EXISTS` (고객당 방문 예정 예약 1건 제한 — 같은 이메일 또는 전화번호의 `CONFIRMED` 방문 예정 예약 또는 결제 대기 중인 `PENDING_PAYMENT` 예약이 지점·날짜와 무관하게 이미 있음. 단, 같은 고객의 충돌 예약이 `PENDING_PAYMENT` 1건뿐이면 서버가 그 예약을 만료 처리(슬롯 반환, 카드 홀드 없음)하고 새 제출을 받으므로 이 에러가 나지 않는다): 제출을 차단하는 안내 화면(모달)을 표시한다. 문구: "이미 방문 예정인 예약이 있어 새 예약을 할 수 없습니다. 기존 예약은 관리 링크 또는 예약 조회(예약번호 + 이메일 또는 전화번호)에서 변경할 수 있으며, 이메일로 관리 링크를 다시 받을 수도 있습니다." + `[예약 조회]`(`/manage/find` 조회 탭) · `[이메일로 링크 받기]`(`/manage/find` 이메일 탭) 버튼. 기존 예약의 지점·일시 등 상세 정보는 표시하지 않는다(서버 응답에도 없음). 재시도·키 교체 없이 그대로 안내만 한다.
@@ -195,15 +196,15 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - `400 DATE_OUT_OF_RANGE` / `400 MAX_PAX_EXCEEDED` / `400 VALIDATION_ERROR`: 폼 상단 오류 문구로 안내한다(자동 Step 2 복귀 없음).
   - `400 TURNSTILE_FAILED`: Turnstile 위젯 리셋 및 재시도 안내.
   - `429 RATE_LIMITED`: 잠시 후 재시도 안내.
-  - `502 PAYMENT_PROVIDER_ERROR` (9인 이상, 결제사 주문 생성 실패 — 장애·API 키 권한 부족 등): "We could not load the payment screen. Please try again in a moment or contact wangbijib@gmail.com." 안내(별도 재시도 버튼 없이 같은 제출 버튼으로 다시 제출). 결제사 이름은 쓰지 않는다.
+  - `502 PAYMENT_PROVIDER_ERROR` (예약금 대상, 결제사 주문 생성 실패 — 장애·API 키 권한 부족 등): "We could not load the payment screen. Please try again in a moment or contact wangbijib@gmail.com." 안내(별도 재시도 버튼 없이 같은 제출 버튼으로 다시 제출). 결제사 이름은 쓰지 않는다.
   - **확정 화면 이동 조건 (2026.12.14):** 응답 `status` 가 `CONFIRMED` 일 때만 확정 화면으로 간다. `PENDING_PAYMENT` 인데 이 빌드가 아는 결제 정보(`paypal`·`stripe`)가 없으면 확정으로 넘기지 않고 "Reload the page to continue with the latest version." 을 보여 준다. (결제사가 추가되기 전에 열어 둔 탭이 결제 대기 예약을 확정으로 잘못 보여 주던 문제 — 예약은 10분 뒤 만료됨.)
-  - **제출 실패 후 봇 검증 재발급 (2026.12.14):** 제출이 어떤 오류로든 실패하면 Turnstile 위젯을 초기화해 새 토큰을 받는다. 토큰은 1회용이고 서버는 봇 검증을 통과시킨 뒤에 실패할 수 있어(예: 결제사 거부), 같은 토큰으로 다시 제출하면 `TURNSTILE_FAILED` 가 떠서 실제 오류를 가리기 때문이다. v0.9.0부터는 제출이 **성공해도** (9인 이상 → Step 4) 토큰을 초기화해, Step 4에서 `Back` 후 다시 제출할 때 새 토큰을 보낸다.
+  - **제출 실패 후 봇 검증 재발급 (2026.12.14):** 제출이 어떤 오류로든 실패하면 Turnstile 위젯을 초기화해 새 토큰을 받는다. 토큰은 1회용이고 서버는 봇 검증을 통과시킨 뒤에 실패할 수 있어(예: 결제사 거부), 같은 토큰으로 다시 제출하면 `TURNSTILE_FAILED` 가 떠서 실제 오류를 가리기 때문이다. v0.9.0부터는 제출이 **성공해도** (예약금 대상 → Step 4) 토큰을 초기화해, Step 4에서 `Back` 후 다시 제출할 때 새 토큰을 보낸다.
 
 ---
 
-### Step 4 (9인 이상 조건부): 단체 예약금 카드 가승인 폼 (PayPal · Stripe, 결제사 SDK 지연 로딩)
+### Step 4 (예약금 대상 조건부): 예약금 카드 가승인 폼 (PayPal · Stripe, 결제사 SDK 지연 로딩)
 
-> **결제사 선택 (2026.12.14):** 콘솔에서 켠 결제사 목록을 `GET /public/payment-providers` 로 받는다(9인 이상일 때만 조회).
+> **결제사 선택 (2026.12.14):** 콘솔에서 켠 결제사 목록을 `GET /public/payment-providers` 로 받는다(예약금 대상일 때만 조회).
 > - **Step 3 (2026.12.14 변경):** 결제사 선택 UI는 없다. 콘솔에서 결제사는 한 번에 한 곳만 켜지므로 예약 요청에 `paymentProvider` 를 보내지 않고 서버가 켜진 결제사로 주문을 연다. 고객은 결제사 이름이나 로고를 고르지 않고 Step 4에서 카드 정보만 입력한다.
 > - **Step 4:** 응답이 `stripe` 이면 PayPal SDK 대신 Stripe.js(`https://js.stripe.com/v3/`, 이 단계에서만 지연 로딩)의 카드 입력(`StripeCardForm`)과 같은 문구의 결제 버튼을 보여 준다. 위약금 동의 전에는 버튼이 비활성이고, 버튼을 누르면 `confirmPayment`(3-D Secure 는 Stripe 자체 창)로 카드를 가승인한 뒤 PayPal 과 같은 `POST /public/reservations/:code/payment/authorize` 를 `orderId` = PaymentIntent ID 로 호출한다. 카드 거절 등은 Stripe 가 준 문구를 카드 입력 아래에 표시한다. 타이머·만료·이탈 처리·새로고침 복원은 PayPal 과 같다(`clientSecret` 은 `sessionStorage` 의 결제 대기 정보에 함께 둔다).
 > - **Stripe 카드 등록 후 나중에 가승인 (2026.12.14):** 응답의 `stripe.holdAt` 이 있으면(방문이 3일보다 많이 남은 예약) 예약 시점에는 카드만 등록하고 금액은 잡지 않는다. 이때 `stripe.paymentIntentId`·`clientSecret` 은 SetupIntent(`seti_…`) 값이므로 `StripeCardForm` 은 `clientSecret` 이 `seti_` 로 시작하면 `confirmPayment` 대신 `confirmSetup` 을 호출하고(성공 상태 `succeeded`), 같은 authorize 엔드포인트를 `orderId` = SetupIntent ID 로 부른다(응답 `depositStatus: "CARD_SAVED"`, `depositHoldAt`). PayPal 은 그대로다.
@@ -215,17 +216,17 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 > - **Stripe 카드 입력 언어:** `zh-Hans` → `zh`, `zh-Hant` → `zh-TW` 로 바꿔 넘기고(Stripe Elements 로케일 이름), 나머지는 화면 언어 그대로다.
 > - CSP 에 `js.stripe.com`·`*.js.stripe.com`(script·frame, Stripe CSP 문서 권장 — Stripe.js 가 다른 출처에서 프레임을 띄울 수 있음), `hooks.stripe.com`(frame), `api.stripe.com`(connect) 을 추가했다.
 
-9인 이상 단체 예약(`PENDING_PAYMENT`)에서만 진입한다.
+예약금 대상 예약(`PENDING_PAYMENT`, 기본 5인 이상 — 모든 구간이 같은 결제 대기·카드 등록·가승인 흐름)에서만 진입한다.
 
 #### 아키텍처 및 견고성 원칙
 1. **결제 SDK 지연 로딩(Lazy Load):**
-   - PayPal JS SDK는 초기 번들에 포함하지 않고 **Step 4 진입 시 스크립트 태그로 동적 지연 로딩(Lazy Load)** 한 뒤 `window.paypal.Buttons` 를 직접 사용하여(`src/features/booking/Step4Deposit.tsx`, 재승인 모달도 같은 컴포넌트 재사용) 1~8인 예약자(대다수 트래픽)의 초기 로딩 성능을 보호한다.
+   - PayPal JS SDK는 초기 번들에 포함하지 않고 **Step 4 진입 시 스크립트 태그로 동적 지연 로딩(Lazy Load)** 한 뒤 `window.paypal.Buttons` 를 직접 사용하여(`src/features/booking/Step4Deposit.tsx`, 재승인 모달도 같은 컴포넌트 재사용) 예약금 없는 소인원 예약자의 초기 로딩 성능을 보호한다.
    - **카드 버튼만 표시(구체화):** PayPal 버튼 묶음 대신 `fundingSource: 'card'` 로 `Debit or Credit Card` 버튼 하나만 렌더링한다(PayPal 로그인 버튼 없음, 버튼 높이 `48px` 고정). 누르면 같은 페이지 안에서 PayPal 카드 폼이 펼쳐진다. 폼을 처음부터 펼치는 `expandCardForm` 은 공식 문서에만 있고 배포된 SDK(`5.0.585`)에는 없어 적용하지 않았다.
    - **자체 결제 버튼(구체화):** 카드 폼 안의 PayPal 파란 `Pay` 버튼은 `hideSubmitButtonForCardForm: true` 로 숨기고, 폼이 펼쳐져 있는 동안(iframe 컨테이너 높이 `450px` 초과를 `ResizeObserver` 로 감지 — 운영 폼 실측: 로딩 스피너 `386px`, 입력칸 표시 후 `538px` 이상) 폼 바로 아래에 브랜드색 자체 버튼(`card-submit-btn`, 문구 `booking:authorizeHoldButton` — en `Place Deposit Hold ($100 USD)` · ko `예약금 결제하기 ($100 USD)`, Step 3 제출 버튼 `Continue to Deposit Hold ($100 USD)` 와 같은 형식, PayPal 표기 없음)을 둔다. 누르면 위약금 동의를 확인한 뒤 `paypal.Buttons()` 반환 객체의 `submitCardForm()` 을 호출한다(입력 오류는 PayPal 폼이 칸마다 표시, 승인되면 기존 `onApprove` 흐름). `submitCardForm()` 은 검증 직후 값 없이 끝나므로 버튼의 처리 중 표시(스피너)는 3초 고정이다. SDK에 `submitCardForm` 이 없으면 자체 버튼을 그리지 않는다(그 경우 SDK가 숨김 옵션도 무시해 PayPal 버튼이 다시 보인다). `Debit or Credit Card` 버튼 자체는 PayPal이 검정·흰색만 허용해 브랜드색으로 바꿀 수 없다. 샌드박스에서 테스트 카드로 자체 버튼 제출 → `onApprove` 까지 확인했다(2026.12.07).
    - **카드 폼 기본 국가:** 카드 폼의 국가 선택(`Billing address` 줄 오른쪽 작은 국기)은 api가 PayPal 주문을 만들 때 넣는 결제자 국가(Step 3 전화번호의 국가, api `payer.address.country_code`)로 열린다. 국가를 넣지 않으면 접속 IP 기준이라 한국 여행 중인 고객은 `South Korea` 가 기본이 된다. 2026.12.08 운영 폼 실측(203개국)에서 국가에 따라 폼 위쪽 구성이 달라(미국은 Email 칸, 브라질은 Email·전화번호 칸이 맨 위) 국기 위치가 `253px`·`313px`·`373px` 로 바뀌고, 폼은 PayPal iframe(교차 출처)이라 위치를 읽을 수 없어 국기 옆 플로팅 안내(`card-country-hint`)는 삭제했다.
    - 현재 결제사는 PayPal·Stripe 두 곳이며, Step 4(`Step4Deposit`)와 재가승인 모달(`AdditionalDepositModal`)이 결제 대기 정보의 `stripeClientSecret` 유무로 PayPal 버튼 / `StripeCardForm` 을 나눠 그린다(결제사별 분기). 공통 결제사 어댑터 인터페이스(`DepositPaymentAdapter`)는 구현 예정이다. 향후 **WeChat Pay · Alipay · Line Pay** 등 아시아권 결제 수단 추가·교체 시 위저드 코어 수정 없이 확장하기 위한 것이다.
 2. **`sessionStorage` 결제 상태 영속화 (새로고침 · 3DS 복구):**
-   - `wbj_pending_payment` 키로 `reservationCode`, `paymentExpiresAt`, `orderId`, `depositAmountUsd`, `clockOffsetMs`, 예약 요약 정보, 홀드 재사용·해제용 `pendingToken`(api 생성 응답, 9인+ `PENDING_PAYMENT` 만), Step 3 입력값(`guestDraft`)을 `sessionStorage`에 저장하고, 결제 대기 상태가 지워질 때 함께 지운다.
+   - `wbj_pending_payment` 키로 `reservationCode`, `paymentExpiresAt`, `orderId`, `depositAmountUsd`, `clockOffsetMs`, 예약 요약 정보, 홀드 재사용·해제용 `pendingToken`(api 생성 응답, 예약금 대상 `PENDING_PAYMENT` 만), Step 3 입력값(`guestDraft`)을 `sessionStorage`에 저장하고, 결제 대기 상태가 지워질 때 함께 지운다.
    - 저장 항목에 `branchSlug`도 포함한다(구체화). 복구 시 지점 목록에서 `branchSlug`로 지점을 찾아 위저드 상태(지점·날짜·시간·인원, Step 3 입력값)를 다시 구성해, 뒤로가기·만료 시 올바른 단계로 이동하게 한다.
    - **Step 4 이탈 시 홀드 해제(`pagehide`):** Step 4에서 탭을 닫거나 새로고침·다른 사이트로 이동하면(`pagehide`, `persisted = false`) `POST /public/reservations/:code/release` 를 `fetch(..., { keepalive: true })` 로 보내 좌석을 즉시 반환하고(오류 무시), 저장 기록에 해제 표시를 남긴다. 따라서 Step 4에서 새로고침하면 Step 4가 아니라 **Step 3** 으로 다시 열리며(지점·날짜·시간·인원·입력값 유지, 동의 체크만 다시 받음), 다시 제출하면 새 홀드가 만들어진다. 단, PayPal 승인을 받아 `authorize` 를 처리하는 중에는 해제하지 않는다(아래 "승인 후 호출 유실 대비"가 서버에서 확정). 해제 표시가 없는 기록(승인 처리 중 새로고침 등)은 TTL이 남아 있으면 Step 4를 복구한다. 확정(`CONFIRMED`), 만료(`00:00`), 또는 사용자의 새 예약 전환 시 `sessionStorage`를 즉시 정리한다.
 3. **서버 `Date` 헤더 기반 10분 카운트다운 타이머 오차 보정:**
@@ -235,11 +236,11 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
    - `00:00` 도달(또는 승인 요청이 `409 PAYMENT_TTL_EXPIRED`) 시 위약금 동의 체크와 PayPal/스텁 버튼을 숨기고 `role="alert"` 안내(제목 "결제 시간이 지났습니다", 본문: "예약금 결제 시간(10분)이 지나 예약이 완료되지 않았습니다. 청구된 금액은 없습니다. 입력하신 정보는 저장되어 있으니 예약 시간을 다시 확인해 주세요.")와 **예약 시간 다시 확인하기** (`Check the time slot`) 버튼을 표시한다. 자동 화면 전환은 하지 않는다.
    - 버튼을 누르면 결제 대기 상태(`sessionStorage`)를 지우고 새 `Idempotency-Key` 를 쓰도록 한 뒤 **Step 2** 로 돌아가 `['public-availability']` 쿼리를 무효화해 슬롯을 다시 불러온다. 새 슬롯 목록에서 이전에 고른 시간(같은 날짜·인원)이 아직 `AVAILABLE` 이면 그대로 선택된 채 배너 없이 두고, 마감·불가이면 선택을 지우고 Step 2 상단에 `SLOT_FULL` 문구("선택하신 시간대가 마감되었습니다. 다른 시간대를 선택해 주세요.")를 표시한다. Step 3 입력값(이름·이메일·전화번호·요청사항)은 위저드가 보관해 Step 3으로 다시 가면 채워져 있다(동의 체크는 다시 받는다). 사용자가 스스로 Step 4를 떠나는 경우(`Back` → 확인 모달 `Go back`)는 기존대로 Step 3으로 돌아간다. 재승인 모달(`AdditionalDepositModal`)의 만료 안내는 `reauthExpired` 문구(기존 예약·예약금 유지)와 `Continue` 버튼을 쓴다.
 4. **뒤로가기(Step 4 → Step 3) 재제출 처리:**
-   - `Back` 버튼은 Step 2·3과 같은 공통 `BackButton` 으로 Step 4 카드 제목 줄 우측 상단에 둔다(이전에는 카드 맨 아래). 화면 제목은 `Group Deposit Hold`/`단체 예약금 가승인` 이다(PayPal 표기 없음). 재승인 모달에서는 모달 맨 아래 `Close` 를 유지한다. Step 5(완료)에는 뒤로가기가 없다.
+   - `Back` 버튼은 Step 2·3과 같은 공통 `BackButton` 으로 Step 4 카드 제목 줄 우측 상단에 둔다(이전에는 카드 맨 아래). 화면 제목은 `Deposit Hold`/`예약금 가승인` 이다(PayPal 표기 없음, 2026.12.26 5~8인 예약금 도입으로 "Group"·"단체" 제거 — 예약 관리 예약금 영역 제목도 `Deposit`/`예약금`). 재승인 모달에서는 모달 맨 아래 `Close` 를 유지한다. Step 5(완료)에는 뒤로가기가 없다.
    - **Step 4 화면은 짧게(구체화):** 제목·`Back` 아래에 가장 눈에 띄는 카드 1개만 둔다: `$Y USD 가승인`(`$Y USD temporary hold`), 한 문장 "실제 결제가 아닌 가승인입니다. 방문하시면 해제되며 청구되지 않습니다.", 3줄 취소 요약(3일 전까지 취소 무료 / 2일 전 50% / 1일 전·당일·노쇼 100%). 위약금 구간이면 재가승인과 같은 짧은 경고 한 줄을 둔다. 가승인 상세 안내·위약금 전체 표는 재가승인과 공유하는 기본 닫힌 `<details>` "취소·노쇼 정책 보기" 안에 넣고(별도 표 제목 없음), 동의 문구는 재가승인과 같은 "취소·노쇼 정책과 카드 $Y 가승인에 동의합니다."를 쓴다. 예약번호·금액 중복 블록은 두지 않는다. 동의 전 결제 버튼 차단·하단 바 카운트다운·PayPal 동작은 그대로다.
    - Step 4에서 `Back` → `Go back` 으로 Step 3에 돌아가면 이름·이메일(로컬·도메인·직접 입력)·국가번호·전화번호·요청사항이 그대로 채워져 있다. 새로고침 후(위 2. `pagehide` 해제) Step 3으로 열릴 때도 같은 입력값이 채워져 있고 동의 체크만 다시 받는다.
    - Step 4에서 뒤로가기(`Back` 버튼·브라우저 뒤로) 시 확인 모달 `LeaveDepositModal` 을 노출한다: 제목 "결제를 중단하고 이전 단계로 돌아가시겠습니까?", 본문 "남은 시간 동안 좌석은 그대로 유지됩니다. 돌아가서 다시 제출하면 같은 가승인 대기로 이어집니다.", 버튼 `계속 결제하기`(Stay and Place Hold) / `이전 단계로`(Go back). `Go back` 은 Step 3으로 돌아가며 **홀드를 해제하지 않는다** (재사용을 위해 `pendingToken` 을 위저드 메모리에 유지).
-   - **재제출 = 같은 홀드 이어 쓰기:** Step 3에서 다시 제출할 때는 **새 `Idempotency-Key`(새 UUID)** 와 새 `turnstileToken` 에 `resumePendingToken`(직전 응답의 `pendingToken`)을 함께 보낸다. 지점·날짜·시간·인원이 같으면 서버가 **같은 예약번호·같은 `paypal.orderId`·같은 `paymentExpiresAt`** 을 돌려주므로(TTL 연장 없음) Step 4 카운트다운은 처음부터가 아니라 남은 시간부터 이어진다. 날짜·시간·인원을 바꾸면 서버가 같은 홀드를 옮기며(예약금액이 바뀌면 새 주문), 정원이 없으면 `409 SLOT_FULL` 로 기존 Step 3 슬롯 충돌 처리(Step 2 복귀·재조회)를 따르고 홀드는 원래 슬롯에 남는다. 지점 변경이나 8인 이하로 바꾸면 서버가 기존 홀드를 만료시키고 새로 만든다. 그래서 Step 3에서 Step 1·2로 돌아가 조건을 바꿀 때도 따로 해제하지 않고 재사용 규칙에 맡긴다(그대로 떠나면 10분 TTL로 만료). 항상 마지막 응답의 `orderId`·`paymentExpiresAt` 을 쓴다. 토큰이 무효·해제된 경우(또는 이 필드를 모르는 이전 API)는 서버가 일반 생성으로 처리하므로 무해하다.
+   - **재제출 = 같은 홀드 이어 쓰기:** Step 3에서 다시 제출할 때는 **새 `Idempotency-Key`(새 UUID)** 와 새 `turnstileToken` 에 `resumePendingToken`(직전 응답의 `pendingToken`)을 함께 보낸다. 지점·날짜·시간·인원이 같으면 서버가 **같은 예약번호·같은 `paypal.orderId`·같은 `paymentExpiresAt`** 을 돌려주므로(TTL 연장 없음) Step 4 카운트다운은 처음부터가 아니라 남은 시간부터 이어진다. 날짜·시간·인원을 바꾸면 서버가 같은 홀드를 옮기며(예약금액이 바뀌면 새 주문), 정원이 없으면 `409 SLOT_FULL` 로 기존 Step 3 슬롯 충돌 처리(Step 2 복귀·재조회)를 따르고 홀드는 원래 슬롯에 남는다. 지점 변경이나 예약금이 없는 인원으로 바꾸면 서버가 기존 홀드를 만료시키고 새로 만든다. 그래서 Step 3에서 Step 1·2로 돌아가 조건을 바꿀 때도 따로 해제하지 않고 재사용 규칙에 맡긴다(그대로 떠나면 10분 TTL로 만료). 항상 마지막 응답의 `orderId`·`paymentExpiresAt` 을 쓴다. 토큰이 무효·해제된 경우(또는 이 필드를 모르는 이전 API)는 서버가 일반 생성으로 처리하므로 무해하다.
    - **명시적 해제:** Step 4(또는 홀드가 남은 Step 3)에서 로고·`Reservations` 로 처음부터 다시 시작하면 `POST /public/reservations/:code/release`(`{ pendingToken }`, 세션·Turnstile·멱등키 없음, `204` 멱등)를 일반 `fetch` 로 보내고 오류(`404 INVALID_PENDING_TOKEN`, `409 RESERVATION_ALREADY_CONFIRMED`, 엔드포인트 없음 등)는 무시한다.
    - 재제출 시 같은 고객의 다른 `PENDING_PAYMENT` 예약은 서버가 자동 만료 처리(슬롯 반환, 카드 홀드 없음)하므로 `409 ACTIVE_RESERVATION_EXISTS`가 발생하지 않는다. 방문 예정 `CONFIRMED` 예약이 있으면 기존대로 `409 ACTIVE_RESERVATION_EXISTS`가 반환된다.
 5. **`payment/authorize` 멱등성(`Idempotency-Key`) 및 승인 흐름:**
@@ -287,7 +288,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **헤더:** 체크 아이콘 + `Reservation Confirmed` + 예약번호(`reservationCode`, 예: `WBJ-8K3P2M`, 원클릭 복사 버튼). 공통 `CopyButton`: 처음 `복사`(Copy), 한 번 복사한 뒤에는 `다시 복사`(Copy again)로 바뀌고 되돌아가지 않는다. 두 문구를 같은 칸에 겹쳐(보이지 않게) 두어 버튼 폭은 언제나 긴 쪽에 맞춰 고정되므로, 문구가 바뀌어도 옆의 예약번호가 움직이지 않는다(5개 언어 공통, 화면 낭독기는 보이는 문구만 읽음). 결과는 화면 위 가운데 토스트(약 2초, 하단 선택 바와 겹치지 않음, `role="status"`/`aria-live`)로 "클립보드에 복사되었습니다"를, 실패하면 빨간 토스트로 "복사하지 못했습니다. 직접 복사해 주세요."를 알린다.
 - **예약번호 보관 강조:** 예약번호를 큰 글꼴·강조 박스로 표시하고 "예약번호를 꼭 보관해 주세요. 예약 조회(`/manage/find`)에서 예약번호와 이메일 또는 전화번호로 언제든 예약을 확인·변경·취소할 수 있습니다." 안내를 함께 노출한다.
 - **예약 상세 카드:** 지점명, 방문 일시(`12월 9일 (수) · 6:30 PM` 형식, 시각 뒤 `KST` 없음), 인원, 예약자명·이메일·연락처, `googleMapLink`가 있으면 Google 지도 링크(주소·요청사항은 표시하지 않음).
-- **단체 예약금 카드 (9인 이상):** `${depositAmountUsd} USD — Card Hold Active` + "정상 방문 시 매장에서 수동 즉시 해제(`Void`)하거나, **방문 예정일 후 2일 이내 노쇼 처리가 없으면 시스템이 자동 해제(`Auto-Void`, 청구 `$0`)** 합니다. 방문 3일 전(`D-3 23:59 KST`) 이전 취소 시에도 100% 해제(`Void`, 수수료 `$0`)되며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일 소요될 수 있습니다. `D-2` 취소 시 50% 청구(`Partial Capture`), `D-1`·당일 취소 및 노쇼 시 100% 청구(`Full Capture`). `D-2` 이후 날짜 변경은 고객이 직접 할 수 없음(인원 축소 시 기존 예약금 변동 없이 유지, 인원 증가로 구간 상승 시 새 전체 예약금으로 재가승인 가능)." 안내.
+- **예약금 카드 (예약금 대상):** `${depositAmountUsd} USD — Card Hold Active` + "정상 방문 시 매장에서 수동 즉시 해제(`Void`)하거나, **방문 예정일 후 2일 이내 노쇼 처리가 없으면 시스템이 자동 해제(`Auto-Void`, 청구 `$0`)** 합니다. 방문 3일 전(`D-3 23:59 KST`) 이전 취소 시에도 100% 해제(`Void`, 수수료 `$0`)되며, 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일 소요될 수 있습니다. `D-2` 취소 시 50% 청구(`Partial Capture`), `D-1`·당일 취소 및 노쇼 시 100% 청구(`Full Capture`). `D-2` 이후 날짜 변경은 고객이 직접 할 수 없음(인원 축소 시 기존 예약금 변동 없이 유지, 인원 증가로 구간 상승 시 새 전체 예약금으로 재가승인 가능)." 안내.
 - **관리 링크 이메일 안내:** "`{guestEmail}`로 관리 링크가 포함된 확인 메일을 발송했습니다. 보이지 않으면 스팸함을 확인해 주세요." (`booking:emailSentNotice`). 예약 조회 안내는 위 예약번호 보관 문구가 맡는다.
 - **하단 액션:** 캘린더 추가(`.ics` 파일 다운로드, `TZID=Asia/Seoul` + 같은 파일 안의 `VTIMEZONE`(+09:00, 서머타임 없음) 정의 — RFC 5545 규칙, 자정을 넘으면 종료 날짜를 다음 날로, 다운로드 URL은 Safari·인앱 브라우저가 읽을 수 있게 60초 뒤 해제), `View My Reservation`(예약 관리 화면 `/r/:token` 을 바로 연다 — 확인 메일의 **Manage Reservation** 링크와 같은 화면. 토큰이 없으면 `/manage/find` 예약 조회로 이동), `Back to Official Website`. *(고객당 방문 예정 예약 1건 제한 때문에 추가 예약 버튼은 두지 않는다.)* 관리 토큰은 예약 생성(`POST /public/reservations`, `CONFIRMED` 일 때 `manageToken`, 결제 대기면 `null`)·가승인(`POST /public/reservations/{code}/payment/authorize`, PayPal·Stripe 가승인·Stripe 카드 저장 모두 `manageToken`) 응답에서 받아 확정 요약(`sessionStorage` `wbj_confirmed_summary`)에 함께 저장한다. 토큰이 없으면(예전 응답으로 저장된 요약, 새 탭 등 요약 없는 진입) `/manage/find` 로 보낸다.
 
@@ -307,7 +308,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
     - `CANCELLED`: 회색 (`Cancelled`)
     - `EXPIRED`: 회색/주황 (`Expired`)
   - **예약금 상태 배지 (API `depositStatus` Enum 1:1 매핑):**
-    - `NA`: 예약금 없음 (1~8인 일반 예약 — 예약금 카드·배지 미노출)
+    - `NA`: 예약금 없음 (예약금 대상 인원 미만 일반 예약, 또는 5~8인 구간 도입 전에 만든 5~8인 예약 — 예약금 카드·배지 미노출)
     - `PENDING`: 노랑 (`Payment Pending` — 결제 대기 중)
     - `AUTHORIZED`: 주황 (`Hold Active`)
     - `VOIDED`: 회색 (`Hold Released`)
@@ -320,12 +321,12 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
     - `TRANSFERRED`: 회색 (`Moved to new booking` — 지점 이동으로 예약금 홀드가 새 예약으로 그대로 옮겨짐, 청구·해제 없음)
     - `CARD_SAVED`: 회색 (`Card Saved` — Stripe 카드만 등록되고 아직 잡힌 금액 없음). 가승인 예정 금액(`depositHoldAmountUsd`)과 예정 일시(`depositHoldAt`, 한국 시간), "아직 잡힌 금액 없음 · 방문 3일 전 가승인 · 그 전 취소는 무료" 안내를 표시한다. `cancellationPreview` 가 `null` 이므로 취소 모달은 위약금 안내 없는 단순 확인이다. 인원 증가는 새 결제 없이 바로 반영되므로 변경 폼의 새 가승인 사전 안내(`pax-reauth-notice`)를 띄우지 않는다.
     - `AUTH_FAILED`: 빨강 (`Hold Failed` — 등록한 카드로 가승인하지 못함). 변경 가능(`canModify`)한 확정 예약이면 예약금 영역에 빨간 `role="alert"` 안내("We could not place the deposit hold on your saved card. Please enter your card details again by {날짜} (Korea time). If the hold is not placed by then, your reservation will be cancelled automatically, free of charge." — 날짜는 `depositRetryDeadline`(방문 2일 전 00:00)에서 1분을 뺀 "방문 3일 전 11:59 PM" 으로 표시)와 버튼 하나(`Enter Card Details Again`)를 표시한다. 버튼은 `PATCH /public/manage/:token` 을 `{ version }` 만 담아 보내고, 응답(`requiresAdditionalDeposit: true`, `reauthorizationReason: "DEPOSIT_RETRY"`)으로 4.2절의 재가승인 결제 창을 연다. 변경 마감 후에는 배지만 보인다.
-    - `DEPOSIT_PENDING` (v0.10.0 `LEGACY_PENDING`, v1.0.2 에서 이름 변경 — API 와 함께): 빨강 (`Deposit Due` / 예약금 결제 대기 — 예약금을 아직 내지 않은 9인 이상 예약. 이전 홈페이지에서 옮겨 온 예약과 직원이 만든 9인 이상 예약이 해당). `depositRetryDeadline`(결제 기한(직원 생성 9인+는 생성 1시간 후, 리마인더 없음, 미결제 시 자동 취소). 이전 홈페이지 예약은 이전 기한) 이 있고 변경 가능한 확정 예약이면 `AUTH_FAILED` 와 같은 자리·같은 흐름(`deposit-pending`)으로 안내 "Thank you for your reservation. The deposit for this reservation has not been paid yet. Please pay the deposit with the button below by {날짜} (Korea time). If it is not paid by then, your reservation will be cancelled automatically, free of charge." (날짜는 날짜와 시각, 예: `Dec 18, 2026 1:46 PM` — 기한에서 1분을 뺀 값) 와 버튼 `Pay Deposit` 을 표시하고, 결제 창의 회색 안내(`reauth-retry-notice`)는 "This places a hold of $X USD on your card for the deposit of your reservation. This is a hold, not a charge." 로 바뀐다. 결제 후에는 일반 예약과 같다(`AUTHORIZED` / `CARD_SAVED`). 기한이 지나 `depositRetryDeadline` 이 `null` 이면 버튼 없이 매장 문의 안내(`deposit-pending-contact`, "Thank you for your reservation. The deposit for this reservation has not been paid yet. …" + `wangbijib@gmail.com` 링크)만 보인다. 안내는 예약 경로(이전 홈페이지·직원 생성)와 관계없이 한 가지 문구로 통일한다(사용자 결정 2026.12.18 — 이전 홈페이지 결제 메일은 더 나가지 않음). 5개 언어. 결제 안내 메일의 버튼이 이 화면으로 온다.
+    - `DEPOSIT_PENDING` (v0.10.0 `LEGACY_PENDING`, v1.0.2 에서 이름 변경 — API 와 함께): 빨강 (`Deposit Due` / 예약금 결제 대기 — 예약금을 아직 내지 않은 예약금 대상 예약. 이전 홈페이지에서 옮겨 온 예약과 직원이 만든 예약금 대상 예약이 해당). `depositRetryDeadline`(결제 기한(직원 생성 예약금 예약은 생성 1시간 후, 리마인더 없음, 미결제 시 자동 취소). 이전 홈페이지 예약은 이전 기한) 이 있고 변경 가능한 확정 예약이면 `AUTH_FAILED` 와 같은 자리·같은 흐름(`deposit-pending`)으로 안내 "Thank you for your reservation. The deposit for this reservation has not been paid yet. Please pay the deposit with the button below by {날짜} (Korea time). If it is not paid by then, your reservation will be cancelled automatically, free of charge." (날짜는 날짜와 시각, 예: `Dec 18, 2026 1:46 PM` — 기한에서 1분을 뺀 값) 와 버튼 `Pay Deposit` 을 표시하고, 결제 창의 회색 안내(`reauth-retry-notice`)는 "This places a hold of $X USD on your card for the deposit of your reservation. This is a hold, not a charge." 로 바뀐다. 결제 후에는 일반 예약과 같다(`AUTHORIZED` / `CARD_SAVED`). 기한이 지나 `depositRetryDeadline` 이 `null` 이면 버튼 없이 매장 문의 안내(`deposit-pending-contact`, "Thank you for your reservation. The deposit for this reservation has not been paid yet. …" + `wangbijib@gmail.com` 링크)만 보인다. 안내는 예약 경로(이전 홈페이지·직원 생성)와 관계없이 한 가지 문구로 통일한다(사용자 결정 2026.12.18 — 이전 홈페이지 결제 메일은 더 나가지 않음). 5개 언어. 결제 안내 메일의 버튼이 이 화면으로 온다.
   - **예약금 가승인액(`totalAuthorizedAmountUsd`) 및 만료일(`depositExpiresAt`) 표시:**
     - 구체화: `depositStatus !== "NA"`이면 상세 카드 아래에 예약금 영역(상태 배지, 가승인액, `AUTHORIZED`일 때 만료일 KST, `payments[].capturedAmountUsd` 합계가 0보다 크면 청구 금액)을 표시한다. 인원 축소 유지 안내는 `depositStatus === "AUTHORIZED"`이고 현재 인원 기준 예약금(차등 공식)이 `totalAuthorizedAmountUsd`보다 작을 때 표시한다.
     - 예약당 활성 가승인은 항상 1건이며, 예약금 영역 상단에 그 가승인액(`${totalAuthorizedAmountUsd} USD`)을 대표 금액으로, 가승인 만료 예정일(`depositExpiresAt`, KST)을 보조 정보로 표시한다.
     - 재가승인(교체 — 인원 증원 또는 예약금 유효기간을 넘는 날짜 연기, `authorize-additional` 성공)이 이루어진 직후에는 *"이전 예약금 홀드는 해제 요청되었습니다. 카드사에 따라 해제 반영까지 영업일 3~7일이 걸릴 수 있어 잠시 두 건의 홀드가 보일 수 있습니다."* 안내를 함께 표시한다(이전 홀드는 해제 처리 대상이며 청구되지 않음).
-    - 인원 축소(9인+ 구간 내 축소 또는 8인 이하 축소)로 기존 가승인액이 유지 중인 경우, *"기존 예약금 가승인 금액(`${totalAuthorizedAmountUsd} USD`)은 변동 없이 유지되며, 정상 방문 시 전액 해제(청구 없음)됩니다."* 안내 문구를 함께 표시한다.
+    - 인원 축소(같은 구간 내 축소 또는 낮은 구간·예약금 없는 인원으로 축소)로 기존 가승인액이 유지 중인 경우, *"기존 예약금 가승인 금액(`${totalAuthorizedAmountUsd} USD`)은 변동 없이 유지되며, 정상 방문 시 전액 해제(청구 없음)됩니다."* 안내 문구를 함께 표시한다.
   - **정상 방문 후 예약금 해제 안내:** `depositStatus === "AUTHORIZED"`인 `CONFIRMED` 예약의 예약금 영역에 *"정상 방문 후 매장에서 수동 즉시 해제(`Void`)하거나, 방문 예정일 후 2일 이내 노쇼 처리가 없으면 시스템이 자동으로 전액 해제(`Auto-Void`, 청구 `$0`)합니다. 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일이 소요될 수 있습니다."* 안내를 표시하며, `VOIDED` 상태 전환 후에도 카드 한도 복구 소요(영업일 3~7일) 안내를 함께 노출한다.
   - **지점 확장 정보 (`branch`):** 응답의 `branch` 확장 필드(`slug`, `nameI18n`, `address`, `googleMapLink`, `maxPax`, `bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`, `maxAdvanceDays`)를 활용해 추가 API 호출 없이 지점 주소·Google Maps 링크·최대 인원·마감 기준을 렌더링한다(마감 4개 값은 전 지점 공통 값, 마감 경과 안내 문구에 사용).
   - 예약번호, 방문 일시(KST), 인원, 예약자 정보, 요청사항.
@@ -341,9 +342,9 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
   - 이메일 수정 모달 1개에 입력칸(브라우저 `type="email"` 형식 검증 + Step 3과 같은 도메인 오타 감지)과 "이메일을 변경하면 기존 관리 링크는 모두 무효화되고 새 주소로 새 확인 메일이 발송됩니다." 안내를 함께 두며, 별도의 저장 전 확인 단계는 없다.
   - 성공 시 응답의 새 `manageToken`으로 현재 URL을 `/r/:newToken`으로 교체(`history.replace`)해 세션을 이어가고, "이메일 주소가 변경되었습니다. 이전 링크는 더 이상 사용할 수 없으며, 새 주소로 새 확인 메일을 보냈습니다." 안내를 표시한다.
 - **이전 홈페이지 예약의 변경 제한 (v0.9.0, API 0.14.0):** 이전 홈페이지에서 옮겨 온 예약이 새 예약금이 필요한 변경(인원 증가, 재가승인이 필요한 날짜 변경)을 저장하면 서버가 `409 LEGACY_CHANGE_CONTACT_STORE` 를 돌려준다. 변경 폼의 날짜·시간·인원을 원래 값으로 되돌리고(요청사항 입력은 유지) 예약을 다시 불러온 뒤 "이전 홈페이지에서 하신 예약이라 이 변경은 온라인으로 할 수 없습니다. 인원·날짜 변경은 wangbijib@gmail.com 으로 문의해 주세요." 를 표시한다(5개 언어).
-- **직원 증원 결제 요청 (v1.1.0, API 1.12.0):** 직원이 콘솔에서 인원을 예약금 구간이 오르도록 늘리면(8인 이하 → 9인 이상, 11인 → 21인 등) 예약 인원은 그대로이고 `GET /public/manage/:token` 이 `staffPaxRequest: { pax, newDepositAmountUsd, expiresAt }` 를 내려 준다(없으면 `null`). 확정 예약에 `staffPaxRequest` 가 있으면 예약 정보 카드 아래(예약금 영역 위 — 8인 이하 예약은 예약금 영역이 없음)에 빨간 `role="alert"` 안내(`staff-pax-request`) "The restaurant has updated your party to {pax} guests. Please pay the $X USD deposit by {기한} (Korea time) to confirm the new party size. If it is not paid, your reservation stays as it is for {현재 인원} guests." (기한은 `expiresAt` 을 날짜와 시각으로, 예: `Dec 31, 2026 12:30 PM`)와 버튼 `Pay Deposit` 을 표시한다(5개 언어). 버튼은 `PATCH /public/manage/:token` 을 `{ version, pax: staffPaxRequest.pax }` 로 보내고, 응답(`requiresAdditionalDeposit: true`, `reauthorizationReason: "PAX_INCREASE"`, `paymentExpiresAt` = 직원 요청 기한)으로 고객이 직접 인원을 늘릴 때와 같은 4.2절 재가승인 결제 창을 연다. 결제가 끝나면 예약을 다시 불러와 새 인원이 반영되고 안내가 사라진다. 기한 안에 결제하지 않으면 서버가 요청을 지우고 예약은 기존 인원 그대로다(자동 취소 없음).
+- **직원 증원 결제 요청 (v1.1.0, API 1.12.0):** 직원이 콘솔에서 인원을 예약금 구간이 오르도록 늘리면(4인 → 6인, 8인 → 9인, 11인 → 21인 등 — 기본 설정 기준) 예약 인원은 그대로이고 `GET /public/manage/:token` 이 `staffPaxRequest: { pax, newDepositAmountUsd, expiresAt }` 를 내려 준다(없으면 `null`). 확정 예약에 `staffPaxRequest` 가 있으면 예약 정보 카드 아래(예약금 영역 위 — 예약금 없는 예약은 예약금 영역이 없음)에 빨간 `role="alert"` 안내(`staff-pax-request`) "The restaurant has updated your party to {pax} guests. Please pay the $X USD deposit by {기한} (Korea time) to confirm the new party size. If it is not paid, your reservation stays as it is for {현재 인원} guests." (기한은 `expiresAt` 을 날짜와 시각으로, 예: `Dec 31, 2026 12:30 PM`)와 버튼 `Pay Deposit` 을 표시한다(5개 언어). 버튼은 `PATCH /public/manage/:token` 을 `{ version, pax: staffPaxRequest.pax }` 로 보내고, 응답(`requiresAdditionalDeposit: true`, `reauthorizationReason: "PAX_INCREASE"`, `paymentExpiresAt` = 직원 요청 기한)으로 고객이 직접 인원을 늘릴 때와 같은 4.2절 재가승인 결제 창을 연다. 결제가 끝나면 예약을 다시 불러와 새 인원이 반영되고 안내가 사라진다. 기한 안에 결제하지 않으면 서버가 요청을 지우고 예약은 기존 인원 그대로다(자동 취소 없음). **미납 예약 (결제 대기·가승인 실패, 2026.12.26):** 같은 `staffPaxRequest`(기한 = 원래 결제 기한)가 `cancelsIfUnpaid: true`(API 1.13.0 — 기한에 자동 취소되는 미납 예약)로 오면 같은 안내 영역에 문구 `staffPaxRequestAlertOwed` "The restaurant has asked to change your party size to {pax} guests. The deposit for the new party size is $X USD, and the change is confirmed once it is paid. Please pay by {기한} (Korea time). If it is not paid by then, your reservation will be cancelled automatically, free of charge."(5개 언어)를 쓰고, 버튼 응답은 `reauthorizationReason: "DEPOSIT_RETRY"` 다. 요청이 열려 있는 동안 예약금 영역의 이전 금액 결제 안내·버튼(`deposit-pending`·`deposit-auth-failed`, `deposit-retry-btn`)은 숨긴다(서버도 이전 금액 재결제를 `409 STAFF_PAX_REQUEST_OPEN` 으로 거부, 에러 문구 5개 언어). 자동 취소되지 않는 미납 예약(결제 링크 메일을 못 받은 이관 예약 등, `cancelsIfUnpaid: false`)은 기본 문구 `staffPaxRequestAlert`(기존 인원 유지)를 쓴다. 결제가 실패해도 요청은 기한까지 남아 같은 버튼으로 다시 결제할 수 있다. 회귀: `tests/e2e/booking-flow.spec.ts` "DEPOSIT_PENDING with a staff pax request", "unpaid deposit the deadline does not cancel".
 - **먼 날짜 예약금 변경 제한 (v0.12.0, API 0.26.0):** PayPal 사용 중 (새) 방문일이 21일보다 많이 남은 경우 새 예약금 가승인이 필요한 변경(예약금 구간이 오르는 인원 증가, 예약금 재결제(`DEPOSIT_RETRY`, 예: 거절된 저장 카드·`DEPOSIT_PENDING` 의 예약금 결제), 기존 가승인 만료 범위를 넘는 날짜 연기(`DATE_EXPIRY`·`BOTH`))을 저장하면 서버가 `409 DEPOSIT_CHANGE_CONTACT_STORE` 를 돌려준다. 사전 예약 일수 범위 밖 날짜로 옮기면 이 검사 전에 `400 DATE_OUT_OF_RANGE` 가 먼저 온다. `LEGACY_CHANGE_CONTACT_STORE` 와 같이 변경 폼을 원래 값으로 되돌리고 예약을 다시 불러온 뒤 "방문일까지 기간이 길어 이 변경이나 예약금 결제를 온라인으로 진행할 수 없습니다. wangbijib@gmail.com 으로 문의해 주세요." 를 표시한다(5개 언어).
-- **방문 2시간 전 예약금 증가 인원 변경 제한 (v1.0.2, 사용자 결정 2026.12.18):** (새) 방문 시각(날짜 + 슬롯, KST)까지 2시간 미만이면 예약금 금액이 늘어나는 인원 변경(8인 이하 → 9인 이상, 19 → 20·29 → 30 같은 구간 상승)을 할 수 없다(예약금 결제 시간이 없음, 콘솔 직원 생성과 같은 기준). 인원 칸 최대값을 현재 예약금 구간의 마지막 인원(8·19·29 …)으로 낮추고(입력값도 그 값으로 맞추고, 넘으면 저장 비활성) 칸 아래에 "예약금이 늘어나는 인원 변경은 방문 2시간 전까지만 가능합니다. 매장에 문의해 주세요." (`pax-deposit-too-late`, 5개 언어)를 표시한다. 서버도 `422 DEPOSIT_REQUEST_TOO_LATE` 로 거절하며, 이때 같은 문구를 띄우고 변경 폼을 원래 값으로 되돌린다. 예약금이 같은 변경(9 → 11 등)과 인원 축소는 일반 변경 마감(`{{modifyCutoff}}`, 기본 30분)까지 그대로 가능. Step 1 마감 안내(`booking:policyDeadlines`)에도 이 예외를 한 문장 덧붙였다(약관 전문 모달 2항은 `policyVersion` 이 걸려 있어 바꾸지 않음).
+- **방문 2시간 전 예약금 증가 인원 변경 제한 (v1.0.2, 사용자 결정 2026.12.18):** (새) 방문 시각(날짜 + 슬롯, KST)까지 2시간 미만이면 예약금 금액이 늘어나는 인원 변경(예약금 없음 → 구간 진입(기본 4 → 5), 8 → 9, 19 → 20·29 → 30 같은 구간 상승)을 할 수 없다(예약금 결제 시간이 없음, 콘솔 직원 생성과 같은 기준). 거절 조건은 `새 인원 > 현재 인원 && 새 인원의 구간 금액 > 잡혀 있거나 내야 할 예약금` 뿐이다(잡힌 금액은 `totalAuthorizedAmountUsd`·`depositHoldAmountUsd`, 내야 할 금액은 관리 조회의 저장된 예약금 `depositAmountUsd` — 화면에서 다시 계산하지 않음, 2026.12.26). 인원 칸 최대값을 허용되는 가장 큰 인원(기본 표에서 4·8·19·29 …, `GET /public/booking-policy` 구간 표 기준)으로 낮추고(입력값도 그 값으로 맞추고, 넘으면 저장 비활성), 구간 사이 빈 인원 때문에 그 아래에서도 막히는 인원은 저장을 비활성한다. 칸 아래에 "예약금이 늘어나는 인원 변경은 방문 2시간 전까지만 가능합니다. 매장에 문의해 주세요." (`pax-deposit-too-late`, 5개 언어)를 표시한다. 서버도 `422 DEPOSIT_REQUEST_TOO_LATE` 로 거절하며, 이때 같은 문구를 띄우고 변경 폼을 원래 값으로 되돌린다. 예약금이 같은 변경(9 → 11 등)과 인원 축소는 일반 변경 마감(`{{modifyCutoff}}`, 기본 30분)까지 그대로 가능. Step 1 마감 안내(`booking:policyDeadlines`)에도 이 예외를 한 문장 덧붙였다(약관 전문 모달 2항은 `policyVersion` 이 걸려 있어 바꾸지 않음).
 - **위약금 구간 진입 후 날짜 변경(연기) 우회 차단 (`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`):**
   - 인원 축소로 예약금이 줄어들지 않으므로 `D-2` 이후 위약금 구간 차단(`409 MODIFY_RESTRICTED_PENALTY_WINDOW`)은 **날짜 변경(연기)에만 적용** 된다.
   - 예약금 예약(`depositStatus === "AUTHORIZED"`)이 `D-2 00:00 KST` 이후(`daysUntilVisit <= 2`)에 진입하면 변경 폼에서 **날짜 선택기만 비활성화** 하고, **동일 날짜 내 시간 변경** (새 대상 슬롯이 방문 6시간 전 마감 충족 시), **인원 증감** (구간 상승 시 새 전체 금액 재가승인 포함, 인원 축소 시 기존 예약금 유지), **요청사항(`notes`) 수정** 은 변경 마감(30분 전)까지 모두 고객에게 허용한다.
@@ -351,8 +352,8 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **일시 변경 시 대상 슬롯 제약:**
   - 새로 선택하는 대상 슬롯은 **신규 예약 마감(방문 6시간 전, `bookingCutoffHours = 6`)** 및 **`maxAdvanceDays` 이내(전 지점 공통, 기본 21일)** 조건을 충족해야 한다. 단, 기간이 줄어 기존 방문일이 범위 밖이 된 예약은 **같은 날짜 안에서** 시간·인원을 바꿀 수 있다: 날짜 선택기 최대값은 `max(오늘 + maxAdvanceDays, 기존 방문일)` 이고 범위 밖 날짜는 기존 방문일만 받으며(그 사이 날짜를 고르면 값을 되돌리고 `DATE_OUT_OF_RANGE` 문구를 날짜 아래에 표시), 슬롯 조회에 관리 토큰(`X-Manage-Token`)을 함께 보내 서버가 그 예약의 방문일만 허용한다(API 0.26.0).
   - **예약금 예약 날짜 연기 시 필요할 때만 카드 재승인 (`D-3 23:59 KST`까지 가능):** 새 방문일 + 2일이 기존 활성 가승인 만료일(`depositExpiresAt`) 이내이면 결제 없이 바로 변경한다. 넘으면 저장 전 "선택한 날짜는 기존 예약금 승인 유효기간을 넘어 새 카드 승인이 필요합니다. 승인 후 기존 홀드는 해제됩니다." 안내를 미리 보여 주고, 서버가 `requiresAdditionalDeposit: true` + `reauthorizationReason: "DATE_EXPIRY"`(인원 증가 동반 시 `"BOTH"`)를 반환하면 아래 인원 증가와 **같은 인라인 재가승인 흐름(`AdditionalDepositModal` → `authorize-additional`)** 으로 `MAX(새 인원 기준 예약금, 현재 활성 가승인액)`을 승인받는다(재승인으로 가승인액이 줄어들지 않음). 승인 취소·이탈·10분 만료 시 기존 예약과 기존 예약금은 그대로 유지된다. 새 승인은 29일 유효기간을 새로 시작한다.
-- **인원 증감에 따른 예약금 분기 (증원 재가승인(교체) · 축소 시 기존 예약금 유지):**
-  1. **인원 증가로 예약금 구간 상승 (8인 이하→9인+ 및 9인+→상위 구간, 예: 6인 `$0`→12인 `$100` / 15인 `$100`→25인 `$200`) — 고객 직접 증원 재가승인(교체):**
+- **인원 증감에 따른 예약금 분기 (증원 재가승인(교체) · 축소 시 기존 예약금 유지):** 기준은 `booking-policy.md` 4.6절 **인원 변경 예약금 기준** (결정 2026.12.26 — 변경 시점의 현재 구간 표, 증가 시 새 금액이 낸 예약금보다 클 때만 전체 금액 재가승인, 감소 시 유지·환불 없음, 인원 외 변경은 재계산 없음, 구간 표 변경 소급 없음, 방문 2시간 전은 예약금 증가만 차단)을 따른다.
+  1. **인원 증가로 예약금 구간 상승 (예약금 없음→예약금 대상 및 상위 구간, 예: 4인 `$0`→6인 `$50` / 6인 `$50`→12인 `$100` / 15인 `$100`→25인 `$200`) — 고객 직접 증원 재가승인(교체):**
      - 취소 후 재예약할 필요 없이, 변경 마감(30분 전)까지 지점 `maxPax`·`79인` 이하 범위에서 `/r/:token` 화면 내 고객 직접 증원을 지원한다.
      - 변경 폼에서 인원을 상위 예약금 구간으로 올리면 **새 전체 예약금(`newDepositAmountUsd`, 차액이 아님)** 을 즉시 사전 안내하고, "새 금액으로 카드 가승인을 새로 받은 뒤 기존 홀드는 해제됩니다(해제 반영까지 카드사에 따라 영업일 3~7일, 그동안 두 건의 홀드가 보일 수 있음)"를 함께 고지한다.
      - **인라인 재가승인 UX 흐름:**
@@ -369,7 +370,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
        - 구체화(`DEPOSIT_RETRY`, 2026.12.14): `depositStatus === "AUTH_FAILED"` 인 예약은 어떤 `PATCH` 든(버전만 보낸 요청 포함) `reauthorizationReason: "DEPOSIT_RETRY"` 로 응답한다. 같은 모달을 쓰되 잡혀 있던 금액이 없으므로 "현재 → 새 가승인" 비교 카드와 "두 건의 홀드" 안내 대신 회색 안내(`reauth-retry-notice`: 등록한 카드로 가승인하지 못했으니 카드 정보를 다시 입력하면 `$X USD` 가 가승인된다)를 보여 준다. 모달 제목은 `Place Deposit Hold` 이고, 닫기·10분 만료·오류로 모달이 닫힐 때의 안내는 "기존 예약금 유지" 대신 "예약은 그대로이며 예약금 가승인은 아직 완료되지 않았다 · 카드 정보를 다시 입력해 달라"(`reauthRetry*` 문구)로 바꾼다. 응답의 `stripe.holdAt` 이 있으면 Step 4와 같은 카드 등록 안내·버튼으로 바뀐다.
        - 구체화(오류): 모달 닫기·10분 만료·`PAYMENT_TTL_EXPIRED`는 "기존 예약·예약금 유지" 안내 후 변경 폼으로 복귀, `SLOT_FULL`(슬롯 재조회)·`PAYMENT_AUTHORIZATION_FAILED`(주문 실패 — 다시 저장하면 새 주문)도 모달을 닫고 유지 안내를 붙인다. `VERSION_CONFLICT`는 재조회 후 폼을 다시 채우고, `CUTOFF_EXCEEDED`·`INVALID_MANAGE_TOKEN`·`NOT_FOUND`는 폼까지 닫고 재조회한다. `PAYMENT_PROVIDER_ERROR` 등 그 밖의 오류는 모달 안에 표시하고 재시도할 수 있다. `PATCH`의 `409 MODIFY_RESTRICTED_PENALTY_WINDOW`는 날짜 잠금 배너와 같은 문구·`mailto:` 링크를 표시하고 폼 날짜를 원래 값으로 되돌린다.
        - 구체화: "두 건의 홀드" 안내(4.1절)는 재가승인 성공 직후, 그리고 `payments[]`에 `VOID_PENDING` 건이 남아 있는 동안 예약금 영역에 표시한다. 이메일 변경은 별도 버튼·요청으로만 보내므로 재가승인 요청과 섞이지 않는다(`400 VALIDATION_ERROR` `details.field = "guestEmail"` 방지).
-  2. **인원 축소 (9인+ 구간 내 축소 및 9인+→8인 이하 축소 모두, 예: 25인 `$200`→12인 / 12인 `$100`→6인) — 예약금 변동 없이 원래 가승인 유지:**
+  2. **인원 축소 (같은 구간 내 축소 및 낮은 구간·예약금 없는 인원으로 축소 모두, 예: 25인 `$200`→12인 / 12인 `$100`→6인 / 6인 `$50`→3인) — 예약금 변동 없이 원래 가승인 유지:**
      - **예약금 감액 없음, 자동 `Void` 없음.** `D-2` 이후 위약금 구간에서도 변경 마감(30분 전)까지 고객의 인원 축소를 허용한다.
      - 인원 축소 저장 전 확인 창에 아래 안내 배너를 필수로 표시한다:
        - 구체화: 예약금 예약(`AUTHORIZED`)에서 변경 폼의 인원을 현재 인원보다 줄이면 폼 안에 같은 안내를 즉시 표시하고, 저장을 누르면 같은 문구가 들어간 변경 최종 확인 창(`[변경]`/`[취소]`, 아래 "변경 최종 확인 창")을 거친 뒤에만 `PATCH`를 보낸다.
@@ -382,13 +383,13 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - 취소 요청 헤더에 UUID 기반 `Idempotency-Key`를 포함한다(취소 모달 오픈 시 생성, 재시도 시 같은 키 재사용). `409 IDEMPOTENCY_IN_PROGRESS`는 잠시 대기 후 같은 키로 자동 재시도하고, `409 IDEMPOTENCY_MISMATCH`는 새 UUID로 키를 교체한 뒤 예약을 재조회해 재시도를 안내한다.
 - **취소 확인 모달 (`cancellationPreview` 연동):**
   - `GET /public/manage/:token` 응답(및 취소 모달 오픈 시 최신 상태 재조회)의 `cancellationPreview` (`tier`, `penaltyRate`, `penaltyAmountUsd`, `releaseAmountUsd`)를 읽어 현재 `Asia/Seoul (KST)` 달력 일수 기준 위약금과 해제 금액을 명확히 표시한다. *(위약금·해제 금액은 인원 축소 여부와 무관하게 **현재 활성 가승인액 `totalAuthorizedAmountUsd`** 기준으로 산출된다.)*
-  - **1~8인(예약금 없음) 또는 무료 취소 구간 (`D-3 23:59 KST`까지, `penaltyRate === 0`):** 선택 사유 입력(선택) + `depositStatus === "AUTHORIZED"`인 경우 **"방문 3일 전 이전 취소로 위약금은 `$0`이며, 총 `${releaseAmountUsd} USD` 카드 가승인 홀드가 즉시 자동 해제(`Void`)됩니다. 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일이 소요될 수 있습니다."** 안내.
+  - **예약금 없는 예약 또는 무료 취소 구간 (`D-3 23:59 KST`까지, `penaltyRate === 0`):** 선택 사유 입력(선택) + `depositStatus === "AUTHORIZED"`인 경우 **"방문 3일 전 이전 취소로 위약금은 `$0`이며, 총 `${releaseAmountUsd} USD` 카드 가승인 홀드가 즉시 자동 해제(`Void`)됩니다. 해제 처리 후 실제 카드 한도 복구까지는 카드사 정책에 따라 영업일 3~7일이 소요될 수 있습니다."** 안내.
   - **위약금 구간 (`D-2`: `50%` / `D-1`·당일: `100%`, `penaltyRate > 0`):**
     - **빨간 경고 배너(`role="alert"`)** 로 적용 구간(`tier`), 원래 총 가승인액(`totalAuthorizedAmountUsd`) 기준 **실제 청구될 위약금(`${penaltyAmountUsd} USD`, 예: `$50` / `$100` 등)**, **해제될 금액(`${releaseAmountUsd} USD`, 예: `$50` / `$0`)** 을 강조 표시한다(`D-2`: PayPal `Partial Capture` + `final_capture: true`로 50% 승인 및 잔여 50% 자동 해제 / `D-1`·당일: `Full Capture` 100% 승인, 환불 불가).
     - **지점 변경 안내 (위약금 구간 전용):** 경고 배너 바로 아래에 *"Want to move to a different branch instead of cancelling? Please don't cancel — email us at wangbijib@gmail.com with your reservation code. Our staff can move your booking without a cancellation penalty."* 안내와 `mailto:` 링크(제목에 예약번호 자동 입력)를 표시한다. (고객은 지점을 직접 변경할 수 없으며, 위약금 구간에서 취소 후 재예약하면 위약금이 발생하므로 매장 처리로 유도한다.)
     - **필수 확인 체크박스** (예: *"I acknowledge that `${penaltyAmountUsd} USD` will be charged as a cancellation penalty and `${releaseAmountUsd} USD` will be released."*)를 체크해야만 최종 취소 실행 버튼이 활성화된다.
 - 성공 시 예약 상태를 `CANCELLED`로 갱신하고, 예약금 상태를 위약금 구간에 따라 `VOIDED`(0% 무료 해제) 또는 `CAPTURED`(50% 부분 승인 / 100% 전액 승인)로 반영하며 청구/해제 금액 요약을 표시한다. 취소는 응답 시점에 이미 확정되며, 응답의 `depositProcessing === "RETRYING"`이면 "취소가 완료되었습니다. 카드 예약금 처리(해제/청구)는 결제사 응답 지연으로 자동 재시도 중이며 완료되면 이메일로 안내합니다." 안내를 함께 표시한다(고객 재시도 불필요).
-- 구체화: 취소 모달은 열 때마다 예약을 재조회하고 확인 체크를 해제한다. 예약금 영역·위약금 표시는 `depositStatus === "AUTHORIZED"`이고 `cancellationPreview`가 있을 때만 나타나며(1~8인·`null`이면 기존 단순 확인 모달), `penaltyRate === 0`이면 무료 해제 안내(`releaseAmountUsd`), `penaltyRate > 0`이면 빨간 `role="alert"` 배너(구간·비율, 가승인액, 청구 위약금, 해제 금액) + 지점 이동 `mailto:`(제목에 예약번호) + 필수 확인 체크박스(체크 전 `Confirm Cancellation` 비활성)를 표시한다. 취소 응답의 `depositStatus !== "NA"`이면 화면 상단에 예약금 처리 결과(청구 `capturedAmountUsd`·위약금 비율, 해제 `releasedAmountUsd`)를 표시하고, `depositProcessing === "RETRYING"`이면 자동 재시도 안내만(이때 응답 `depositStatus`는 아직 `AUTHORIZED`), `CAPTURE_DECLINED`이면 미청구 안내, 해제 금액이 있으면 카드 한도 복구 안내를 덧붙인다. 이 안내는 청구 금액이 있으면(`D-2` 50% 부분 승인) *"취소 위약금 `${capturedAmountUsd} USD`가 청구되었고, 나머지 가승인 `${releasedAmountUsd} USD`는 해제되었습니다."* (en: *"`${charged} USD` was charged as the cancellation penalty and the remaining `${released} USD` of the hold has been released."*)로, 청구 금액이 `0`이면(무료 해제) *"가승인이 해제되었습니다."* 로 표시한다(부분 승인 후 전액 해제로 오해하지 않도록 구분).
+- 구체화: 취소 모달은 열 때마다 예약을 재조회하고 확인 체크를 해제한다. 예약금 영역·위약금 표시는 `depositStatus === "AUTHORIZED"`이고 `cancellationPreview`가 있을 때만 나타나며(예약금 없는 예약·`null`이면 기존 단순 확인 모달), `penaltyRate === 0`이면 무료 해제 안내(`releaseAmountUsd`), `penaltyRate > 0`이면 빨간 `role="alert"` 배너(구간·비율, 가승인액, 청구 위약금, 해제 금액) + 지점 이동 `mailto:`(제목에 예약번호) + 필수 확인 체크박스(체크 전 `Confirm Cancellation` 비활성)를 표시한다. 취소 응답의 `depositStatus !== "NA"`이면 화면 상단에 예약금 처리 결과(청구 `capturedAmountUsd`·위약금 비율, 해제 `releasedAmountUsd`)를 표시하고, `depositProcessing === "RETRYING"`이면 자동 재시도 안내만(이때 응답 `depositStatus`는 아직 `AUTHORIZED`), `CAPTURE_DECLINED`이면 미청구 안내, 해제 금액이 있으면 카드 한도 복구 안내를 덧붙인다. 이 안내는 청구 금액이 있으면(`D-2` 50% 부분 승인) *"취소 위약금 `${capturedAmountUsd} USD`가 청구되었고, 나머지 가승인 `${releasedAmountUsd} USD`는 해제되었습니다."* (en: *"`${charged} USD` was charged as the cancellation penalty and the remaining `${released} USD` of the hold has been released."*)로, 청구 금액이 `0`이면(무료 해제) *"가승인이 해제되었습니다."* 로 표시한다(부분 승인 후 전액 해제로 오해하지 않도록 구분).
 - 마감 경과(`canModify === false` / `canCancel === false` 또는 `409 CUTOFF_EXCEEDED`): 해당 버튼을 개별 비활성화하고, 변경 마감(방문 30분 전) 경과 시 "온라인 변경 마감 시간(방문 30분 전)이 지났습니다(취소는 방문 1분 전까지 가능).", 취소 마감(방문 1분 전) 경과 시 "온라인 변경·취소 마감 시간이 지났습니다. 매장으로 직접 문의해 주세요 (`wangbijib@gmail.com`)." 문구를 표시한다.
 
 ### 4.4 예약 조회 (`/manage/find`)
@@ -425,7 +426,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 - **브라우저 번역 충돌 방지:** React 상태 기반으로 데이터를 직접 관리하므로 브라우저 자동 번역 시에도 UI 동작이나 데이터 파싱 오류가 발생하지 않는다. 다만 번역기가 바꾸면 안 되는 값(전화번호 입력, 슬롯 시각, 지점명, 예약번호)에는 `translate="no"` 를 붙인다(기존 Elfsight `CustomJs.js` 패치와 같은 대상).
 
 ### 5.2 타임존 정책 (`Asia/Seoul, KST`)
-- 모든 예약 날짜(`reservedDate`), 시간 슬롯(`slotTime`), 변경·취소 마감 시각(`modifyCutoffAt`, `cancelCutoffAt`), 사전 예약 가능 기간(`todayKST ~ todayKST + maxAdvanceDays일`), **9인 이상 단체 예약금 4단계 취소 위약금 및 변경 제한 D-Day 달력 일수(`daysUntilVisit = reserved_date_kst - today_kst`)** 는 **항상 `Asia/Seoul (KST, UTC+9)` 기준** 으로 계산·표시한다.
+- 모든 예약 날짜(`reservedDate`), 시간 슬롯(`slotTime`), 변경·취소 마감 시각(`modifyCutoffAt`, `cancelCutoffAt`), 사전 예약 가능 기간(`todayKST ~ todayKST + maxAdvanceDays일`), **예약금 예약 4단계 취소 위약금 및 변경 제한 D-Day 달력 일수(`daysUntilVisit = reserved_date_kst - today_kst`)** 는 **항상 `Asia/Seoul (KST, UTC+9)` 기준** 으로 계산·표시한다.
 - 해외 고객의 브라우저 로컬 타임존(예: 미국 PST, 유럽 CET)으로 자동 변환하면 방문 날짜가 하루 어긋나는 치명적 혼동이 발생하므로, `Intl.DateTimeFormat(..., { timeZone: 'Asia/Seoul' })`으로 강제 고정한다.
 - **시간대 표기 (2026.12.06 사용자 피드백 — 일반 고객에게 `KST` 약어가 낯섦):** 모든 화면 상단(예약 조회·언어 선택 줄, 모바일은 그 아래 한 줄)에 `LiveKstClock` 안내 "모든 시간은 한국 표준시(서울) 기준입니다"(`All times are Korea Standard Time (Seoul)`)와 현재 서울 날짜·시각 칩("현재 시각 12월 7일 (월) 2:37 AM", en `Current time Mon, Dec 7, 2:37 AM`, 1초마다 확인)을 표시한다. 개별 시각·날짜 라벨·안내 문구에는 `KST`를 붙이지 않는다(선택 바, Step 5, 관리 화면 방문 일시·가승인 만료·변경/취소 마감, 변경 폼 시간 목록, 추가 예약금 모달).
 
@@ -443,7 +444,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | 서버 상태 관리 | TanStack Query v5 | 지점/실시간 슬롯 조회 캐싱, `placeholderData: keepPreviousData`로 깜빡임 방지 |
 | 폼 / 검증 | React 상태 + 자체 검증(정규식·E.164) | 클라이언트 입력 검증, E.164 전화번호·에러 바인딩 (`react-hook-form` 은 설치만 되어 있고 사용하지 않음) |
 | 다국어 | `i18next` + `react-i18next` | `en`/`ko`/`ja`/`zh-Hans`/`zh-Hant`, `en` 폴백 |
-| 결제 / 봇 방지 | PayPal JS SDK(스크립트 태그 Lazy Load, `window.paypal.Buttons` 직접 사용), Stripe.js(`https://js.stripe.com/v3/` 지연 로딩, `StripeCardForm`), `@marsidev/react-turnstile` | 9인+ 인라인 카드 가승인(콘솔에서 켠 한 곳, 결제사별 분기 — 공통 어댑터 인터페이스는 구현 예정), 예약/예약 조회/링크재발송 봇 차단 |
+| 결제 / 봇 방지 | PayPal JS SDK(스크립트 태그 Lazy Load, `window.paypal.Buttons` 직접 사용), Stripe.js(`https://js.stripe.com/v3/` 지연 로딩, `StripeCardForm`), `@marsidev/react-turnstile` | 예약금 대상(기본 5인 이상) 인라인 카드 가승인(콘솔에서 켠 한 곳, 결제사별 분기 — 공통 어댑터 인터페이스는 구현 예정), 예약/예약 조회/링크재발송 봇 차단 |
 | API 계약 타입 | `openapi-typescript` + `openapi-fetch` | `wangbijib-rms-api` OpenAPI 3.1 스펙 단일 기준 동기화 + 드리프트 검증(`pnpm api:check`, 로컬·CI `check` 잡) |
 | 테스트 | Vitest + React Testing Library + Playwright | 단위(유틸·컴포넌트) 및 Playwright(`page.route` 목) 모바일·데스크톱 chromium E2E 검증 |
 
@@ -458,7 +459,7 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 |---|---|---|
 | `VITE_APP_ENV` | `local` / `dev` / `prod` | 실행 환경 식별자 |
 | `VITE_API_BASE_URL` | 로컬: `http://localhost:3000/api/v1`<br>개발: `https://dev-api.wangbijib-restaurant.com/api/v1`<br>운영: `https://api.wangbijib-restaurant.com/api/v1` | **`/api/v1` 포함 규약 통일** (클라이언트는 뒤에 `/public/branches` 등 상대 경로 결합) |
-| `VITE_PAYPAL_CLIENT_ID` | PayPal Business Client ID (Sandbox / Live 분리) | 9인+ JS SDK 로드용 공개 클라이언트 ID (Secret 금지) |
+| `VITE_PAYPAL_CLIENT_ID` | PayPal Business Client ID (Sandbox / Live 분리) | 예약금 결제 JS SDK 로드용 공개 클라이언트 ID (Secret 금지) |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe Publishable Key (`pk_test_…` / `pk_live_…`) | Stripe 로 예약금을 받을 때 Stripe.js 카드 입력용 공개 키 (Secret Key 금지). 비어 있으면 Stripe 결제 단계는 `payment-config-error` 오류 안내. 운영(`prod`) 빌드는 `pk_live_…` 필수 |
 | `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile Site Key | 위젯 렌더링용 공개 사이트 키 (Secret Key 금지). 운영(`prod`) 빌드는 필수이며 Cloudflare 테스트 키 불가 |
 | `VITE_OFFICIAL_SITE_URL` | `https://www.wangbijib-restaurant.com` | 공식 홈페이지 복귀 링크 |
@@ -541,8 +542,8 @@ wangbijib-rms-booking/
 | `409` | `MODIFY_RESTRICTED_PENALTY_WINDOW` | 예약금 예약 위약금 구간(`D-2 00:00 KST` 이후, `daysUntilVisit <= 2`) **날짜 변경(연기)** 고객 직접 변경 불가 안내(동일 날짜 시간·인원 증감·요청사항은 변경 마감 30분 전까지 수정 가능) + `wangbijib@gmail.com` 문의 링크 |
 | `409` | `LEGACY_CHANGE_CONTACT_STORE` | 이전 홈페이지 예약의 새 예약금이 필요한 고객 변경(인원 증가·재가승인 날짜 변경, API 0.14.0) — 폼 날짜·시간·인원 원복 + `wangbijib@gmail.com` 문의 안내 |
 | `409` | `DEPOSIT_CHANGE_CONTACT_STORE` | PayPal 사용 중 (새) 방문일이 21일보다 많이 남은 경우의 새 예약금 가승인이 필요한 변경(인원 증가·예약금 재결제·만료 범위를 넘는 날짜 연기, API 0.26.0) — 폼 원복 + `wangbijib@gmail.com` 문의 안내 |
-| `422` | `DEPOSIT_REQUEST_TOO_LATE` | (새) 방문 2시간 전부터 예약금이 늘어나는 인원 변경(8인 이하 → 9인+, 19 → 20 등, v1.0.2, 예약금 결제 시간 부족) — 폼 날짜·시간·인원 원복 + 인원 칸과 같은 안내 |
-| `409` | `PAYMENT_TTL_EXPIRED` | 10분 결제 대기 만료(서버가 PayPal authorize를 호출하지 않아 청구·홀드 없음) — 신규 9인+ 예약은 Step 4 만료 안내 + 예약 시간 다시 확인하기(Step 2 슬롯 재확인, 입력 유지), 인원 증원 재가승인은 기존 확정 예약(원래 인원·원래 가승인) 무변경 안전 유지 안내 후 변경 폼 복귀 |
+| `422` | `DEPOSIT_REQUEST_TOO_LATE` | (새) 방문 2시간 전부터 예약금이 늘어나는 인원 변경(예약금 없음 → 구간 진입, 8 → 9, 19 → 20 등, v1.0.2, 예약금 결제 시간 부족) — 폼 날짜·시간·인원 원복 + 인원 칸과 같은 안내 |
+| `409` | `PAYMENT_TTL_EXPIRED` | 10분 결제 대기 만료(서버가 PayPal authorize를 호출하지 않아 청구·홀드 없음) — 신규 예약금 예약은 Step 4 만료 안내 + 예약 시간 다시 확인하기(Step 2 슬롯 재확인, 입력 유지), 인원 증원 재가승인은 기존 확정 예약(원래 인원·원래 가승인) 무변경 안전 유지 안내 후 변경 폼 복귀 |
 | `409` | `PAYMENT_ORDER_SUPERSEDED` | 더 최근 결제로 교체됨(예: 다른 탭) 안내 + `Back` 후 재제출 유도 |
 | `409` | `RESERVATION_NOT_MODIFIABLE` | `CONFIRMED`가 아닌 예약(취소·노쇼·만료 등)의 고객 변경 시도 — 온라인 변경 불가 안내 + `wangbijib@gmail.com` 문의, 예약 재조회 |
 | `409` | `RESERVATION_NOT_CANCELLABLE` | 고객이 직접 취소할 수 없는 상태의 예약 — 온라인 취소 불가 안내 + `wangbijib@gmail.com` 문의, 예약 재조회 |
@@ -552,7 +553,7 @@ wangbijib-rms-booking/
 | `429` | `RATE_LIMITED` | 요청 횟수 초과 안내 + 잠시 후 재시도 유도 |
 | `500` | `INTERNAL_ERROR` | 일시적 서버 오류 안내 + 재시도 및 `wangbijib@gmail.com` 문의 안내 |
 | `501` | `NOT_IMPLEMENTED` | 아직 지원하지 않는 기능 안내 + `wangbijib@gmail.com` 문의 (현재 고객 화면에서 발생하는 경로 없음, 예비) |
-| `502` | `PAYMENT_PROVIDER_ERROR` | 결제 화면을 불러오지 못했다는 안내(결제사 이름 없음) + 남은 TTL 내 재시도 유도(Step 3 9인 이상 제출 시 PayPal 주문 생성 실패는 잠시 후 다시 제출) |
+| `502` | `PAYMENT_PROVIDER_ERROR` | 결제 화면을 불러오지 못했다는 안내(결제사 이름 없음) + 남은 TTL 내 재시도 유도(Step 3 예약금 대상 제출 시 PayPal 주문 생성 실패는 잠시 후 다시 제출) |
 
 ### 6.5 공개 API 통신 보안 및 보안 헤더(`public/_headers`)
 
@@ -596,9 +597,9 @@ wangbijib-rms-booking/
   - **단위 테스트 (`Vitest` + `React Testing Library`, 유틸·컴포넌트) 및 흐름 검증 범위:**
     - KST 날짜/`maxAdvanceDays` 범위 계산, 신규·변경·취소 마감 경계(서버 공통 값, 기본 6시간/30분/1분), 서버 `Date` 헤더 시계 오프셋 보정, `Lunch (~4:50 PM)` / `Dinner (5:00 PM~)` 슬롯 그룹핑 및 `BREAK_TIME` 다국어 배지 표시.
     - Damerau-Levenshtein(거리 ≤ 2) 기반 15개 글로벌·아시아 도메인 이메일 오타 교정 제안, 전체 국가코드 검색(`+886` 포함) 및 E.164 정규화, `policyAgreed`/`policyVersion`(`"2026-12-v3"`) 필수 제출 검증.
-    - 아래 흐름은 MSW 단위 통합 테스트가 아니라 Playwright(`page.route` 목) E2E로 검증한다(MSW 미사용): Step 1→4 플로우(Step 4 4단계 위약금 표·`D-2`~당일 신규 예약 경고 배너·동의 체크박스 포함), `sessionStorage` 새로고침 복구, `onCancel`/`onError`/SDK 로드 실패 복구, `/r/:token` 인원 증가 재가승인(`requiresAdditionalDeposit: true`·`newDepositAmountUsd` 전체 금액 → `AdditionalDepositModal` Lazy Load·`sessionStorage` 복구·`Idempotency-Key` → `authorize-additional` 완료 및 취소·이탈·10분 만료 시 기존 확정 예약 안전 유지 안내), 인원 축소(9인+ 구간 내 및 8인 이하 축소) 예약금 유지 배너(감액·자동 `Void` 없음), `totalAuthorizedAmountUsd`·`depositExpiresAt` 표시 및 재가승인 후 이전 홀드 해제 안내, 날짜 연기 만료 범위 초과 재가승인(`reauthorizationReason: "DATE_EXPIRY"`·증원 동반 `"BOTH"`, 범위 내 연기는 결제 없이 즉시 반영), `D-2` 이후 날짜 변경만 `MODIFY_RESTRICTED_PENALTY_WINDOW` 잠금(인원 증감 허용), 취소 모달 `cancellationPreview`(원래 `totalAuthorizedAmountUsd` 기준) 빨간 경고 배너 + 필수 확인 체크박스 분기 검증.
+    - 아래 흐름은 MSW 단위 통합 테스트가 아니라 Playwright(`page.route` 목) E2E로 검증한다(MSW 미사용): Step 1→4 플로우(Step 4 4단계 위약금 표·`D-2`~당일 신규 예약 경고 배너·동의 체크박스 포함), `sessionStorage` 새로고침 복구, `onCancel`/`onError`/SDK 로드 실패 복구, `/r/:token` 인원 증가 재가승인(`requiresAdditionalDeposit: true`·`newDepositAmountUsd` 전체 금액 → `AdditionalDepositModal` Lazy Load·`sessionStorage` 복구·`Idempotency-Key` → `authorize-additional` 완료 및 취소·이탈·10분 만료 시 기존 확정 예약 안전 유지 안내), 인원 축소(같은 구간 내 및 낮은 구간·예약금 없는 인원으로 축소) 예약금 유지 배너(감액·자동 `Void` 없음), `totalAuthorizedAmountUsd`·`depositExpiresAt` 표시 및 재가승인 후 이전 홀드 해제 안내, 날짜 연기 만료 범위 초과 재가승인(`reauthorizationReason: "DATE_EXPIRY"`·증원 동반 `"BOTH"`, 범위 내 연기는 결제 없이 즉시 반영), `D-2` 이후 날짜 변경만 `MODIFY_RESTRICTED_PENALTY_WINDOW` 잠금(인원 증감 허용), 취소 모달 `cancellationPreview`(원래 `totalAuthorizedAmountUsd` 기준) 빨간 경고 배너 + 필수 확인 체크박스 분기 검증.
   - **E2E 테스트 (`Playwright`):**
-    - 모바일 뷰포트(390×844) 중심 핵심 여정: 딥링크(`?store=&lang=`) 진입, 1~8인 즉시 확정, 9인+ 스텁 가승인 완료(실제 Sandbox 카드 입력은 수동 확인), `/r/:token` 변경·취소·이메일 주소 수정(URL 토큰 교체), `/manage/find` 예약번호 조회·이메일 목록 재발송, Step 3 `409 ACTIVE_RESERVATION_EXISTS` 차단 안내, History 뒤로가기 동작 검증.
+    - 모바일 뷰포트(390×844) 중심 핵심 여정: 딥링크(`?store=&lang=`) 진입, 예약금 없는 인원 즉시 확정, 예약금 대상(5~8인·9인 이상) 스텁 가승인 완료(실제 Sandbox 카드 입력은 수동 확인), `/r/:token` 변경·취소·이메일 주소 수정(URL 토큰 교체), `/manage/find` 예약번호 조회·이메일 목록 재발송, Step 3 `409 ACTIVE_RESERVATION_EXISTS` 차단 안내, History 뒤로가기 동작 검증.
 
 ---
 
@@ -616,5 +617,5 @@ wangbijib-rms-booking/
 | **[기능 8] DOM 형제 삽입으로 `🧀 Free Grilling Cheese...` 프로모션 줄 추가** | DB `branches.promo_text_i18n`(`promoTextI18n`) 기반 카드 내 프로모션 컴포넌트 | 관리자 콘솔에서 프로모션 문구 즉시 수정·통합 JSONB 다국어 지원 |
 | **브라우저 번역 시 스크립트 파싱 깨짐 (`translate="no"` 임시 패치)** | 자체 다국어(`react-i18next`: `en`/`ko`/`ja`/`zh-Hans`/`zh-Hant`, `en` 폴백) 및 통합 JSONB 지점 다국어(`descriptionI18n`, `promoTextI18n`; 지점명은 영문 고정) | 브라우저 번역 없이 네이티브 다국어 제공, 파싱 오류 0건 |
 | **이메일 오타 미검증 → 바운스·확인 메일 미수신 다발** | Step 3 Damerau-Levenshtein(거리 ≤ 2) 기반 15개 글로벌·아시아 도메인 실시간 오타 감지 + 원클릭 교정 제안 | 일본·대만·홍콩·싱가포르·서구권 고객의 잘못된 이메일 입력 사전 차단 |
-| **Step 3 하단 인원 자유입력 & `30 minutes` 종료시각 오해 유발** | Step 2 숫자 스테퍼로 인원 선택 이동 + 시작 시각만 단독 표시 + Live KST 시계 | 전화번호 오입력·시차/종료시각 혼동 제거, 9인+ 예약금 사전 인지 |
+| **Step 3 하단 인원 자유입력 & `30 minutes` 종료시각 오해 유발** | Step 2 숫자 스테퍼로 인원 선택 이동 + 시작 시각만 단독 표시 + Live KST 시계 | 전화번호 오입력·시차/종료시각 혼동 제거, 예약금 사전 인지 |
 | **예약 후 고객 조회·변경·취소 불가** | 비회원 토큰 기반 `/r/:token` 조회·변경(방문 30분 전 마감)·취소(방문 1분 전 마감)·고객 이메일 주소 수정 + `/manage/find` 예약 조회(예약번호 + 이메일 또는 전화번호) 및 이메일 예약 목록·동일 링크 재발송 | 매장 직원의 반복 이메일 응대 대폭 절감, 보안 강화 |

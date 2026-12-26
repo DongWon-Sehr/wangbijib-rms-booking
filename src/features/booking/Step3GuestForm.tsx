@@ -4,7 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { retryWhileInProgress } from '../../api/idempotency';
 import { useQuery } from '@tanstack/react-query';
-import { createReservation, fetchPaymentProviders, type CreateReservationBody, type PublicBranch } from '../../api/queries';
+import {
+  createReservation,
+  fetchPaymentProviders,
+  useAvailability,
+  useDepositPolicy,
+  type CreateReservationBody,
+  type PublicBranch,
+} from '../../api/queries';
 import { useBookingSession } from '../../api/useBookingSession';
 import { BackButton } from '../../components/ui/BackButton';
 import { EmailInput, focusField } from '../../components/ui/EmailInput';
@@ -14,7 +21,7 @@ import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { suggestEmailCorrection } from '../../utils/emailTypo';
 import { isValidE164, toE164 } from '../../utils/phone';
-import { calcDepositUsd, cutoffTextVars, DEPOSIT_MIN_PAX, POLICY_VERSION } from '../../utils/policy';
+import { calcDepositUsd, cutoffTextVars, POLICY_VERSION } from '../../utils/policy';
 import { canTakeCard, type PendingDepositData } from './Step4Deposit';
 import type { ConfirmedSummary } from './Step5Confirmed';
 
@@ -74,11 +81,15 @@ export function Step3GuestForm({
   );
   const [policyAgreed, setPolicyAgreed] = useState(false);
   const [groupAgreed, setGroupAgreed] = useState(false);
-  const isGroup = pax >= DEPOSIT_MIN_PAX;
+  // Step 2's cached availability carries the server amount; the booking-policy estimate covers a cold cache.
+  const cachedAvailability = useAvailability(branch.slug, date, pax, false).data;
+  const depositTiers = useDepositPolicy();
+  const depositEstimate =
+    cachedAvailability?.pax === pax ? cachedAvailability.depositAmountUsd : calcDepositUsd(pax, depositTiers);
+  const isGroup = depositEstimate > 0;
   const providers = useQuery({ queryKey: ['payment-providers'], queryFn: fetchPaymentProviders, enabled: isGroup, staleTime: 60_000 }).data ?? [];
   // The console keeps exactly one provider on; the API opens the deposit order there.
   const paymentProvider = providers[0];
-  const depositEstimate = calcDepositUsd(pax);
   const consentsOk = policyAgreed && (!isGroup || groupAgreed);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');

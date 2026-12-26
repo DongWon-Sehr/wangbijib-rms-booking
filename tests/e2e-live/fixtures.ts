@@ -138,7 +138,7 @@ export async function fillGuest(page: Page, g: Guest, lang: 'en' | 'ko' = 'en') 
   await page.getByLabel(lang === 'en' ? /Mobile Phone/i : /휴대폰/).fill(g.local);
 }
 
-/** Books <=8 pax through the UI (en) and returns the reservation code. */
+/** Books a party below the deposit tier through the UI (en) and returns the reservation code. */
 export async function bookSmall(page: Page, slug: string, g: Guest, pax: number, date: string, slot: string) {
   await page.goto(`/?store=${slug}&lang=en`);
   await chooseStep2(page, pax, date, slot);
@@ -150,7 +150,7 @@ export async function bookSmall(page: Page, slug: string, g: Guest, pax: number,
   return (await page.getByTestId('confirmed-code').innerText()).trim();
 }
 
-/** Books 9+ pax through the UI with the stub PayPal button and returns the reservation code. */
+/** Books a deposit party through the UI with the stub PayPal button and returns the reservation code. */
 export async function bookGroup(page: Page, slug: string, g: Guest, pax: number, date: string, slot: string) {
   await page.goto(`/?store=${slug}&lang=en`);
   await chooseStep2(page, pax, date, slot);

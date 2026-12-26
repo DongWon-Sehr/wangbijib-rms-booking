@@ -19,7 +19,7 @@ export interface ConfirmedSummary {
   guestEmail: string;
   guestPhone: string;
   notes: string | null;
-  /** Set for 9+ group reservations after the deposit hold is authorized. */
+  /** Set for deposit reservations after the deposit hold is authorized. */
   depositAmountUsd?: number;
   /** Set when the card was only saved: the hold is placed at this time (ISO), nothing is held yet. */
   depositHoldAt?: string | null;

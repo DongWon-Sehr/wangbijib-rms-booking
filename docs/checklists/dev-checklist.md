@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 개발 진행 체크리스트  
-**문서버전:** Draft 0.71
-**최근작성일:** 2026.12.24 18:27:28
+**문서버전:** Draft 0.72
+**최근작성일:** 2026.12.26 16:47:51
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(2·3·5)는 생략한다.
@@ -94,7 +94,14 @@
 - [ ] 교차 도메인 분석(analytics): 보류 — 공식 사이트 제작자와 협의 후 결정
 - [x] 공식 사이트 문구 정리 요청: 헤더 Instagram 아이콘이 `instagram.com/squarespace`(기본값)로 연결됨, 푸터 영업시간 `11AM` vs 하단 띠 `11:30AM` 불일치 — 문제 아님(사용자 확인 2026.12.18, 의도된 설정 — 예: Instagram 통계에서 유입 경로 확인용 태그). 2026.12.18 공개 HTML 기준 사이트 제목은 설정됨(`— Your Site Title` 해소)
 
-## 4. 9인 이상 예약금 (PayPal · Stripe)
+## 4. 예약금 (구간 표, 기본 5~79인, PayPal · Stripe)
+
+- [ ] 예약금 구간 표(결정 2026.12.26) 대응 — api `booking_policy` 의 `depositTiers`(`{minPax, maxPax, amountUsd}[]`, 기본 5~8 $50·9~19 $100·…·70~79 $700, 콘솔 `ADMIN` 이 표 전체 편집) 가 공개(`GET /public/booking-policy`)되고 API 타입 재생성(`pnpm generate:api`·`api:check`) 후 착수
+- [ ] 예약금 인원·금액 하드코딩 제거: `src/utils/policy.ts` 의 `DEPOSIT_MIN_PAX = 9`·`calcDepositUsd` 고정 규칙을 공개 구간 표 기반(`calcDepositUsd(pax, tiers)` = 든 구간 금액, 없으면 `0`, 불러오기 전 `DEFAULT_DEPOSIT_TIERS`)으로 바꾸고, 예약금 필요 여부·예상 금액·인원 칸 구간 경계(방문 2시간 전 제한)를 그 표로 판단. 실제 금액은 서버 `depositAmountUsd`(가용 조회·예약 생성·예약 관리) 우선 (단위 테스트: 기본 표, 설정 표, 구간 사이·구간 밖 `0`)
+- [ ] 5~8인 구간 예약도 9인 이상과 같은 흐름 확인: Step 2 예약금 배너, Step 3 예약금 동의·`Continue to Deposit Hold ($50 USD)`, `PENDING_PAYMENT`·Step 4 가승인·Stripe 카드 등록, 완료 화면 예약금 카드, 예약 관리 증원 재가승인(4→6인 `$0`→`$50`, 6→12인 `$50`→`$100`)·축소 시 예약금 유지·취소 위약금 안내 (`booking-flow.spec.ts` 목 E2E)
+- [ ] 고객 문구에서 고정 인원(`9+`·`groups of 9 or more`·"단체") 제거: `booking:depositBanner` 등 예약금 안내를 인원·금액 변수로(5개 언어, 영어 기준). 약관 전문·`POLICY_VERSION` 변경 필요 여부 확인
+- [ ] 소급 없음 확인: 설정 변경 전 만든 5~8인 예약(`depositStatus = NA`)은 예약 관리 화면에 예약금 영역 없이 그대로 표시, 인원 변경 시점에만 새 설정 적용(서버 응답 기준)
+- [ ] Live E2E(`tests/e2e-live/`)에 5~8인 스텁 가승인 시나리오 추가, dev 배포 후 Stripe 테스트 카드로 5인 예약 확인
 
 - [x] Step 4 PayPal 카드 가승인 폼(지연 로딩), 10분 TTL 처리·남은 시간 카운트다운·만료 시 예약 시간 다시 확인하기(Step 2 복귀, 아래 항목) (3절 Step 4)
 - [x] 결제 시간 만료 → `예약 시간 다시 확인하기` 로 Step 2 복귀(결제 대기 삭제·새 `Idempotency-Key`·가용성 재조회, 이전 시간이 `AVAILABLE` 이면 선택 유지·마감이면 해제 + `SLOT_FULL` 배너), 만료 문구에서 "좌석 해제·처음부터" 표현 제거, 재승인 모달은 `reauthExpired` + `Continue` (#30)

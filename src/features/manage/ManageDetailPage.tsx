@@ -10,6 +10,7 @@ import {
   type CancelManageData,
   patchManageReservation,
   useAvailability,
+  useDepositPolicy,
   useManageDetail,
   type ManageDetail,
 } from '../../api/queries';
@@ -59,6 +60,7 @@ export function ManageDetailPage() {
   const { t, i18n } = useTranslation(['manage', 'booking', 'errors', 'common']);
   const days = t('common:days', { returnObjects: true }) as string[];
   const query = useManageDetail(token);
+  const depositTiers = useDepositPolicy();
 
   const [showModify, setShowModify] = useState(false);
   const [modDate, setModDate] = useState('');
@@ -68,7 +70,7 @@ export function ManageDetailPage() {
   const [modNotes, setModNotes] = useState('');
   const [modSaving, setModSaving] = useState(false);
   const [actionBanner, setActionBanner] = useState<{ type: 'ok' | 'err' | 'info'; text: ReactNode } | null>(null);
-  // 9+ re-authorization (booking-spec.md 4.2): restored from sessionStorage after a refresh / 3DS redirect.
+  // Deposit re-authorization (booking-spec.md 4.2): restored from sessionStorage after a refresh / 3DS redirect.
   const [pendingReauth, setPendingReauth] = useState<PendingReauth | null>(() =>
     token ? loadPendingReauth(token) : null,
   );
@@ -396,19 +398,24 @@ export function ManageDetailPage() {
   const preview = detail.cancellationPreview;
   const penaltyNow = (preview?.penaltyAmountUsd ?? 0) > 0;
   const capturedUsd = detail.payments.reduce((sum, p) => sum + (p.capturedAmountUsd ?? 0), 0);
-  const holdRetained = holdActive && calcDepositUsd(detail.pax) < detail.totalAuthorizedAmountUsd;
+  const holdRetained = holdActive && calcDepositUsd(detail.pax, depositTiers) < detail.totalAuthorizedAmountUsd;
   // From 2h before the (new) visit no pax change may raise the deposit: no time left to pay it (server: DEPOSIT_REQUEST_TOO_LATE).
+  // Like the server, compare with the deposit held (hold or saved card) or owed, not the current pax's tier:
+  // a 6-guest NA booking from before the small-group tier owes $0, so 7 guests ($50) is a new deposit.
+  const heldOrOwedUsd = detail.totalAuthorizedAmountUsd || (detail.depositHoldAmountUsd ?? detail.depositAmountUsd);
+  const within2h = Date.parse(`${modDate}T${(modSlot || detail.slotTime).slice(0, 5)}:00+09:00`) - Date.now() < 2 * 3_600_000;
+  // Only an increase can need a deposit; fewer guests are always allowed. The field caps at the highest allowed pax, and
+  // since configurable tiers can leave gaps (a higher pax with no or a smaller deposit), pax below that cap is checked too.
+  const paxTooLate = (p: number) => within2h && p > detail.pax && calcDepositUsd(p, depositTiers) > heldOrOwedUsd;
   const fullPaxMax = Math.min(detail.branch.maxPax, MAX_PUBLIC_PAX);
   let paxMax = fullPaxMax;
-  if (Date.parse(`${modDate}T${(modSlot || detail.slotTime).slice(0, 5)}:00+09:00`) - Date.now() < 2 * 3_600_000) {
-    while (paxMax > detail.pax && calcDepositUsd(paxMax) > calcDepositUsd(detail.pax)) paxMax--;
-  }
-  const depositTooLate = paxMax < fullPaxMax;
+  while (paxMax > detail.pax && paxTooLate(paxMax)) paxMax--;
+  const depositTooLate = paxMax < fullPaxMax || paxTooLate(modPax);
   // Pre-save notices for a new card hold (booking-spec.md 4.2): pax tier increase and date past the hold expiry.
   const paxReauthUsd =
     // CARD_SAVED: nothing is held yet, a pax increase is applied without a new checkout.
-    detail.depositStatus !== 'CARD_SAVED' && modPax > detail.pax && calcDepositUsd(modPax) > (holdActive ? detail.totalAuthorizedAmountUsd : 0)
-      ? calcDepositUsd(modPax)
+    detail.depositStatus !== 'CARD_SAVED' && modPax > detail.pax && calcDepositUsd(modPax, depositTiers) > (holdActive ? detail.totalAuthorizedAmountUsd : 0)
+      ? calcDepositUsd(modPax, depositTiers)
       : 0;
   const dateReauth = holdActive && modDate !== detail.reservedDate && needsDateReauth(modDate, detail.depositExpiresAt);
   // Right after a re-authorization the old hold is still being voided (VOID_PENDING) and may show on the card.
@@ -623,7 +630,8 @@ export function ManageDetailPage() {
           className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
         >
           <p>
-            {t('manage:staffPaxRequestAlert', {
+            {/* Unpaid deposit the deadline cancels: unpaid, the whole reservation is cancelled (booking-policy.md 4.6). Otherwise it stays as it is. */}
+            {t(detail.staffPaxRequest.cancelsIfUnpaid ? 'manage:staffPaxRequestAlertOwed' : 'manage:staffPaxRequestAlert', {
               pax: detail.staffPaxRequest.pax,
               amount: `$${detail.staffPaxRequest.newDepositAmountUsd} USD`,
               deadline: formatKstDateTime(detail.staffPaxRequest.expiresAt, i18n.language),
@@ -692,8 +700,9 @@ export function ManageDetailPage() {
               <Trans i18nKey="manage:depositPendingContact" components={{ mail: contactMailLink }} />
             </p>
           )}
+          {/* While staff's party-size request is open only its amount is payable (the API refuses the old one). */}
           {(detail.depositStatus === 'AUTH_FAILED' || (detail.depositStatus === 'DEPOSIT_PENDING' && detail.depositRetryDeadline)) &&
-            detail.status === 'CONFIRMED' && detail.canModify && (
+            detail.status === 'CONFIRMED' && detail.canModify && !detail.staffPaxRequest && (
             <div
               role="alert"
               data-testid={detail.depositStatus === 'DEPOSIT_PENDING' ? 'deposit-pending' : 'deposit-auth-failed'}
@@ -983,7 +992,7 @@ export function ManageDetailPage() {
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={modSaving || !modSlot || modPax > paxMax}
+              disabled={modSaving || !modSlot || modPax > paxMax || paxTooLate(modPax)}
               className="min-h-11 flex-1 rounded-xl bg-[#8B2635] px-4 py-2 text-sm font-semibold text-white hover:bg-[#711E2A] disabled:bg-stone-300"
             >
               {modSaving ? t('common:loading') : t('common:save')}

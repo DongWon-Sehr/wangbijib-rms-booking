@@ -13,7 +13,7 @@ import {
   type PendingDepositData,
 } from '../../src/features/booking/Step4Deposit';
 import { addDaysYmd, getTodayKst } from '../../src/utils/kst';
-import { calcDepositUsd } from '../../src/utils/policy';
+import { calcDepositUsd, DEFAULT_DEPOSIT_TIERS } from '../../src/utils/policy';
 
 function pending(overrides: Partial<PendingDepositData> = {}): PendingDepositData {
   return {
@@ -41,14 +41,36 @@ function pending(overrides: Partial<PendingDepositData> = {}): PendingDepositDat
 }
 
 describe('calcDepositUsd', () => {
-  it('follows the tiered group deposit table', () => {
-    expect(calcDepositUsd(8)).toBe(0);
-    expect(calcDepositUsd(9)).toBe(100);
-    expect(calcDepositUsd(19)).toBe(100);
-    expect(calcDepositUsd(20)).toBe(200);
-    expect(calcDepositUsd(29)).toBe(200);
-    expect(calcDepositUsd(30)).toBe(300);
-    expect(calcDepositUsd(79)).toBe(700);
+  const t = (minPax: number, maxPax: number, amountUsd: number) => ({ minPax, maxPax, amountUsd });
+
+  it('defaults to $50 for 5–8 guests, $100 for 9–19, then +$100 per 10 guests up to 79', () => {
+    expect(calcDepositUsd(4, DEFAULT_DEPOSIT_TIERS)).toBe(0);
+    expect(calcDepositUsd(5, DEFAULT_DEPOSIT_TIERS)).toBe(50);
+    expect(calcDepositUsd(8, DEFAULT_DEPOSIT_TIERS)).toBe(50);
+    expect(calcDepositUsd(9, DEFAULT_DEPOSIT_TIERS)).toBe(100);
+    expect(calcDepositUsd(19, DEFAULT_DEPOSIT_TIERS)).toBe(100);
+    expect(calcDepositUsd(20, DEFAULT_DEPOSIT_TIERS)).toBe(200);
+    expect(calcDepositUsd(29, DEFAULT_DEPOSIT_TIERS)).toBe(200);
+    expect(calcDepositUsd(30, DEFAULT_DEPOSIT_TIERS)).toBe(300);
+    expect(calcDepositUsd(79, DEFAULT_DEPOSIT_TIERS)).toBe(700);
+    expect(calcDepositUsd(80, DEFAULT_DEPOSIT_TIERS)).toBe(0);
+  });
+
+  it('follows configured tiers, inclusive at both ends', () => {
+    const tiers = [t(3, 8, 70), t(9, 40, 150)];
+    expect(calcDepositUsd(2, tiers)).toBe(0);
+    expect(calcDepositUsd(3, tiers)).toBe(70);
+    expect(calcDepositUsd(8, tiers)).toBe(70);
+    expect(calcDepositUsd(9, tiers)).toBe(150);
+    expect(calcDepositUsd(40, tiers)).toBe(150);
+  });
+
+  it('pax in a tier gap or outside every tier needs no deposit', () => {
+    const tiers = [t(9, 19, 100), t(30, 39, 300)];
+    expect(calcDepositUsd(6, tiers)).toBe(0);
+    expect(calcDepositUsd(25, tiers)).toBe(0);
+    expect(calcDepositUsd(45, tiers)).toBe(0);
+    expect(calcDepositUsd(6, [])).toBe(0);
   });
 });
 
