@@ -3,12 +3,12 @@ import { primaryBtn, StatusPage } from '../../components/StatusPage';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { releasePendingHold, useBranches, type PublicBranch } from '../../api/queries';
+import { releasePendingHold, useBranches, useDepositPolicy, type PublicBranch } from '../../api/queries';
 import { BookingHelpNote } from '../../components/layout/BookingHelpNote';
 import { Stepper } from '../../components/layout/Stepper';
 import { Modal } from '../../components/ui/Modal';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
-import { DEPOSIT_MIN_PAX } from '../../utils/policy';
+import { calcDepositUsd } from '../../utils/policy';
 import { Step1Branch } from './Step1Branch';
 import { Step2DateTimePax } from './Step2DateTimePax';
 import { Step3GuestForm, type GuestDraft } from './Step3GuestForm';
@@ -32,6 +32,7 @@ export function BookingWizard() {
   const location = useLocation();
   const navigate = useNavigate();
   const branchesQuery = useBranches();
+  const depositTiers = useDepositPolicy();
   const queryClient = useQueryClient();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -201,7 +202,7 @@ export function BookingWizard() {
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:py-8">
       <Stepper
         currentStep={pendingDeposit ? 4 : step}
-        requiresDeposit={pax >= DEPOSIT_MIN_PAX || pendingDeposit !== null}
+        requiresDeposit={calcDepositUsd(pax, depositTiers) > 0 || pendingDeposit !== null}
       />
 
       {branchesQuery.isLoading ? (

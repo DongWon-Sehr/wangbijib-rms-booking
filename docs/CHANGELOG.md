@@ -2,12 +2,13 @@
 
 **프로젝트명:** `wangbijib-rms-booking`  
 **문서 유형:** 릴리즈 노트  
-**문서버전:** Draft 0.27  
-**최근작성일:** 2026.12.24 18:40:12
+**문서버전:** Draft 0.28  
+**최근작성일:** 2026.12.26 16:47:51
 **관련 문서:** [README](../README.md) · [booking-spec.md](./booking-spec.md) · [booking-policy.md](./policies/booking-policy.md)
 
 앱 버전은 `package.json` 의 `version` 한 곳에서만 관리한다(예약 화면에는 표시하지 않는다). 콘솔·API 는 각자 버전을 따로 가진다. PR 1건당 1번 올린다: 기능 추가는 가운데 자리(`0.2.0` → `0.3.0`), 수정은 끝자리(`0.2.0` → `0.2.1`), 문서만 바뀐 PR은 올리지 않는다. 날짜는 `dev` 에 머지된 날(한국 시각)이고, 운영(`main`)에 아직 나가지 않은 버전은 끝에 "dev 반영, 운영 배포 전" 을 붙인다.
 
+- v1.2.0 (2026.12.26): 예약금 구간 표(기본 5~8인 `$50`, 9~19인 `$100`, …, 70~79인 `$700`, 콘솔 ADMIN 편집) 대응 — 예약금 인원·금액 하드코딩(`DEPOSIT_MIN_PAX = 9`·고정 공식) 제거, 예약금 필요 여부·금액은 서버 `depositAmountUsd` 우선, 그 전에는 `GET /public/booking-policy` 의 `depositTiers` 로 계산(어느 구간에도 없는 인원은 예약금 없음). 방문 2시간 전 인원 제한은 구간 사이 빈 인원도 반영. 5~8인도 9인 이상과 같은 Step 3 예약금 동의·Step 4 가승인·예약 관리 증원 재가승인·방문 2시간 전 인원 상한 흐름. Step 2 안내 배너를 인원·금액 변수 문구로 바꾸고(`Reservations for {pax} guests require …`) 예약금 동의·제목에서 "9+"·"Group"·"단체" 제거(5개 언어), 쓰지 않던 `groupStageNotice` 삭제. 약관 전문은 그대로라 `POLICY_VERSION` 유지(**API 예약금 구간 표 버전 필요**) — dev 반영, 운영 배포 전
 - v1.1.0 (2026.12.24): 직원 증원 결제 요청 — 직원이 인원을 예약금 구간이 오르도록 늘린 예약(8인 이하 → 9인 이상, 11인 → 21인 등)은 예약 관리 화면에 새 인원·예약금·결제 기한(한국 시각)과 "결제하지 않으면 기존 인원 유지" 안내 + `Pay Deposit` 버튼 표시(5개 언어), 버튼은 `{ version, pax }` 로 `PATCH` 해 고객이 직접 인원을 늘릴 때와 같은 재가승인 결제 창을 열고 결제 후 새 인원 반영(**API 1.12.0 필요** `staffPaxRequest`); API 타입 재생성
 - v1.0.4 (2026.12.18): API 1.4.2 기준으로 API 타입(`src/api/schema.d.ts`) 재생성 — API 1.4.1 에서 없어진 예전 `/paypal/authorize`·`/paypal/authorize-additional` 별칭과 옛 필드가 타입에서도 빠짐. 예약 화면 동작 변화 없음(1.0.3 부터 `payment/authorize` 사용)
 - v1.0.3 (2026.12.18): 예약금 가승인 확정 호출을 결제사 중립 경로로 변경 — `POST /public/reservations/:code/paypal/authorize` → `.../payment/authorize`, `POST /public/manage/:token/paypal/authorize-additional` → `.../payment/authorize-additional`(PayPal·Stripe 공용, **API 1.4.0 필요** — 예전 경로는 API 다음 릴리스까지 별칭). API 타입 재생성, PayPal·Stripe 공용 내부 이름 정리(`authorizePayPalDeposit` → `authorizeDeposit`, `Step4DepositPayPal` → `Step4Deposit`, 결제 폼 문구 키 `paypalSdkLoadFailed`·`paypalSdkRetry` → `paymentFormLoadFailed`·`paymentFormRetry`). 화면 변화 없음

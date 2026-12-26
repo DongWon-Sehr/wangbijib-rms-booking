@@ -2,14 +2,14 @@ import { Calendar, ChevronDown, ChevronUp, Clock, Minus, Plus, Users } from 'luc
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
-import { useAvailability, type PublicBranch } from '../../api/queries';
+import { useAvailability, useDepositPolicy, type PublicBranch } from '../../api/queries';
 import { useBookingSession } from '../../api/useBookingSession';
 import { BackButton } from '../../components/ui/BackButton';
 import { CTA_BTN, SelectionBar } from '../../components/ui/SelectionBar';
 import { TurnstileBox } from '../../components/ui/TurnstileBox';
 import { addDaysYmd, formatDateLabel, formatTime12, formatTimeRange, getTodayKst, groupSlotsLunchDinner } from '../../utils/kst';
 import { holidayLabel } from '../../utils/holiday';
-import { DEPOSIT_MIN_PAX, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
+import { calcDepositUsd, getPaxIssue, MAX_PUBLIC_PAX, sanitizePaxInput } from '../../utils/policy';
 
 const STEP_BTN =
   'flex h-12 w-12 items-center justify-center rounded-full border border-stone-300 text-stone-800 transition hover:border-[#8B2635] hover:text-[#8B2635] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B2635] disabled:cursor-not-allowed disabled:border-stone-200 disabled:text-stone-300 disabled:hover:border-stone-200';
@@ -103,7 +103,6 @@ export function Step2DateTimePax({
   useEffect(() => {
     if (pax > effectiveMaxPax) onChangePax(effectiveMaxPax);
   }, [pax, effectiveMaxPax, onChangePax]);
-  const isGroup9Plus = pax >= DEPOSIT_MIN_PAX;
   const dateValid = date >= todayKst && date <= maxDateKst;
 
   const availabilityQuery = useAvailability(
@@ -113,6 +112,13 @@ export function Step2DateTimePax({
     sessionReady && paxValid && dateValid,
     session.ensure,
   );
+
+  // Server amount for this pax; the policy estimate only while it loads (keepPreviousData may still hold another pax).
+  const depositTiers = useDepositPolicy();
+  const depositUsd =
+    availabilityQuery.data && !availabilityQuery.isPlaceholderData
+      ? availabilityQuery.data.depositAmountUsd
+      : calcDepositUsd(pax, depositTiers);
 
   // Keep ALL server slots (AVAILABLE, FULL, BREAK_TIME, CLOSED) so users see why each slot is unavailable.
   const allSlots = useMemo(() => availabilityQuery.data?.slots ?? [], [availabilityQuery.data]);
@@ -359,13 +365,13 @@ export function Step2DateTimePax({
           </div>
         </div>
 
-        {paxValid && isGroup9Plus && availabilityQuery.data && (
+        {paxValid && depositUsd > 0 && (
           <div
             role="status"
             className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[15px] text-amber-950"
           >
             <p className="font-semibold">
-              {t('booking:depositBanner', { amount: availabilityQuery.data.depositAmountUsd })}
+              {t('booking:depositBanner', { pax, amount: depositUsd })}
             </p>
           </div>
         )}

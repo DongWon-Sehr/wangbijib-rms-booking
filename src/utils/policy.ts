@@ -1,7 +1,6 @@
 export const POLICY_VERSION = '2026-12-v3';
 export const CONTACT_EMAIL = 'wangbijib@gmail.com';
 export const MAX_PUBLIC_PAX = 79;
-export const DEPOSIT_MIN_PAX = 9;
 
 export type PaxIssue = 'INVALID' | 'BRANCH_MAX' | 'GROUP_80_PLUS';
 
@@ -22,10 +21,25 @@ export function sanitizePaxInput(raw: string, max: number): string {
   return digits ? String(Math.min(Number(digits), max)) : '';
 }
 
-/** Group deposit hold (booking-spec.md Step 2): 9–19 pax $100, then +$100 per started 10 guests. */
-export function calcDepositUsd(pax: number): number {
-  if (pax < DEPOSIT_MIN_PAX) return 0;
-  return 100 + Math.ceil(Math.max(0, pax - 19) / 10) * 100;
+/** Deposit tier from `GET /public/booking-policy` `depositTiers` (console ADMIN setting, booking-policy.md 4). */
+export interface DepositTier {
+  minPax: number;
+  maxPax: number;
+  amountUsd: number;
+}
+/** Fallback until the policy loads: 5–8 $50, 9–19 $100, then +$100 per 10 guests up to 70–79 $700. */
+export const DEFAULT_DEPOSIT_TIERS: DepositTier[] = [
+  { minPax: 5, maxPax: 8, amountUsd: 50 },
+  { minPax: 9, maxPax: 19, amountUsd: 100 },
+  ...[2, 3, 4, 5, 6, 7].map((n) => ({ minPax: n * 10, maxPax: n * 10 + 9, amountUsd: n * 100 })),
+];
+
+/**
+ * Estimated deposit hold before the server's `depositAmountUsd` arrives (booking-spec.md Step 2):
+ * the amount of the tier containing pax, 0 when no tier covers it.
+ */
+export function calcDepositUsd(pax: number, tiers: DepositTier[]): number {
+  return tiers.find((t) => pax >= t.minPax && pax <= t.maxPax)?.amountUsd ?? 0;
 }
 
 /**
