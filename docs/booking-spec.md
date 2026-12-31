@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-booking  
 **문서 유형:** 프론트엔드 화면·UX 상세설계  
-**문서버전:** Draft 0.82
-**최근작성일:** 2026.12.26 19:20:29
+**문서버전:** Draft 0.83
+**최근작성일:** 2026.12.31 23:55:49
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **관련 정책 문서:** [고객 예약 및 서비스 정책서 (booking-policy.md)](policies/booking-policy.md)
 
@@ -177,11 +177,11 @@ Cloudflare Pages 정적 SPA로 배포하며, 모든 경로에서 `index.html`을
 | 이메일 (`guestEmail`) | 필수 | RFC 기본 형식 검증 + 아이디 입력칸과 **검색형 도메인 드롭다운** (공통 `Combobox`: 입력하면 도메인 필터링, 예: `gm` → `gmail.com`. `직접 입력`(Custom domain) 항목은 필터와 상관없이 **항상 목록 맨 아래에 고정 표시**, 목록이 길어 스크롤되어도 보임) + **경량 Damerau-Levenshtein (거리 ≤ 2) 도메인 오타 감지** — **15개 글로벌·아시아 주요 도메인** (`gmail.com`, `icloud.com`, `yahoo.com`, `hotmail.com`, `outlook.com`, `live.com`, `me.com`, `yahoo.co.jp`, `yahoo.com.tw`, `qq.com`, `163.com`, `naver.com`, `daum.net`, `hanmail.net`, `protonmail.com`) 대상 매칭으로 일본·대만·홍콩·싱가포르·서구권 고객 오타(예: `gmial.com`, `yaho.co.jp`, `yahoo.con.tw`, `icloud.con`)를 감지. 입력 도메인과 후보가 **마지막 라벨만 다르고 둘 다 2글자** 이면 입력 쪽 라벨을 브라우저 내장 국가 목록(`Intl.DisplayNames` region)으로 확인해, 실제 국가 코드면 오타로 보지 않는다(예: `yahoo.com.hk`·`yahoo.com.sg`·`yahoo.co.uk` 는 제안 없음, `yahoo.com.tq` → `yahoo.com.tw` 제안). 오타 의심 시 "Did you mean `user@gmail.com`?" 원클릭 교정 버튼 노출(제출 자체는 차단하지 않음) |
 | 전화번호 (`guestPhone`) | 필수 | **전체 국가 검색 가능 국가코드 선택기** (공통 `Combobox` 검색형, 목록에 없는 국가 번호도 입력값 그대로 사용) (`+82`, `+1`, `+81`, `+86`, **`+886` 대만**, `+65`, `+852`, `+44` 등 전 세계 ISO 국가명·국가번호 검색 지원) + 숫자 입력, 안내문(`Your mobile phone number with country code.`), **E.164 정규화** (`+886912345678` 등) 검증·전송 |
 | 요청사항 (`notes`) | 선택 | 최대 500자, 알레르기·유아의자·좌석 요청 안내 placeholder |
-| **예약 정책 및 개인정보 동의** (`policyAgreed`, `policyVersion`) | 필수 | *"I understand that I must arrive within 10 minutes of my reservation time, and arriving later may result in cancellation."* + 신규 예약·고객 변경·고객 취소 마감 정책(서버 공통 값, 기본 6시간 / 30분 / 1분) + 개인정보 최소 수집·국외 이전(Cloudflare/PayPal/Stripe/Brevo/OCI)·보관 기간(방문일 기준 1년 자동 마스킹, 결제 증빙 5년 분리 보관) 동의. 9인 이상일 때 예약금 가승인, 정상 방문 시 해제 기준(매장 수동 즉시 해제 또는 방문 예정일 후 2일 이내 노쇼 미처리 시 자동 해제·청구 `$0`) 및 해제 후 카드 한도 복구 소요(영업일 3~7일), **KST 기준 4단계 취소·노쇼 위약금(`D-3` 이전 0% / `D-2` 50% / `D-1`·당일·노쇼 100%, 원래 총 가승인액 기준)**, **인원 축소 시 기존 예약금 유지(감액·자동 해제 없음)** 및 **`D-2` 이후 고객 날짜 변경 제한** 약관 항목 추가 체크. 전문 보기 모달 제공 — 전문 보기 모달은 4개 항목(도착·지각, 신규 예약·변경·취소 마감(서버 공통 값 `{{bookingCutoff}}`·`{{modifyCutoff}}`·`{{cancelCutoff}}` 표시), 고객당 1건, 최소 수집·1년 후 비식별화·결제 기록 5년 보관·국외 처리 수탁사 Cloudflare/PayPal/Stripe/Brevo/Oracle Cloud)을 표시한다(`policyVersion` `2026-12-v3` = v2(2026.12.14 고지 추가) + 수탁사 목록에 Stripe(예약금 카드 등록·가승인) 추가(2026.12.17), [booking-policy.md](policies/booking-policy.md) 기준). 모달의 닫기 버튼을 누르면 동의 체크박스가 체크된다 |
+| **예약 정책 및 개인정보 동의** (`policyAgreed`, `policyVersion`) | 필수 | *"I understand that I must arrive within 10 minutes of my reservation time, and arriving later may result in cancellation."* + 신규 예약·고객 변경·고객 취소 마감 정책(서버 공통 값, 기본 6시간 / 30분 / 1분) + 개인정보 최소 수집·국외 이전(Cloudflare/PayPal/Stripe/Brevo/OCI)·보관 기간(방문일 기준 3년 자동 마스킹, 결제 증빙 5년 분리 보관) 동의. 9인 이상일 때 예약금 가승인, 정상 방문 시 해제 기준(매장 수동 즉시 해제 또는 방문 예정일 후 2일 이내 노쇼 미처리 시 자동 해제·청구 `$0`) 및 해제 후 카드 한도 복구 소요(영업일 3~7일), **KST 기준 4단계 취소·노쇼 위약금(`D-3` 이전 0% / `D-2` 50% / `D-1`·당일·노쇼 100%, 원래 총 가승인액 기준)**, **인원 축소 시 기존 예약금 유지(감액·자동 해제 없음)** 및 **`D-2` 이후 고객 날짜 변경 제한** 약관 항목 추가 체크. 전문 보기 모달 제공 — 전문 보기 모달은 4개 항목(도착·지각, 신규 예약·변경·취소 마감(서버 공통 값 `{{bookingCutoff}}`·`{{modifyCutoff}}`·`{{cancelCutoff}}` 표시), 고객당 1건, 최소 수집·3년 후 비식별화·결제 기록 5년 보관·국외 처리 수탁사 Cloudflare/PayPal/Stripe/Brevo/Oracle Cloud)을 표시한다(`policyVersion` `2026-12-v4` = v2(2026.12.14 고지 추가) + 수탁사 목록에 Stripe(예약금 카드 등록·가승인) 추가(2026.12.17), [booking-policy.md](policies/booking-policy.md) 기준). 모달의 닫기 버튼을 누르면 동의 체크박스가 체크된다 |
 | 봇 검증 (`turnstileToken`) | 필수 | Cloudflare Turnstile 위젯 (`@marsidev/react-turnstile`), 토큰 만료/오류 시 자동 리셋 |
 
 #### 제출 동작 (`POST /public/reservations`)
-- 요청 본문에 `policyAgreed: true` 및 프론트엔드 상수 `policyVersion`(예: **`"2026-12-v3"`** )을 반드시 포함하며, 서버는 해당 `policyVersion`과 서버 기준 동의 시각(UTC)을 저장한다.
+- 요청 본문에 `policyAgreed: true` 및 프론트엔드 상수 `policyVersion`(예: **`"2026-12-v4"`** )을 반드시 포함하며, 서버는 해당 `policyVersion`과 서버 기준 동의 시각(UTC)을 저장한다.
 - 요청 헤더에 UUID 기반 `Idempotency-Key`를 포함한다.
 - 요청 본문에 `locale`(UI 언어)을 보내지 않는다. 메일에는 언어 개념이 없어 모든 메일이 정의된 영문 그대로 발송되며, 화면 en/ko 번역은 UI 표시용이다(API notification 정책 4.1절). API는 이전 버전이 보내는 `locale`을 무시한다.
 - 버튼 문구: 예약금 없는 인원은 `Confirm Reservation`, 예약금 대상(기본 5인 이상)은 `Continue to Deposit Hold ($XXX USD)`.
@@ -596,7 +596,7 @@ wangbijib-rms-booking/
 - **테스트 전략 (Vitest · Playwright):**
   - **단위 테스트 (`Vitest` + `React Testing Library`, 유틸·컴포넌트) 및 흐름 검증 범위:**
     - KST 날짜/`maxAdvanceDays` 범위 계산, 신규·변경·취소 마감 경계(서버 공통 값, 기본 6시간/30분/1분), 서버 `Date` 헤더 시계 오프셋 보정, `Lunch (~4:50 PM)` / `Dinner (5:00 PM~)` 슬롯 그룹핑 및 `BREAK_TIME` 다국어 배지 표시.
-    - Damerau-Levenshtein(거리 ≤ 2) 기반 15개 글로벌·아시아 도메인 이메일 오타 교정 제안, 전체 국가코드 검색(`+886` 포함) 및 E.164 정규화, `policyAgreed`/`policyVersion`(`"2026-12-v3"`) 필수 제출 검증.
+    - Damerau-Levenshtein(거리 ≤ 2) 기반 15개 글로벌·아시아 도메인 이메일 오타 교정 제안, 전체 국가코드 검색(`+886` 포함) 및 E.164 정규화, `policyAgreed`/`policyVersion`(`"2026-12-v4"`) 필수 제출 검증.
     - 아래 흐름은 MSW 단위 통합 테스트가 아니라 Playwright(`page.route` 목) E2E로 검증한다(MSW 미사용): Step 1→4 플로우(Step 4 4단계 위약금 표·`D-2`~당일 신규 예약 경고 배너·동의 체크박스 포함), `sessionStorage` 새로고침 복구, `onCancel`/`onError`/SDK 로드 실패 복구, `/r/:token` 인원 증가 재가승인(`requiresAdditionalDeposit: true`·`newDepositAmountUsd` 전체 금액 → `AdditionalDepositModal` Lazy Load·`sessionStorage` 복구·`Idempotency-Key` → `authorize-additional` 완료 및 취소·이탈·10분 만료 시 기존 확정 예약 안전 유지 안내), 인원 축소(같은 구간 내 및 낮은 구간·예약금 없는 인원으로 축소) 예약금 유지 배너(감액·자동 `Void` 없음), `totalAuthorizedAmountUsd`·`depositExpiresAt` 표시 및 재가승인 후 이전 홀드 해제 안내, 날짜 연기 만료 범위 초과 재가승인(`reauthorizationReason: "DATE_EXPIRY"`·증원 동반 `"BOTH"`, 범위 내 연기는 결제 없이 즉시 반영), `D-2` 이후 날짜 변경만 `MODIFY_RESTRICTED_PENALTY_WINDOW` 잠금(인원 증감 허용), 취소 모달 `cancellationPreview`(원래 `totalAuthorizedAmountUsd` 기준) 빨간 경고 배너 + 필수 확인 체크박스 분기 검증.
   - **E2E 테스트 (`Playwright`):**
     - 모바일 뷰포트(390×844) 중심 핵심 여정: 딥링크(`?store=&lang=`) 진입, 예약금 없는 인원 즉시 확정, 예약금 대상(5~8인·9인 이상) 스텁 가승인 완료(실제 Sandbox 카드 입력은 수동 확인), `/r/:token` 변경·취소·이메일 주소 수정(URL 토큰 교체), `/manage/find` 예약번호 조회·이메일 목록 재발송, Step 3 `409 ACTIVE_RESERVATION_EXISTS` 차단 안내, History 뒤로가기 동작 검증.
