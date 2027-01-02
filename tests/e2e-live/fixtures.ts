@@ -96,7 +96,7 @@ export async function apiReserve(slug: string, date: string, slot: string, pax: 
       guestEmail: g.email,
       guestPhone: g.phone,
       policyAgreed: true,
-      policyVersion: '2026-12-v4',
+      policyVersion: '2027-01-v5',
       turnstileToken: 'local-turnstile-token-live',
     },
     { 'X-Booking-Session': s, 'X-Forwarded-For': ip, 'Idempotency-Key': crypto.randomUUID() },
